@@ -1,19 +1,14 @@
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Plus, Users, Mail, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import { Link } from "wouter";
-import { useToast } from "@/hooks/use-toast";
-import { queryClient, apiRequest } from "@/lib/queryClient";
 import Sidebar from "@/components/layout/sidebar";
 
 const AGENCY_ID = 1; // Mock agency ID
 
 export default function ClientsPage() {
-  const { toast } = useToast();
-
   // Fetch clients
   const { data: clients = [], isLoading } = useQuery({
     queryKey: ['/api/agencies', AGENCY_ID, 'clients'],
@@ -21,30 +16,6 @@ export default function ClientsPage() {
       const response = await fetch(`/api/agencies/${AGENCY_ID}/clients`);
       if (!response.ok) throw new Error('Failed to fetch clients');
       return response.json();
-    }
-  });
-
-  // Toggle client status mutation
-  const toggleClientStatus = useMutation({
-    mutationFn: async ({ clientId, isActive }: { clientId: number; isActive: boolean }) => {
-      return apiRequest(`/api/clients/${clientId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: isActive ? 'active' : 'inactive' })
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
-      toast({
-        title: "Estado actualizado",
-        description: "El estado del cliente ha sido actualizado correctamente."
-      });
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "No se pudo actualizar el estado del cliente.",
-        variant: "destructive"
-      });
     }
   });
 
@@ -155,27 +126,15 @@ export default function ClientsPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-2">
-                        <Badge 
-                          variant={client.status === 'active' ? 'default' : 'secondary'}
-                          className={client.status === 'active' 
-                            ? 'bg-green-500 hover:bg-green-600 text-white' 
-                            : 'bg-gray-400 text-white'
-                          }
-                        >
-                          {client.status === 'active' ? 'Activo' : 'Inactivo'}
-                        </Badge>
-                        <Switch
-                          checked={client.status === 'active'}
-                          onCheckedChange={(checked) => {
-                            toggleClientStatus.mutate({
-                              clientId: client.id,
-                              isActive: checked
-                            });
-                          }}
-                          disabled={toggleClientStatus.isPending}
-                        />
-                      </div>
+                      <Badge 
+                        variant={client.status === 'active' ? 'default' : 'secondary'}
+                        className={client.status === 'active' 
+                          ? 'bg-green-500 hover:bg-green-600 text-white' 
+                          : 'bg-gray-400 text-white'
+                        }
+                      >
+                        {client.status === 'active' ? 'Activo' : 'Inactivo'}
+                      </Badge>
                     </div>
 
                     {/* Stats */}

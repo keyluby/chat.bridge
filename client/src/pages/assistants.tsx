@@ -1,14 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
-import { Plus, Bot, Users, Zap } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Plus, Bot, Users, Zap, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Link } from "wouter";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import Sidebar from "@/components/layout/sidebar";
 
 const AGENCY_ID = 1; // Mock agency ID
 
 export default function AssistantsPage() {
+  const { toast } = useToast();
+
   // Fetch clients with assistants
   const { data: clients = [], isLoading } = useQuery({
     queryKey: ['/api/agencies', AGENCY_ID, 'clients'],
@@ -16,6 +21,30 @@ export default function AssistantsPage() {
       const response = await fetch(`/api/agencies/${AGENCY_ID}/clients`);
       if (!response.ok) throw new Error('Failed to fetch clients');
       return response.json();
+    }
+  });
+
+  // Toggle assistant status mutation
+  const toggleAssistantStatus = useMutation({
+    mutationFn: async ({ assistantId, isActive }: { assistantId: number; isActive: boolean }) => {
+      return apiRequest(`/api/assistants/${assistantId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive })
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
+      toast({
+        title: "Estado actualizado",
+        description: "El estado del asistente ha sido actualizado correctamente."
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar el estado del asistente.",
+        variant: "destructive"
+      });
     }
   });
 
@@ -116,43 +145,84 @@ export default function AssistantsPage() {
           {/* Assistants Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {assistants.map((assistant) => (
-              <Link key={assistant.id} href={`/assistant/${assistant.id}`}>
-                <Card className="cursor-pointer hover:shadow-lg transition-shadow duration-200">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between">
-                      <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                        <Bot className="h-6 w-6 text-green-600" />
-                      </div>
-                      <Badge variant={assistant.isActive ? 'default' : 'secondary'}>
-                        {assistant.isActive ? 'Activo' : 'Inactivo'}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      <div>
-                        <h3 className="font-semibold text-gray-900">{assistant.name}</h3>
-                        <p className="text-sm text-gray-600">Cliente: {assistant.clientName}</p>
-                      </div>
-                      
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600">Estado Webhook:</span>
-                        <Badge variant={assistant.n8nWebhookUrl ? 'default' : 'secondary'}>
-                          {assistant.n8nWebhookUrl ? 'Conectado' : 'Pendiente'}
-                        </Badge>
-                      </div>
-                      
-                      {assistant.n8nWebhookUrl && (
-                        <div className="pt-3 border-t border-gray-100">
-                          <p className="text-xs text-gray-500 truncate">
-                            {assistant.n8nWebhookUrl}
-                          </p>
+              <Card key={assistant.id} className="hover:shadow-lg transition-shadow duration-200 bg-gradient-to-br from-green-50 to-blue-50 border border-gray-200 rounded-2xl">
+                <CardContent className="p-6">
+                  <div className="space-y-4">
+                    {/* Header with logo and status */}
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg">
+                          <Bot className="h-8 w-8 text-white" />
                         </div>
-                      )}
+                        <div>
+                          <h3 className="font-bold text-gray-900 text-lg">{assistant.name}</h3>
+                          <div className="flex items-center gap-1 text-sm text-gray-600">
+                            <Users className="h-3 w-3" />
+                            <span>{assistant.clientName}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-2">
+                        <Badge 
+                          variant={assistant.isActive ? 'default' : 'secondary'}
+                          className={assistant.isActive 
+                            ? 'bg-green-500 hover:bg-green-600 text-white' 
+                            : 'bg-gray-400 text-white'
+                          }
+                        >
+                          {assistant.isActive ? 'Activo' : 'Inactivo'}
+                        </Badge>
+                        <Switch
+                          checked={assistant.isActive}
+                          onCheckedChange={(checked) => {
+                            toggleAssistantStatus.mutate({
+                              assistantId: assistant.id,
+                              isActive: checked
+                            });
+                          }}
+                          disabled={toggleAssistantStatus.isPending}
+                        />
+                      </div>
                     </div>
-                  </CardContent>
-                </Card>
-              </Link>
+
+                    {/* Stats */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="bg-white bg-opacity-60 rounded-xl p-4 text-center">
+                        <div className="text-2xl font-bold text-green-600">
+                          {assistant.n8nWebhookUrl ? '1' : '0'}
+                        </div>
+                        <div className="text-sm text-gray-600">Webhook</div>
+                      </div>
+                      <div className="bg-white bg-opacity-60 rounded-xl p-4 text-center">
+                        <div className="text-2xl font-bold text-blue-600">12</div>
+                        <div className="text-sm text-gray-600">Conversaciones</div>
+                      </div>
+                    </div>
+
+                    {/* Webhook Status */}
+                    <div className="flex items-center gap-2 text-sm text-gray-600 bg-white bg-opacity-60 rounded-lg px-3 py-2">
+                      <Globe className="h-4 w-4" />
+                      <span className="truncate">
+                        {assistant.n8nWebhookUrl ? 'N8N Conectado' : 'Webhook Pendiente'}
+                      </span>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex gap-2 pt-2">
+                      <Link href={`/assistant/${assistant.id}`} className="flex-1">
+                        <Button variant="outline" className="w-full bg-white bg-opacity-80 hover:bg-opacity-100">
+                          Ver Dashboard
+                        </Button>
+                      </Link>
+                      <Link href={`/assistant/${assistant.id}/configure`} className="flex-1">
+                        <Button className="w-full bg-green-600 hover:bg-green-700 text-white">
+                          Configurar
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             ))}
 
             {/* Add Assistant Card */}

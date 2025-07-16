@@ -123,52 +123,68 @@ export default function WidgetsPage() {
           {/* Widgets Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {widgets.map((widget) => (
-              <Link key={widget.id} href={`/widget-builder/${widget.assistantId}`}>
-                <Card className="cursor-pointer hover:shadow-lg transition-shadow duration-200">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between">
-                      <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                        <Grid3X3 className="h-6 w-6 text-purple-600" />
+              <Card key={widget.id} className="hover:shadow-lg transition-shadow duration-200 bg-gradient-to-br from-purple-50 to-pink-50 border border-gray-200 rounded-2xl">
+                <CardContent className="p-6">
+                  <div className="space-y-4">
+                    {/* Header with logo and status */}
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-14 h-14 bg-gradient-to-br from-purple-500 to-pink-600 rounded-2xl flex items-center justify-center shadow-lg">
+                          <Grid3X3 className="h-8 w-8 text-white" />
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-gray-900 text-lg">{widget.assistantName}</h3>
+                          <div className="flex items-center gap-1 text-sm text-gray-600">
+                            <Users className="h-3 w-3" />
+                            <span>{widget.clientName}</span>
+                          </div>
+                        </div>
                       </div>
-                      <Badge variant={widget.isActive ? 'default' : 'secondary'}>
+                      <Badge 
+                        variant={widget.isActive ? 'default' : 'secondary'}
+                        className={widget.isActive 
+                          ? 'bg-green-500 hover:bg-green-600 text-white' 
+                          : 'bg-gray-400 text-white'
+                        }
+                      >
                         {widget.isActive ? 'Activo' : 'Inactivo'}
                       </Badge>
                     </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      <div>
-                        <h3 className="font-semibold text-gray-900">{widget.assistantName}</h3>
-                        <p className="text-sm text-gray-600">Cliente: {widget.clientName}</p>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <span className="text-gray-600">Tema:</span>
-                          <span className="ml-1 font-medium capitalize">{widget.theme}</span>
-                        </div>
-                        <div>
-                          <span className="text-gray-600">Tamaño:</span>
-                          <span className="ml-1 font-medium capitalize">{widget.size}</span>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600">Posición:</span>
-                        <Badge variant="outline">
-                          {widget.position.replace('-', ' ')}
-                        </Badge>
-                      </div>
 
-                      <div className="pt-3 border-t border-gray-100">
-                        <p className="text-xs text-gray-500">
-                          Widget ID: {widget.id}
-                        </p>
+                    {/* Stats */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="bg-white bg-opacity-60 rounded-xl p-4 text-center">
+                        <div className="text-2xl font-bold text-purple-600 capitalize">{widget.theme}</div>
+                        <div className="text-sm text-gray-600">Tema</div>
+                      </div>
+                      <div className="bg-white bg-opacity-60 rounded-xl p-4 text-center">
+                        <div className="text-2xl font-bold text-pink-600 capitalize">{widget.size}</div>
+                        <div className="text-sm text-gray-600">Tamaño</div>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              </Link>
+
+                    {/* Position */}
+                    <div className="flex items-center gap-2 text-sm text-gray-600 bg-white bg-opacity-60 rounded-lg px-3 py-2">
+                      <Eye className="h-4 w-4" />
+                      <span className="capitalize">{widget.position.replace('-', ' ')}</span>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex gap-2 pt-2">
+                      <Link href={`/widget-builder/${widget.assistantId}`} className="flex-1">
+                        <Button variant="outline" className="w-full bg-white bg-opacity-80 hover:bg-opacity-100">
+                          Ver Configuración
+                        </Button>
+                      </Link>
+                      <Link href={`/widget-builder/${widget.assistantId}/embed`} className="flex-1">
+                        <Button className="w-full bg-purple-600 hover:bg-purple-700 text-white">
+                          Obtener Código
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             ))}
 
             {/* Add Widget Card */}

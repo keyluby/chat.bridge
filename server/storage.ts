@@ -21,6 +21,7 @@ interface IStorage {
 
   // Assistant methods
   createAssistant(assistant: InsertAssistant): Promise<Assistant>;
+  updateAssistant(id: number, updates: Partial<Assistant>): Promise<Assistant>;
   getAssistantsByClient(clientId: number): Promise<Assistant[]>;
 
   // Widget methods
@@ -140,6 +141,15 @@ export class DatabaseStorage implements IStorage {
       .values(assistant)
       .returning();
     return newAssistant;
+  }
+
+  async updateAssistant(id: number, updates: Partial<Assistant>): Promise<Assistant> {
+    const [updatedAssistant] = await db
+      .update(assistants)
+      .set(updates)
+      .where(eq(assistants.id, id))
+      .returning();
+    return updatedAssistant;
   }
 
   async getAssistantsByClient(clientId: number): Promise<Assistant[]> {
