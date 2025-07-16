@@ -7,6 +7,7 @@ import ClientDashboard from "@/pages/client-dashboard";
 import WidgetBuilder from "@/pages/widget-builder";
 import AddClient from "@/pages/add-client";
 import AddAssistant from "@/pages/add-assistant";
+import ClientsPage from "@/pages/clients";
 import NotFound from "@/pages/not-found";
 import { queryClient } from "@/lib/queryClient";
 
@@ -16,6 +17,7 @@ export default function App() {
       <div className="min-h-screen bg-background">
         <Switch>
           <Route path="/" component={AgencyDashboard} />
+          <Route path="/clients" component={ClientsPage} />
           <Route path="/client/:id" component={ClientDashboard} />
           <Route path="/widget-builder/:assistantId?" component={WidgetBuilder} />
           <Route path="/add-client" component={AddClient} />
