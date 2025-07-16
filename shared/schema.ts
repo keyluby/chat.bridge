@@ -14,8 +14,9 @@ export const clients = pgTable("clients", {
   id: serial("id").primaryKey(),
   agencyId: integer("agency_id").references(() => agencies.id).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
-  domain: varchar("domain", { length: 255 }).notNull(),
+  domain: varchar("domain", { length: 255 }),
   email: varchar("email", { length: 255 }).notNull(),
+  password: varchar("password", { length: 255 }),
   status: varchar("status", { length: 50 }).default("active").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

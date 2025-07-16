@@ -2,21 +2,14 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { insertClientSchema, insertAssistantSchema } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
 import Navbar from "@/components/layout/navbar";
 import StatsCards from "@/components/stats-cards";
 import ClientTable from "@/components/client-table";
 import ConversationFeed from "@/components/conversation-feed";
 import { useWebSocket } from "@/hooks/use-websocket";
+import { Link } from "wouter";
 import type { Client, Assistant, Conversation, Message } from "@shared/schema";
 
 // Mock agency ID - in real app this would come from auth
@@ -29,8 +22,6 @@ interface ClientWithAssistant extends Client {
 
 export default function AgencyDashboard() {
   const { toast } = useToast();
-  const [isAddClientOpen, setIsAddClientOpen] = useState(false);
-  const [isAddAssistantOpen, setIsAddAssistantOpen] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
 
   // WebSocket for real-time updates
@@ -74,63 +65,7 @@ export default function AgencyDashboard() {
     }
   });
 
-  const clientForm = useForm({
-    resolver: zodResolver(insertClientSchema.extend({
-      agencyId: insertClientSchema.shape.agencyId.default(AGENCY_ID)
-    })),
-    defaultValues: {
-      agencyId: AGENCY_ID,
-      name: "",
-      domain: "",
-      email: "",
-      status: "active"
-    }
-  });
-
-  const assistantForm = useForm({
-    resolver: zodResolver(insertAssistantSchema),
-    defaultValues: {
-      clientId: 0,
-      name: "",
-      n8nWebhookUrl: "",
-      n8nWebhookSecret: "",
-      isActive: true
-    }
-  });
-
-  const handleAddClient = async (data: any) => {
-    try {
-      await apiRequest("POST", "/api/clients", data);
-      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'stats'] });
-      toast({ title: "Client added successfully" });
-      setIsAddClientOpen(false);
-      clientForm.reset();
-    } catch (error) {
-      toast({ 
-        title: "Failed to add client", 
-        description: error instanceof Error ? error.message : "Unknown error",
-        variant: "destructive" 
-      });
-    }
-  };
-
-  const handleAddAssistant = async (data: any) => {
-    try {
-      await apiRequest("POST", "/api/assistants", data);
-      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'stats'] });
-      toast({ title: "Assistant connected successfully" });
-      setIsAddAssistantOpen(false);
-      assistantForm.reset();
-    } catch (error) {
-      toast({ 
-        title: "Failed to connect assistant", 
-        description: error instanceof Error ? error.message : "Unknown error",
-        variant: "destructive" 
-      });
-    }
-  };
+  
 
   const mockStats = {
     activeClients: clients.filter(c => c.status === 'active').length || 0,
@@ -163,177 +98,19 @@ export default function AgencyDashboard() {
               <p className="mt-2 text-gray-600">Manage your AI assistants and client widgets</p>
             </div>
             <div className="flex space-x-3">
-              <Dialog open={isAddClientOpen} onOpenChange={setIsAddClientOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline" className="flex items-center">
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add Client
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Add New Client</DialogTitle>
-                  </DialogHeader>
-                  <Form {...clientForm}>
-                    <form onSubmit={clientForm.handleSubmit(handleAddClient)} className="space-y-4">
-                      <FormField
-                        control={clientForm.control}
-                        name="name"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Client Name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Company Name" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={clientForm.control}
-                        name="domain"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Domain</FormLabel>
-                            <FormControl>
-                              <Input placeholder="example.com" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={clientForm.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Email</FormLabel>
-                            <FormControl>
-                              <Input type="email" placeholder="contact@example.com" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={clientForm.control}
-                        name="status"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Status</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                <SelectItem value="active">Active</SelectItem>
-                                <SelectItem value="inactive">Inactive</SelectItem>
-                                <SelectItem value="pending">Pending</SelectItem>
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <div className="flex justify-end space-x-2">
-                        <Button type="button" variant="outline" onClick={() => setIsAddClientOpen(false)}>
-                          Cancel
-                        </Button>
-                        <Button type="submit">Add Client</Button>
-                      </div>
-                    </form>
-                  </Form>
-                </DialogContent>
-              </Dialog>
+              <Link href="/add-client">
+                <Button variant="outline" className="flex items-center">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Agregar Cliente
+                </Button>
+              </Link>
 
-              <Dialog open={isAddAssistantOpen} onOpenChange={setIsAddAssistantOpen}>
-                <DialogTrigger asChild>
-                  <Button className="bg-chatbridge-primary text-white hover:bg-blue-700 flex items-center">
-                    <Bot className="mr-2 h-4 w-4" />
-                    Connect N8N Assistant
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Connect N8N Assistant</DialogTitle>
-                  </DialogHeader>
-                  <Form {...assistantForm}>
-                    <form onSubmit={assistantForm.handleSubmit(handleAddAssistant)} className="space-y-4">
-                      <FormField
-                        control={assistantForm.control}
-                        name="clientId"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Client</FormLabel>
-                            <Select onValueChange={(value) => field.onChange(parseInt(value))}>
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select a client" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {clients.map((client) => (
-                                  <SelectItem key={client.id} value={client.id.toString()}>
-                                    {client.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={assistantForm.control}
-                        name="name"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Assistant Name</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Support Assistant" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={assistantForm.control}
-                        name="n8nWebhookUrl"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>N8N Webhook URL</FormLabel>
-                            <FormControl>
-                              <Input placeholder="https://your-n8n-instance.com/webhook/..." {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={assistantForm.control}
-                        name="n8nWebhookSecret"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Webhook Secret (Optional)</FormLabel>
-                            <FormControl>
-                              <Input type="password" placeholder="secret-key" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <div className="flex justify-end space-x-2">
-                        <Button type="button" variant="outline" onClick={() => setIsAddAssistantOpen(false)}>
-                          Cancel
-                        </Button>
-                        <Button type="submit">Connect Assistant</Button>
-                      </div>
-                    </form>
-                  </Form>
-                </DialogContent>
-              </Dialog>
+              <Link href="/add-assistant">
+                <Button className="bg-chatbridge-primary text-white hover:bg-blue-700 flex items-center">
+                  <Bot className="mr-2 h-4 w-4" />
+                  Conectar Asistente N8N
+                </Button>
+              </Link>
             </div>
           </div>
         </div>

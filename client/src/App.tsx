@@ -1,34 +1,28 @@
-import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { Route, Switch } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import NotFound from "@/pages/not-found";
 import AgencyDashboard from "@/pages/agency-dashboard";
 import ClientDashboard from "@/pages/client-dashboard";
 import WidgetBuilder from "@/pages/widget-builder";
-
-function Router() {
-  return (
-    <Switch>
-      <Route path="/" component={AgencyDashboard} />
-      <Route path="/agency/:agencyId" component={AgencyDashboard} />
-      <Route path="/client/:clientId" component={ClientDashboard} />
-      <Route path="/widget-builder/:assistantId?" component={WidgetBuilder} />
-      <Route component={NotFound} />
-    </Switch>
-  );
-}
+import AddClient from "@/pages/add-client";
+import AddAssistant from "@/pages/add-assistant";
+import NotFound from "@/pages/not-found";
+import { queryClient } from "@/lib/queryClient";
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
+      <div className="min-h-screen bg-background">
+        <Switch>
+          <Route path="/" component={AgencyDashboard} />
+          <Route path="/client/:id" component={ClientDashboard} />
+          <Route path="/widget-builder/:assistantId?" component={WidgetBuilder} />
+          <Route path="/add-client" component={AddClient} />
+          <Route path="/add-assistant" component={AddAssistant} />
+          <Route component={NotFound} />
+        </Switch>
         <Toaster />
-        <Router />
-      </TooltipProvider>
+      </div>
     </QueryClientProvider>
   );
 }
-
-export default App;

@@ -295,6 +295,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test webhook endpoint for assistant configuration testing
+  app.post("/api/webhook/test", async (req, res) => {
+    try {
+      console.log("Test webhook received:", req.body);
+      res.json({ 
+        success: true, 
+        message: "Test webhook endpoint is working correctly",
+        receivedData: req.body 
+      });
+    } catch (error) {
+      res.status(400).json({ message: "Test webhook failed", error });
+    }
+  });
+
   // Widget embed endpoint
   app.get("/api/widget/:assistantId/embed", async (req, res) => {
     try {
