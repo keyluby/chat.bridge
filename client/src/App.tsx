@@ -1,3 +1,4 @@
+
 import { Route, Switch } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -9,7 +10,7 @@ import AddAssistant from "@/pages/add-assistant";
 import NotFound from "@/pages/not-found";
 import { queryClient } from "@/lib/queryClient";
 
-function App() {
+export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <div className="min-h-screen bg-background">
