@@ -15,6 +15,7 @@ interface IStorage {
 
   // Client methods
   createClient(client: InsertClient): Promise<Client>;
+  updateClient(id: number, updates: Partial<Client>): Promise<Client>;
   getClientsByAgency(agencyId: number): Promise<Client[]>;
   getClientStats(clientId: number): Promise<any>;
 
@@ -69,6 +70,15 @@ export class DatabaseStorage implements IStorage {
       .values(client)
       .returning();
     return newClient;
+  }
+
+  async updateClient(id: number, updates: Partial<Client>): Promise<Client> {
+    const [updatedClient] = await db
+      .update(clients)
+      .set(updates)
+      .where(eq(clients.id, id))
+      .returning();
+    return updatedClient;
   }
 
   async getClientsByAgency(agencyId: number): Promise<Client[]> {

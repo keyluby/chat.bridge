@@ -1,14 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
-import { Plus, Users } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Plus, Users, Mail, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Link } from "wouter";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import Sidebar from "@/components/layout/sidebar";
 
 const AGENCY_ID = 1; // Mock agency ID
 
 export default function ClientsPage() {
+  const { toast } = useToast();
+
   // Fetch clients
   const { data: clients = [], isLoading } = useQuery({
     queryKey: ['/api/agencies', AGENCY_ID, 'clients'],
@@ -16,6 +21,30 @@ export default function ClientsPage() {
       const response = await fetch(`/api/agencies/${AGENCY_ID}/clients`);
       if (!response.ok) throw new Error('Failed to fetch clients');
       return response.json();
+    }
+  });
+
+  // Toggle client status mutation
+  const toggleClientStatus = useMutation({
+    mutationFn: async ({ clientId, isActive }: { clientId: number; isActive: boolean }) => {
+      return apiRequest(`/api/clients/${clientId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: isActive ? 'active' : 'inactive' })
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
+      toast({
+        title: "Estado actualizado",
+        description: "El estado del cliente ha sido actualizado correctamente."
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar el estado del cliente.",
+        variant: "destructive"
+      });
     }
   });
 
@@ -107,44 +136,82 @@ export default function ClientsPage() {
           {/* Clients Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {clients.map((client) => (
-              <Link key={client.id} href={`/client/${client.id}`}>
-                <Card className="cursor-pointer hover:shadow-lg transition-shadow duration-200">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between">
-                      <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                        <span className="text-lg font-bold text-blue-600">
-                          {client.name.charAt(0)}
-                        </span>
+              <Card key={client.id} className="hover:shadow-lg transition-shadow duration-200 bg-gradient-to-br from-blue-50 to-purple-50 border border-gray-200 rounded-2xl">
+                <CardContent className="p-6">
+                  <div className="space-y-4">
+                    {/* Header with logo and status */}
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg">
+                          <span className="text-xl font-bold text-white">
+                            {client.name.charAt(0)}
+                          </span>
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-gray-900 text-lg">{client.name}</h3>
+                          <div className="flex items-center gap-1 text-sm text-gray-600">
+                            <Globe className="h-3 w-3" />
+                            <span>{client.domain}</span>
+                          </div>
+                        </div>
                       </div>
-                      <Badge variant={client.status === 'active' ? 'default' : 'secondary'}>
-                        {client.status === 'active' ? 'Activo' : 'Pendiente'}
-                      </Badge>
+                      <div className="flex flex-col items-end gap-2">
+                        <Badge 
+                          variant={client.status === 'active' ? 'default' : 'secondary'}
+                          className={client.status === 'active' 
+                            ? 'bg-green-500 hover:bg-green-600 text-white' 
+                            : 'bg-gray-400 text-white'
+                          }
+                        >
+                          {client.status === 'active' ? 'Activo' : 'Inactivo'}
+                        </Badge>
+                        <Switch
+                          checked={client.status === 'active'}
+                          onCheckedChange={(checked) => {
+                            toggleClientStatus.mutate({
+                              clientId: client.id,
+                              isActive: checked
+                            });
+                          }}
+                          disabled={toggleClientStatus.isPending}
+                        />
+                      </div>
                     </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      <div>
-                        <h3 className="font-semibold text-gray-900">{client.name}</h3>
-                        <p className="text-sm text-gray-600">{client.domain}</p>
-                      </div>
-                      
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600">Asistentes:</span>
-                        <span className="font-medium">{client.assistants.length}</span>
-                      </div>
-                      
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600">Conversaciones:</span>
-                        <span className="font-medium">{client.conversationCount || 0}</span>
-                      </div>
 
-                      <div className="pt-3 border-t border-gray-100">
-                        <p className="text-xs text-gray-500">{client.email}</p>
+                    {/* Stats */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="bg-white bg-opacity-60 rounded-xl p-4 text-center">
+                        <div className="text-2xl font-bold text-blue-600">{client.assistants.length}</div>
+                        <div className="text-sm text-gray-600">Asistentes</div>
+                      </div>
+                      <div className="bg-white bg-opacity-60 rounded-xl p-4 text-center">
+                        <div className="text-2xl font-bold text-purple-600">{client.conversationCount || 0}</div>
+                        <div className="text-sm text-gray-600">Conversaciones</div>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              </Link>
+
+                    {/* Contact */}
+                    <div className="flex items-center gap-2 text-sm text-gray-600 bg-white bg-opacity-60 rounded-lg px-3 py-2">
+                      <Mail className="h-4 w-4" />
+                      <span className="truncate">{client.email}</span>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex gap-2 pt-2">
+                      <Link href={`/client/${client.id}`} className="flex-1">
+                        <Button variant="outline" className="w-full bg-white bg-opacity-80 hover:bg-opacity-100">
+                          Ver Dashboard
+                        </Button>
+                      </Link>
+                      <Link href={`/client/${client.id}/settings`} className="flex-1">
+                        <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white">
+                          Configurar
+                        </Button>
+                      </Link>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             ))}
 
             {/* Add Client Card */}

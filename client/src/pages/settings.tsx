@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,10 +16,26 @@ import {
   Building2,
   Mail,
   Phone,
-  Globe
+  Globe,
+  Upload,
+  Image
 } from "lucide-react";
 
 export default function SettingsPage() {
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+
+  const handleLogoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setLogoFile(file);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setLogoPreview(e.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
   return (
     <div className="flex h-screen bg-gray-50">
       <Sidebar />
@@ -98,6 +115,47 @@ export default function SettingsPage() {
                       defaultValue="Agencia digital especializada en soluciones de IA"
                       placeholder="Describe tu agencia"
                     />
+                  </div>
+
+                  <div className="space-y-4">
+                    <Label className="flex items-center gap-2">
+                      <Image className="h-4 w-4" />
+                      Logo de la Agencia
+                    </Label>
+                    <div className="flex items-center gap-4">
+                      <div className="w-20 h-20 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center bg-gray-50">
+                        {logoPreview ? (
+                          <img 
+                            src={logoPreview} 
+                            alt="Logo preview" 
+                            className="w-full h-full object-cover rounded-lg"
+                          />
+                        ) : (
+                          <Building2 className="h-8 w-8 text-gray-400" />
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <Input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleLogoUpload}
+                          className="hidden"
+                          id="logo-upload"
+                        />
+                        <Label
+                          htmlFor="logo-upload"
+                          className="flex items-center gap-2 cursor-pointer"
+                        >
+                          <Button type="button" variant="outline" className="flex items-center gap-2">
+                            <Upload className="h-4 w-4" />
+                            Subir Logo
+                          </Button>
+                        </Label>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Formatos recomendados: PNG, JPG. Tamaño máximo: 2MB
+                        </p>
+                      </div>
+                    </div>
                   </div>
 
                   <Separator />
