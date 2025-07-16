@@ -1,0 +1,227 @@
+import { 
+  agencies, clients, assistants, widgets, conversations, messages,
+  type Agency, type Client, type Assistant, type Widget, type Conversation, type Message,
+  type InsertAgency, type InsertClient, type InsertAssistant, type InsertWidget, 
+  type InsertConversation, type InsertMessage 
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, desc, count } from "drizzle-orm";
+
+interface IStorage {
+  // Agency methods
+  getAgency(id: number): Promise<Agency | undefined>;
+  createAgency(agency: InsertAgency): Promise<Agency>;
+  getAgencyStats(agencyId: number): Promise<any>;
+
+  // Client methods
+  createClient(client: InsertClient): Promise<Client>;
+  getClientsByAgency(agencyId: number): Promise<Client[]>;
+  getClientStats(clientId: number): Promise<any>;
+
+  // Assistant methods
+  createAssistant(assistant: InsertAssistant): Promise<Assistant>;
+  getAssistantsByClient(clientId: number): Promise<Assistant[]>;
+
+  // Widget methods
+  createWidget(widget: InsertWidget & { embedCode: string }): Promise<Widget>;
+  getWidget(id: number): Promise<Widget | undefined>;
+  getWidgetByAssistant(assistantId: number): Promise<Widget | undefined>;
+  updateWidget(id: number, updates: Partial<Widget>): Promise<Widget>;
+
+  // Conversation methods
+  createConversation(conversation: InsertConversation): Promise<Conversation>;
+  getConversationsByAssistant(assistantId: number): Promise<Conversation[]>;
+  getConversationBySessionId(assistantId: number, sessionId: string): Promise<Conversation | undefined>;
+  takeControlOfConversation(conversationId: number, agentId: number): Promise<Conversation>;
+
+  // Message methods
+  createMessage(message: InsertMessage): Promise<Message>;
+  getMessagesByConversation(conversationId: number): Promise<Message[]>;
+}
+
+export class DatabaseStorage implements IStorage {
+  // Agency methods
+  async getAgency(id: number): Promise<Agency | undefined> {
+    const [agency] = await db.select().from(agencies).where(eq(agencies.id, id));
+    return agency || undefined;
+  }
+
+  async createAgency(agency: InsertAgency): Promise<Agency> {
+    const [newAgency] = await db
+      .insert(agencies)
+      .values(agency)
+      .returning();
+    return newAgency;
+  }
+
+  async getAgencyStats(agencyId: number): Promise<any> {
+    // Mock stats for now - in real app would calculate from database
+    return {
+      conversationsToday: 145,
+      humanInterventions: 12
+    };
+  }
+
+  // Client methods
+  async createClient(client: InsertClient): Promise<Client> {
+    const [newClient] = await db
+      .insert(clients)
+      .values(client)
+      .returning();
+    return newClient;
+  }
+
+  async getClientsByAgency(agencyId: number): Promise<Client[]> {
+    const clientsData = await db
+      .select()
+      .from(clients)
+      .where(eq(clients.agencyId, agencyId));
+    
+    // Get assistants and conversation counts for each client
+    const clientsWithData = await Promise.all(
+      clientsData.map(async (client) => {
+        const clientAssistants = await db
+          .select()
+          .from(assistants)
+          .where(eq(assistants.clientId, client.id));
+        
+        // Count conversations for this client's assistants
+        let conversationCount = 0;
+        if (clientAssistants.length > 0) {
+          const assistantIds = clientAssistants.map(a => a.id);
+          const convCounts = await db
+            .select({ count: count() })
+            .from(conversations)
+            .where(eq(conversations.assistantId, assistantIds[0])); // Simplified for now
+          conversationCount = convCounts[0]?.count || 0;
+        }
+        
+        return {
+          ...client,
+          assistants: clientAssistants,
+          conversationCount
+        };
+      })
+    );
+    
+    return clientsWithData;
+  }
+
+  async getClientStats(clientId: number): Promise<any> {
+    // Mock stats for now
+    return {
+      totalConversations: 25,
+      aiResolved: 20,
+      humanAssisted: 5,
+      avgResponseTime: "1.2s"
+    };
+  }
+
+  // Assistant methods
+  async createAssistant(assistant: InsertAssistant): Promise<Assistant> {
+    const [newAssistant] = await db
+      .insert(assistants)
+      .values(assistant)
+      .returning();
+    return newAssistant;
+  }
+
+  async getAssistantsByClient(clientId: number): Promise<Assistant[]> {
+    return await db
+      .select()
+      .from(assistants)
+      .where(eq(assistants.clientId, clientId));
+  }
+
+  // Widget methods
+  async createWidget(widget: InsertWidget & { embedCode: string }): Promise<Widget> {
+    const [newWidget] = await db
+      .insert(widgets)
+      .values(widget)
+      .returning();
+    return newWidget;
+  }
+
+  async getWidget(id: number): Promise<Widget | undefined> {
+    const [widget] = await db.select().from(widgets).where(eq(widgets.id, id));
+    return widget || undefined;
+  }
+
+  async getWidgetByAssistant(assistantId: number): Promise<Widget | undefined> {
+    const [widget] = await db
+      .select()
+      .from(widgets)
+      .where(eq(widgets.assistantId, assistantId));
+    return widget || undefined;
+  }
+
+  async updateWidget(id: number, updates: Partial<Widget>): Promise<Widget> {
+    const [updatedWidget] = await db
+      .update(widgets)
+      .set(updates)
+      .where(eq(widgets.id, id))
+      .returning();
+    return updatedWidget;
+  }
+
+  // Conversation methods
+  async createConversation(conversation: InsertConversation): Promise<Conversation> {
+    const [newConversation] = await db
+      .insert(conversations)
+      .values(conversation)
+      .returning();
+    return newConversation;
+  }
+
+  async getConversationsByAssistant(assistantId: number): Promise<Conversation[]> {
+    return await db
+      .select()
+      .from(conversations)
+      .where(eq(conversations.assistantId, assistantId))
+      .orderBy(desc(conversations.startedAt));
+  }
+
+  async getConversationBySessionId(assistantId: number, sessionId: string): Promise<Conversation | undefined> {
+    const [conversation] = await db
+      .select()
+      .from(conversations)
+      .where(
+        and(
+          eq(conversations.assistantId, assistantId),
+          eq(conversations.sessionId, sessionId)
+        )
+      );
+    return conversation || undefined;
+  }
+
+  async takeControlOfConversation(conversationId: number, agentId: number): Promise<Conversation> {
+    const [updatedConversation] = await db
+      .update(conversations)
+      .set({
+        isHumanTaken: true,
+        humanAgentId: agentId
+      })
+      .where(eq(conversations.id, conversationId))
+      .returning();
+    return updatedConversation;
+  }
+
+  // Message methods
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const [newMessage] = await db
+      .insert(messages)
+      .values(message)
+      .returning();
+    return newMessage;
+  }
+
+  async getMessagesByConversation(conversationId: number): Promise<Message[]> {
+    return await db
+      .select()
+      .from(messages)
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(messages.timestamp);
+  }
+}
+
+export const storage = new DatabaseStorage();

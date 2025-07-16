@@ -1,0 +1,128 @@
+# replit.md
+
+## Overview
+
+This is a full-stack web application called "ChatBridge" that enables digital agencies to create and manage AI chatbot assistants for their clients. The application allows agencies to build customizable chat widgets that can be embedded on client websites, with features for real-time messaging, human takeover capabilities, and N8N webhook integrations.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React with TypeScript
+- **Routing**: Wouter (lightweight React router)
+- **State Management**: TanStack Query (React Query) for server state
+- **Styling**: Tailwind CSS with shadcn/ui components
+- **Build Tool**: Vite
+- **UI Components**: Radix UI primitives with custom theming
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js
+- **Language**: TypeScript with ESM modules
+- **Database**: PostgreSQL with Drizzle ORM
+- **Database Provider**: Neon Database (@neondatabase/serverless)
+- **Real-time**: WebSocket server for live chat functionality
+- **Development**: TSX for TypeScript execution
+
+### Project Structure
+```
+├── client/          # React frontend
+│   ├── src/
+│   │   ├── components/  # UI components
+│   │   ├── pages/       # Route components
+│   │   ├── hooks/       # Custom React hooks
+│   │   └── lib/         # Utilities and configurations
+├── server/          # Express backend
+│   ├── index.ts     # Main server file
+│   ├── routes.ts    # API routes
+│   ├── db.ts        # Database connection
+│   └── storage.ts   # Data access layer
+├── shared/          # Shared types and schemas
+│   └── schema.ts    # Database schema and validation
+└── migrations/      # Database migrations
+```
+
+## Key Components
+
+### Database Schema
+The application uses a hierarchical structure:
+- **Agencies**: Top-level organizations
+- **Clients**: Customers of agencies
+- **Assistants**: AI chatbots for specific clients
+- **Widgets**: Embeddable chat interfaces
+- **Conversations**: Chat sessions between users and assistants
+- **Messages**: Individual chat messages
+
+### Authentication & Authorization
+- Currently implements basic user management with username-based lookup
+- Database storage for user sessions
+- Future expansion planned for full authentication system
+
+### Real-time Communication
+- WebSocket server integrated with HTTP server
+- Live message delivery between users and assistants
+- Human takeover notifications
+- Connection management with conversation-specific channels
+
+### Widget System
+- Customizable chat widgets with themes, positioning, and sizing
+- Embed code generation for client websites
+- Live preview functionality
+- Theme options: blue, green, orange, purple
+- Position options: bottom-right, bottom-left
+- Size options: small, medium, large
+
+## Data Flow
+
+1. **Agency Management**: Agencies create accounts and manage multiple clients
+2. **Client Onboarding**: Clients are added with domain and contact information
+3. **Assistant Creation**: AI assistants are configured for each client with N8N webhook integration
+4. **Widget Configuration**: Customizable chat widgets are built and embedded on client sites
+5. **Conversation Handling**: Real-time chat with AI responses and human takeover capabilities
+6. **Message Processing**: Messages flow through WebSocket connections with database persistence
+
+## External Dependencies
+
+### Core Dependencies
+- **@neondatabase/serverless**: PostgreSQL database connectivity
+- **drizzle-orm**: Type-safe database ORM
+- **@tanstack/react-query**: Server state management
+- **@radix-ui/***: Headless UI components
+- **ws**: WebSocket server implementation
+
+### Development Tools
+- **vite**: Frontend build tool and dev server
+- **tsx**: TypeScript execution for development
+- **esbuild**: Production build bundling
+- **tailwindcss**: Utility-first CSS framework
+
+### Integration Features
+- **N8N Webhook Integration**: External automation workflow triggers
+- **Embed Code Generation**: JavaScript snippet creation for client websites
+- **Real-time Messaging**: WebSocket-based live chat functionality
+
+## Deployment Strategy
+
+### Development
+- Vite dev server for frontend with HMR
+- TSX for backend development with auto-restart
+- Integrated development experience with proxy setup
+
+### Production Build
+- Vite builds static frontend assets to `dist/public`
+- ESBuild bundles backend code to `dist/index.js`
+- Single server serves both API and static assets
+
+### Database
+- PostgreSQL database with Drizzle migrations
+- Schema managed through `drizzle-kit` CLI
+- Connection pooling with Neon serverless driver
+
+### Environment Requirements
+- `DATABASE_URL`: PostgreSQL connection string
+- Node.js environment with ESM support
+- WebSocket-compatible hosting environment
+
+The application is designed for deployment on platforms like Replit, Vercel, or similar Node.js hosting services with PostgreSQL database support.

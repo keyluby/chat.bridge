@@ -1,0 +1,585 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
+import { storage } from "./storage";
+import { z } from "zod";
+import { 
+  insertAgencySchema, 
+  insertClientSchema, 
+  insertAssistantSchema, 
+  insertWidgetSchema,
+  insertConversationSchema,
+  insertMessageSchema,
+  webhookMessageSchema,
+  takeControlSchema,
+  widgetConfigSchema,
+  type WidgetConfig 
+} from "@shared/schema";
+import crypto from "crypto";
+
+interface WebSocketWithMetadata extends WebSocket {
+  conversationId?: number;
+  agencyId?: number;
+}
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  const httpServer = createServer(app);
+  
+  // WebSocket server for real-time messaging
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  const activeConnections = new Map<number, Set<WebSocketWithMetadata>>();
+
+  wss.on('connection', (ws: WebSocketWithMetadata, request) => {
+    console.log('WebSocket connection established');
+    
+    ws.on('message', async (data) => {
+      try {
+        const message = JSON.parse(data.toString());
+        
+        if (message.type === 'join_conversation') {
+          ws.conversationId = message.conversationId;
+          ws.agencyId = message.agencyId;
+          
+          if (!activeConnections.has(message.conversationId)) {
+            activeConnections.set(message.conversationId, new Set());
+          }
+          activeConnections.get(message.conversationId)?.add(ws);
+        }
+        
+        if (message.type === 'human_message' && ws.conversationId) {
+          const newMessage = await storage.createMessage({
+            conversationId: ws.conversationId,
+            content: message.content,
+            sender: 'human',
+            messageType: 'text'
+          });
+          
+          // Broadcast to all connected clients for this conversation
+          const connections = activeConnections.get(ws.conversationId);
+          if (connections) {
+            connections.forEach(client => {
+              if (client.readyState === WebSocket.OPEN) {
+                client.send(JSON.stringify({
+                  type: 'new_message',
+                  message: newMessage
+                }));
+              }
+            });
+          }
+        }
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+      }
+    });
+    
+    ws.on('close', () => {
+      if (ws.conversationId) {
+        const connections = activeConnections.get(ws.conversationId);
+        if (connections) {
+          connections.delete(ws);
+          if (connections.size === 0) {
+            activeConnections.delete(ws.conversationId);
+          }
+        }
+      }
+    });
+  });
+
+  function broadcastToConversation(conversationId: number, data: any) {
+    const connections = activeConnections.get(conversationId);
+    if (connections) {
+      connections.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify(data));
+        }
+      });
+    }
+  }
+
+  // Agency routes
+  app.post("/api/agencies", async (req, res) => {
+    try {
+      const data = insertAgencySchema.parse(req.body);
+      const agency = await storage.createAgency(data);
+      res.json(agency);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid agency data", error });
+    }
+  });
+
+  app.get("/api/agencies/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const agency = await storage.getAgency(id);
+      if (!agency) {
+        return res.status(404).json({ message: "Agency not found" });
+      }
+      res.json(agency);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch agency", error });
+    }
+  });
+
+  // Client routes
+  app.post("/api/clients", async (req, res) => {
+    try {
+      const data = insertClientSchema.parse(req.body);
+      const client = await storage.createClient(data);
+      res.json(client);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid client data", error });
+    }
+  });
+
+  app.get("/api/agencies/:agencyId/clients", async (req, res) => {
+    try {
+      const agencyId = parseInt(req.params.agencyId);
+      const clients = await storage.getClientsByAgency(agencyId);
+      res.json(clients);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch clients", error });
+    }
+  });
+
+  // Assistant routes
+  app.post("/api/assistants", async (req, res) => {
+    try {
+      const data = insertAssistantSchema.parse(req.body);
+      const assistant = await storage.createAssistant(data);
+      res.json(assistant);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid assistant data", error });
+    }
+  });
+
+  app.get("/api/clients/:clientId/assistants", async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const assistants = await storage.getAssistantsByClient(clientId);
+      res.json(assistants);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch assistants", error });
+    }
+  });
+
+  // Widget routes
+  app.post("/api/widgets", async (req, res) => {
+    try {
+      const data = insertWidgetSchema.parse(req.body);
+      
+      // Generate embed code
+      const embedCode = generateEmbedCode(data.assistantId, data.configuration as WidgetConfig);
+      const widgetData = { ...data, embedCode };
+      
+      const widget = await storage.createWidget(widgetData);
+      res.json(widget);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid widget data", error });
+    }
+  });
+
+  app.get("/api/assistants/:assistantId/widget", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const widget = await storage.getWidgetByAssistant(assistantId);
+      if (!widget) {
+        return res.status(404).json({ message: "Widget not found" });
+      }
+      res.json(widget);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch widget", error });
+    }
+  });
+
+  app.put("/api/widgets/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = widgetConfigSchema.parse(req.body);
+      
+      const widget = await storage.getWidget(id);
+      if (!widget) {
+        return res.status(404).json({ message: "Widget not found" });
+      }
+      
+      const embedCode = generateEmbedCode(widget.assistantId, data);
+      const updatedWidget = await storage.updateWidget(id, {
+        configuration: data,
+        embedCode,
+        theme: data.theme,
+        position: data.position,
+        welcomeMessage: data.welcomeMessage,
+        size: data.size
+      });
+      
+      res.json(updatedWidget);
+    } catch (error) {
+      res.status(400).json({ message: "Invalid widget configuration", error });
+    }
+  });
+
+  // Conversation routes
+  app.get("/api/assistants/:assistantId/conversations", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const conversations = await storage.getConversationsByAssistant(assistantId);
+      res.json(conversations);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch conversations", error });
+    }
+  });
+
+  app.get("/api/conversations/:id/messages", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const messages = await storage.getMessagesByConversation(conversationId);
+      res.json(messages);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch messages", error });
+    }
+  });
+
+  app.post("/api/conversations/:id/take-control", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const data = takeControlSchema.parse(req.body);
+      
+      const conversation = await storage.takeControlOfConversation(conversationId, data.agentId);
+      
+      // Notify all connected clients about the takeover
+      broadcastToConversation(conversationId, {
+        type: 'human_takeover',
+        conversation
+      });
+      
+      res.json(conversation);
+    } catch (error) {
+      res.status(400).json({ message: "Failed to take control", error });
+    }
+  });
+
+  // N8N webhook endpoint
+  app.post("/api/webhook/:assistantId", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const data = webhookMessageSchema.parse(req.body);
+      
+      // Find or create conversation
+      let conversation = await storage.getConversationBySessionId(assistantId, data.sessionId);
+      if (!conversation) {
+        conversation = await storage.createConversation({
+          assistantId,
+          sessionId: data.sessionId,
+          status: 'active'
+        });
+      }
+      
+      // Create message
+      const message = await storage.createMessage({
+        conversationId: conversation.id,
+        content: data.content,
+        sender: data.sender,
+        messageType: data.messageType,
+        metadata: data.metadata
+      });
+      
+      // Broadcast to connected clients
+      broadcastToConversation(conversation.id, {
+        type: 'new_message',
+        message,
+        conversation
+      });
+      
+      res.json({ success: true, messageId: message.id });
+    } catch (error) {
+      res.status(400).json({ message: "Webhook processing failed", error });
+    }
+  });
+
+  // Widget embed endpoint
+  app.get("/api/widget/:assistantId/embed", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const widget = await storage.getWidgetByAssistant(assistantId);
+      
+      if (!widget) {
+        return res.status(404).json({ message: "Widget not found" });
+      }
+      
+      const config = widget.configuration as WidgetConfig;
+      const widgetHtml = generateWidgetHtml(assistantId, config);
+      
+      res.setHeader('Content-Type', 'text/html');
+      res.send(widgetHtml);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to generate widget", error });
+    }
+  });
+
+  // Analytics routes
+  app.get("/api/agencies/:agencyId/stats", async (req, res) => {
+    try {
+      const agencyId = parseInt(req.params.agencyId);
+      const stats = await storage.getAgencyStats(agencyId);
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch stats", error });
+    }
+  });
+
+  app.get("/api/clients/:clientId/stats", async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const stats = await storage.getClientStats(clientId);
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch client stats", error });
+    }
+  });
+
+  return httpServer;
+}
+
+function generateEmbedCode(assistantId: number, config: WidgetConfig): string {
+  const embedId = crypto.randomUUID();
+  const baseUrl = process.env.NODE_ENV === 'production' 
+    ? 'https://your-domain.com' 
+    : 'http://localhost:5000';
+    
+  return `<script>
+(function() {
+  var chatbridge = {
+    assistantId: ${assistantId},
+    config: ${JSON.stringify(config)},
+    embedId: '${embedId}',
+    baseUrl: '${baseUrl}'
+  };
+  
+  var script = document.createElement('script');
+  script.src = chatbridge.baseUrl + '/api/widget/' + chatbridge.assistantId + '/embed';
+  script.async = true;
+  document.head.appendChild(script);
+})();
+</script>`;
+}
+
+function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
+  const themeColors = {
+    blue: '#1976D2',
+    green: '#00C853',
+    orange: '#FF5722',
+    purple: '#9C27B0'
+  };
+  
+  const primaryColor = config.primaryColor || themeColors[config.theme] || themeColors.blue;
+  
+  return `
+<style>
+  .chatbridge-widget {
+    position: fixed;
+    ${config.position === 'bottom-right' ? 'bottom: 20px; right: 20px;' : 'bottom: 20px; left: 20px;'}
+    z-index: 10000;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  
+  .chatbridge-button {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: ${primaryColor};
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    color: white;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+  }
+  
+  .chatbridge-button:hover {
+    transform: scale(1.1);
+  }
+  
+  .chatbridge-window {
+    position: absolute;
+    bottom: 70px;
+    ${config.position === 'bottom-right' ? 'right: 0;' : 'left: 0;'}
+    width: 350px;
+    height: 500px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    border: 1px solid #e0e0e0;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  
+  .chatbridge-window.open {
+    display: flex;
+  }
+  
+  .chatbridge-header {
+    background: ${primaryColor};
+    color: white;
+    padding: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .chatbridge-close {
+    background: none;
+    border: none;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  
+  .chatbridge-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    background: #f9f9f9;
+  }
+  
+  .chatbridge-input-area {
+    padding: 16px;
+    border-top: 1px solid #e0e0e0;
+    background: white;
+    display: flex;
+    gap: 8px;
+  }
+  
+  .chatbridge-input {
+    flex: 1;
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    padding: 8px 16px;
+    outline: none;
+  }
+  
+  .chatbridge-send {
+    background: ${primaryColor};
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .chatbridge-message {
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    max-width: 80%;
+  }
+  
+  .chatbridge-message.bot {
+    background: white;
+    align-self: flex-start;
+  }
+  
+  .chatbridge-message.user {
+    background: ${primaryColor};
+    color: white;
+    align-self: flex-end;
+    margin-left: auto;
+  }
+</style>
+
+<div class="chatbridge-widget">
+  <button class="chatbridge-button" onclick="toggleChatbridge()">
+    💬
+  </button>
+  
+  <div class="chatbridge-window" id="chatbridge-window">
+    <div class="chatbridge-header">
+      <div>
+        <h3 style="margin: 0; font-size: 16px;">Customer Support</h3>
+        <p style="margin: 4px 0 0 0; font-size: 12px; opacity: 0.9;">We're here to help</p>
+      </div>
+      <button class="chatbridge-close" onclick="toggleChatbridge()">×</button>
+    </div>
+    
+    <div class="chatbridge-messages" id="chatbridge-messages">
+      <div class="chatbridge-message bot">
+        ${config.welcomeMessage}
+      </div>
+    </div>
+    
+    <div class="chatbridge-input-area">
+      <input type="text" class="chatbridge-input" id="chatbridge-input" placeholder="Type your message..." onkeypress="handleKeyPress(event)">
+      <button class="chatbridge-send" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const assistantId = ${assistantId};
+  const sessionId = 'session_' + Math.random().toString(36).substr(2, 9);
+  let isOpen = false;
+  
+  window.toggleChatbridge = function() {
+    const window = document.getElementById('chatbridge-window');
+    isOpen = !isOpen;
+    window.className = isOpen ? 'chatbridge-window open' : 'chatbridge-window';
+  };
+  
+  window.handleKeyPress = function(event) {
+    if (event.key === 'Enter') {
+      sendMessage();
+    }
+  };
+  
+  window.sendMessage = function() {
+    const input = document.getElementById('chatbridge-input');
+    const message = input.value.trim();
+    if (!message) return;
+    
+    // Add user message to UI
+    addMessage(message, 'user');
+    input.value = '';
+    
+    // Send to webhook
+    fetch('/api/webhook/' + assistantId, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: sessionId,
+        content: message,
+        sender: 'user'
+      })
+    });
+  };
+  
+  function addMessage(content, sender) {
+    const messages = document.getElementById('chatbridge-messages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'chatbridge-message ' + sender;
+    messageDiv.textContent = content;
+    messages.appendChild(messageDiv);
+    messages.scrollTop = messages.scrollHeight;
+  }
+  
+  // WebSocket connection for real-time updates
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = protocol + '//' + window.location.host + '/ws';
+  const socket = new WebSocket(wsUrl);
+  
+  socket.onmessage = function(event) {
+    const data = JSON.parse(event.data);
+    if (data.type === 'new_message' && data.message.sender === 'ai') {
+      addMessage(data.message.content, 'bot');
+    }
+  };
+})();
+</script>
+  `;
+}

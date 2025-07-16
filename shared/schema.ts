@@ -1,0 +1,189 @@
+import { pgTable, text, serial, integer, boolean, timestamp, json, varchar } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+export const agencies = pgTable("agencies", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const clients = pgTable("clients", {
+  id: serial("id").primaryKey(),
+  agencyId: integer("agency_id").references(() => agencies.id).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  domain: varchar("domain", { length: 255 }).notNull(),
+  email: varchar("email", { length: 255 }).notNull(),
+  status: varchar("status", { length: 50 }).default("active").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const assistants = pgTable("assistants", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id").references(() => clients.id).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  n8nWebhookUrl: text("n8n_webhook_url"),
+  n8nWebhookSecret: varchar("n8n_webhook_secret", { length: 255 }),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const widgets = pgTable("widgets", {
+  id: serial("id").primaryKey(),
+  assistantId: integer("assistant_id").references(() => assistants.id).notNull(),
+  embedCode: text("embed_code").notNull(),
+  configuration: json("configuration").notNull(),
+  theme: varchar("theme", { length: 50 }).default("blue").notNull(),
+  position: varchar("position", { length: 50 }).default("bottom-right").notNull(),
+  welcomeMessage: text("welcome_message").default("Hi! How can I help you today?").notNull(),
+  size: varchar("size", { length: 50 }).default("medium").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const conversations = pgTable("conversations", {
+  id: serial("id").primaryKey(),
+  assistantId: integer("assistant_id").references(() => assistants.id).notNull(),
+  sessionId: varchar("session_id", { length: 255 }).notNull(),
+  userId: varchar("user_id", { length: 255 }),
+  status: varchar("status", { length: 50 }).default("active").notNull(),
+  isHumanTaken: boolean("is_human_taken").default(false).notNull(),
+  humanAgentId: integer("human_agent_id").references(() => agencies.id),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  endedAt: timestamp("ended_at"),
+});
+
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").references(() => conversations.id).notNull(),
+  content: text("content").notNull(),
+  sender: varchar("sender", { length: 50 }).notNull(), // 'user', 'ai', 'human'
+  messageType: varchar("message_type", { length: 50 }).default("text").notNull(),
+  metadata: json("metadata"),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+});
+
+// Relations
+export const agenciesRelations = relations(agencies, ({ many }) => ({
+  clients: many(clients),
+  conversations: many(conversations),
+}));
+
+export const clientsRelations = relations(clients, ({ one, many }) => ({
+  agency: one(agencies, {
+    fields: [clients.agencyId],
+    references: [agencies.id],
+  }),
+  assistants: many(assistants),
+}));
+
+export const assistantsRelations = relations(assistants, ({ one, many }) => ({
+  client: one(clients, {
+    fields: [assistants.clientId],
+    references: [clients.id],
+  }),
+  widgets: many(widgets),
+  conversations: many(conversations),
+}));
+
+export const widgetsRelations = relations(widgets, ({ one }) => ({
+  assistant: one(assistants, {
+    fields: [widgets.assistantId],
+    references: [assistants.id],
+  }),
+}));
+
+export const conversationsRelations = relations(conversations, ({ one, many }) => ({
+  assistant: one(assistants, {
+    fields: [conversations.assistantId],
+    references: [assistants.id],
+  }),
+  humanAgent: one(agencies, {
+    fields: [conversations.humanAgentId],
+    references: [agencies.id],
+  }),
+  messages: many(messages),
+}));
+
+export const messagesRelations = relations(messages, ({ one }) => ({
+  conversation: one(conversations, {
+    fields: [messages.conversationId],
+    references: [conversations.id],
+  }),
+}));
+
+// Insert schemas
+export const insertAgencySchema = createInsertSchema(agencies).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertClientSchema = createInsertSchema(clients).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAssistantSchema = createInsertSchema(assistants).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWidgetSchema = createInsertSchema(widgets).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertConversationSchema = createInsertSchema(conversations).omit({
+  id: true,
+  startedAt: true,
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  timestamp: true,
+});
+
+// Types
+export type Agency = typeof agencies.$inferSelect;
+export type Client = typeof clients.$inferSelect;
+export type Assistant = typeof assistants.$inferSelect;
+export type Widget = typeof widgets.$inferSelect;
+export type Conversation = typeof conversations.$inferSelect;
+export type Message = typeof messages.$inferSelect;
+
+export type InsertAgency = z.infer<typeof insertAgencySchema>;
+export type InsertClient = z.infer<typeof insertClientSchema>;
+export type InsertAssistant = z.infer<typeof insertAssistantSchema>;
+export type InsertWidget = z.infer<typeof insertWidgetSchema>;
+export type InsertConversation = z.infer<typeof insertConversationSchema>;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+
+// Additional schemas for API endpoints
+export const webhookMessageSchema = z.object({
+  sessionId: z.string(),
+  content: z.string(),
+  sender: z.enum(["user", "ai"]),
+  messageType: z.string().optional().default("text"),
+  metadata: z.record(z.any()).optional(),
+});
+
+export const takeControlSchema = z.object({
+  conversationId: z.number(),
+  agentId: z.number(),
+});
+
+export const widgetConfigSchema = z.object({
+  theme: z.enum(["blue", "green", "orange", "purple"]).default("blue"),
+  position: z.enum(["bottom-right", "bottom-left"]).default("bottom-right"),
+  size: z.enum(["small", "medium", "large"]).default("medium"),
+  welcomeMessage: z.string().default("Hi! How can I help you today?"),
+  primaryColor: z.string().optional(),
+  backgroundColor: z.string().optional(),
+  textColor: z.string().optional(),
+});
+
+export type WebhookMessage = z.infer<typeof webhookMessageSchema>;
+export type TakeControl = z.infer<typeof takeControlSchema>;
+export type WidgetConfig = z.infer<typeof widgetConfigSchema>;
