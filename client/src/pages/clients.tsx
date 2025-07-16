@@ -91,7 +91,7 @@ export default function ClientsPage() {
               <CardContent className="p-6">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-purple-100 rounded-lg">
-                    <Settings className="h-6 w-6 text-purple-600" />
+                    <Users className="h-6 w-6 text-purple-600" />
                   </div>
                   <div>
                     <p className="text-sm text-gray-600">Asistentes Totales</p>
