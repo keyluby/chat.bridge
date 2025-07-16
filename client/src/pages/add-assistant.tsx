@@ -1,40 +1,30 @@
-
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Bot, Send, CheckCircle, XCircle, Loader2 } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { ArrowLeft, Send, CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { insertAssistantSchema } from "@shared/schema";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Link, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
-import Navbar from "@/components/layout/navbar";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { insertAssistantSchema } from "@shared/schema";
 
-// Mock agency ID - in real app this would come from auth
-const AGENCY_ID = 1;
-
-interface TestResult {
-  success: boolean;
-  message: string;
-  responseTime?: number;
-}
+const AGENCY_ID = 1; // Mock agency ID
 
 export default function AddAssistant() {
-  const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [testMessage, setTestMessage] = useState("Hola, este es un mensaje de prueba");
-  const [sendTestResult, setSendTestResult] = useState<TestResult | null>(null);
-  const [receiveTestResult, setReceiveTestResult] = useState<TestResult | null>(null);
-  const [isTestingSend, setIsTestingSend] = useState(false);
-  const [isTestingReceive, setIsTestingReceive] = useState(false);
+  const [testResponse, setTestResponse] = useState<any>(null);
+  const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
 
-  // Fetch clients
+  // Fetch clients for selection
   const { data: clients = [] } = useQuery({
     queryKey: ['/api/agencies', AGENCY_ID, 'clients'],
     queryFn: async () => {
@@ -55,157 +45,153 @@ export default function AddAssistant() {
     }
   });
 
-  const testSendMessage = async () => {
-    const webhookUrl = form.getValues("n8nWebhookUrl");
-    const webhookSecret = form.getValues("n8nWebhookSecret");
-    
-    if (!webhookUrl) {
-      toast({ title: "Por favor ingrese la URL del webhook", variant: "destructive" });
-      return;
-    }
-
-    setIsTestingSend(true);
-    setSendTestResult(null);
-    
-    try {
-      const startTime = Date.now();
-      
-      const payload = {
-        sessionId: "test_session_" + Date.now(),
-        content: testMessage,
-        sender: "user",
-        messageType: "text"
-      };
-
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json'
-      };
-
-      if (webhookSecret) {
-        headers['Authorization'] = `Bearer ${webhookSecret}`;
-      }
-
-      const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload)
+  const createAssistantMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest("POST", "/api/assistants", data);
+    },
+    onSuccess: () => {
+      toast({ 
+        title: "Asistente conectado exitosamente",
+        description: "El asistente N8N ha sido configurado correctamente"
       });
-
-      const responseTime = Date.now() - startTime;
-
-      if (response.ok) {
-        setSendTestResult({
-          success: true,
-          message: "Mensaje enviado exitosamente al webhook de N8N",
-          responseTime
-        });
-      } else {
-        setSendTestResult({
-          success: false,
-          message: `Error HTTP ${response.status}: ${response.statusText}`
-        });
-      }
-    } catch (error) {
-      setSendTestResult({
-        success: false,
-        message: `Error de conexión: ${error instanceof Error ? error.message : 'Error desconocido'}`
-      });
-    } finally {
-      setIsTestingSend(false);
-    }
-  };
-
-  const testReceiveResponse = async () => {
-    setIsTestingReceive(true);
-    setReceiveTestResult(null);
-
-    try {
-      // Simulate testing the webhook endpoint that will receive responses
-      const testPayload = {
-        sessionId: "test_session_" + Date.now(),
-        content: "Esta es una respuesta de prueba del asistente de N8N",
-        sender: "ai",
-        messageType: "text"
-      };
-
-      const response = await fetch('/api/webhook/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(testPayload)
-      });
-
-      if (response.ok) {
-        setReceiveTestResult({
-          success: true,
-          message: "El endpoint de recepción está funcionando correctamente"
-        });
-      } else {
-        setReceiveTestResult({
-          success: false,
-          message: "Error al probar el endpoint de recepción"
-        });
-      }
-    } catch (error) {
-      setReceiveTestResult({
-        success: false,
-        message: `Error al probar recepción: ${error instanceof Error ? error.message : 'Error desconocido'}`
-      });
-    } finally {
-      setIsTestingReceive(false);
-    }
-  };
-
-  const handleSubmit = async (data: any) => {
-    try {
-      const assistant = await apiRequest("POST", "/api/assistants", data);
-      
-      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'stats'] });
-      
-      toast({ title: "Asistente conectado exitosamente" });
       setLocation("/");
-    } catch (error) {
+    },
+    onError: (error) => {
+      console.error("Error creating assistant:", error);
       toast({ 
         title: "Error al conectar asistente", 
         description: error instanceof Error ? error.message : "Error desconocido",
         variant: "destructive" 
       });
     }
+  });
+
+  const testWebhook = async () => {
+    const webhookUrl = form.getValues("n8nWebhookUrl");
+    const webhookSecret = form.getValues("n8nWebhookSecret");
+    
+    if (!webhookUrl) {
+      toast({
+        title: "URL de webhook requerida",
+        description: "Por favor ingrese la URL del webhook antes de probar",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setTestStatus('testing');
+    setTestResponse(null);
+
+    try {
+      // Create a test payload
+      const testPayload = {
+        sessionId: `test_${Date.now()}`,
+        content: testMessage,
+        sender: "user",
+        messageType: "text",
+        timestamp: new Date().toISOString()
+      };
+
+      // Add secret header if provided
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      };
+      
+      if (webhookSecret) {
+        headers['X-Webhook-Secret'] = webhookSecret;
+      }
+
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(testPayload)
+      });
+
+      const responseData = await response.text();
+      let parsedResponse;
+      
+      try {
+        parsedResponse = JSON.parse(responseData);
+      } catch {
+        parsedResponse = responseData;
+      }
+
+      if (response.ok) {
+        setTestStatus('success');
+        setTestResponse({
+          status: response.status,
+          statusText: response.statusText,
+          data: parsedResponse,
+          headers: Object.fromEntries(response.headers.entries())
+        });
+        toast({
+          title: "Prueba exitosa",
+          description: "El webhook respondió correctamente"
+        });
+      } else {
+        setTestStatus('error');
+        setTestResponse({
+          status: response.status,
+          statusText: response.statusText,
+          error: parsedResponse
+        });
+        toast({
+          title: "Error en la prueba",
+          description: `El webhook respondió con error ${response.status}`,
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      setTestStatus('error');
+      setTestResponse({
+        error: error instanceof Error ? error.message : "Error de conexión",
+        details: "No se pudo conectar con el webhook"
+      });
+      toast({
+        title: "Error de conexión",
+        description: "No se pudo conectar con el webhook",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleSubmit = async (data: any) => {
+    createAssistantMutation.mutate(data);
   };
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center">
+      {/* Header */}
+      <div className="bg-white shadow-sm border-b border-gray-200">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center h-16">
             <Link href="/">
-              <Button variant="ghost" size="sm" className="mr-4">
-                <ArrowLeft className="h-4 w-4 mr-2" />
+              <Button variant="ghost" size="sm" className="text-gray-400 hover:text-gray-600 mr-4">
+                <ArrowLeft className="h-4 w-4" />
                 Volver al Dashboard
               </Button>
             </Link>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900">Conectar Asistente N8N</h1>
-              <p className="mt-2 text-gray-600">Configure y pruebe la conexión con su asistente de N8N</p>
+              <h1 className="text-lg font-semibold text-gray-900">Conectar Asistente N8N</h1>
+              <p className="text-sm text-gray-500">Configure y pruebe la conexión con su asistente de N8N</p>
             </div>
           </div>
         </div>
+      </div>
 
+      {/* Content */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Assistant Configuration */}
+          {/* Configuration Form */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center">
-                <Bot className="h-5 w-5 mr-2" />
-                Configuración del Asistente
+                🤖 Configuración del Asistente
               </CardTitle>
             </CardHeader>
             <CardContent>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+                <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
                   <FormField
                     control={form.control}
                     name="clientId"
@@ -271,7 +257,7 @@ export default function AddAssistant() {
                         <FormControl>
                           <Input 
                             type="password" 
-                            placeholder="clave-secreta" 
+                            placeholder="clave-secreta"
                             {...field} 
                           />
                         </FormControl>
@@ -279,15 +265,25 @@ export default function AddAssistant() {
                       </FormItem>
                     )}
                   />
-
+                  
                   <div className="flex justify-end space-x-2">
                     <Link href="/">
                       <Button type="button" variant="outline">
                         Cancelar
                       </Button>
                     </Link>
-                    <Button type="submit">
-                      Conectar Asistente
+                    <Button 
+                      type="submit" 
+                      disabled={createAssistantMutation.isPending}
+                    >
+                      {createAssistantMutation.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Conectando...
+                        </>
+                      ) : (
+                        "Conectar Asistente"
+                      )}
                     </Button>
                   </div>
                 </form>
@@ -295,104 +291,69 @@ export default function AddAssistant() {
             </CardContent>
           </Card>
 
-          {/* Testing Panel */}
+          {/* Webhook Testing */}
           <Card>
             <CardHeader>
-              <CardTitle>Pruebas de Conexión</CardTitle>
+              <CardTitle>Prueba de Conexión</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Send Message Test */}
+            <CardContent className="space-y-4">
               <div>
-                <h4 className="font-medium mb-3">Prueba de Envío de Mensajes</h4>
-                <div className="space-y-3">
-                  <Textarea
-                    value={testMessage}
-                    onChange={(e) => setTestMessage(e.target.value)}
-                    placeholder="Mensaje de prueba para enviar al webhook"
-                    rows={3}
-                  />
-                  <Button 
-                    onClick={testSendMessage}
-                    disabled={isTestingSend || !form.getValues("n8nWebhookUrl")}
-                    className="w-full"
-                  >
-                    {isTestingSend ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4 mr-2" />
-                    )}
-                    Probar Envío
-                  </Button>
-                  
-                  {sendTestResult && (
-                    <div className={`p-3 rounded-md flex items-start space-x-2 ${
-                      sendTestResult.success 
-                        ? 'bg-green-50 text-green-800' 
-                        : 'bg-red-50 text-red-800'
-                    }`}>
-                      {sendTestResult.success ? (
-                        <CheckCircle className="h-5 w-5 mt-0.5 text-green-600" />
-                      ) : (
-                        <XCircle className="h-5 w-5 mt-0.5 text-red-600" />
-                      )}
-                      <div>
-                        <p className="font-medium">
-                          {sendTestResult.success ? 'Prueba Exitosa' : 'Prueba Fallida'}
-                        </p>
-                        <p className="text-sm mt-1">{sendTestResult.message}</p>
-                        {sendTestResult.responseTime && (
-                          <p className="text-xs mt-1">
-                            Tiempo de respuesta: {sendTestResult.responseTime}ms
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <label className="text-sm font-medium text-gray-700">Mensaje de Prueba</label>
+                <Textarea
+                  value={testMessage}
+                  onChange={(e) => setTestMessage(e.target.value)}
+                  placeholder="Mensaje que se enviará al webhook..."
+                  className="mt-1"
+                />
               </div>
 
-              {/* Receive Response Test */}
-              <div>
-                <h4 className="font-medium mb-3">Prueba de Recepción de Respuestas</h4>
-                <Button 
-                  onClick={testReceiveResponse}
-                  disabled={isTestingReceive}
-                  variant="outline"
-                  className="w-full"
-                >
-                  {isTestingReceive ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : (
-                    <Bot className="h-4 w-4 mr-2" />
-                  )}
-                  Probar Recepción
-                </Button>
-                
-                {receiveTestResult && (
-                  <div className={`p-3 rounded-md flex items-start space-x-2 mt-3 ${
-                    receiveTestResult.success 
-                      ? 'bg-green-50 text-green-800' 
-                      : 'bg-red-50 text-red-800'
-                  }`}>
-                    {receiveTestResult.success ? (
-                      <CheckCircle className="h-5 w-5 mt-0.5 text-green-600" />
-                    ) : (
-                      <XCircle className="h-5 w-5 mt-0.5 text-red-600" />
-                    )}
-                    <div>
-                      <p className="font-medium">
-                        {receiveTestResult.success ? 'Endpoint Funcional' : 'Error en Endpoint'}
-                      </p>
-                      <p className="text-sm mt-1">{receiveTestResult.message}</p>
-                    </div>
-                  </div>
+              <Button 
+                onClick={testWebhook}
+                disabled={testStatus === 'testing'}
+                className="w-full"
+                variant="outline"
+              >
+                {testStatus === 'testing' ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Probando Conexión...
+                  </>
+                ) : (
+                  <>
+                    <Send className="mr-2 h-4 w-4" />
+                    Probar Webhook
+                  </>
                 )}
-              </div>
+              </Button>
 
-              {/* Instructions */}
-              <div className="bg-blue-50 p-4 rounded-md">
-                <h4 className="font-medium text-blue-900">Instrucciones de Configuración</h4>
-                <ul className="mt-2 text-sm text-blue-700 space-y-1">
+              {/* Test Results */}
+              {testResponse && (
+                <div className="space-y-3">
+                  <Alert className={testStatus === 'success' ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}>
+                    <div className="flex items-center">
+                      {testStatus === 'success' ? (
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                      ) : (
+                        <XCircle className="h-4 w-4 text-red-600" />
+                      )}
+                      <AlertDescription className="ml-2">
+                        {testStatus === 'success' ? 'Conexión exitosa' : 'Error en la conexión'}
+                      </AlertDescription>
+                    </div>
+                  </Alert>
+
+                  <div className="bg-gray-100 p-3 rounded-lg">
+                    <h4 className="text-sm font-medium text-gray-700 mb-2">Respuesta del Webhook:</h4>
+                    <pre className="text-xs bg-white p-2 rounded border overflow-auto max-h-40">
+                      {JSON.stringify(testResponse, null, 2)}
+                    </pre>
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-blue-50 p-4 rounded-lg">
+                <h4 className="text-sm font-medium text-blue-900 mb-2">Instrucciones de Configuración</h4>
+                <ul className="text-xs text-blue-800 space-y-1">
                   <li>• Configure su workflow de N8N para recibir webhooks</li>
                   <li>• Asegúrese de que el endpoint responda con formato JSON</li>
                   <li>• Para respuestas, use el endpoint: <code>/api/webhook/[assistantId]</code></li>

@@ -72,39 +72,45 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getClientsByAgency(agencyId: number): Promise<Client[]> {
-    const clientsData = await db
-      .select()
-      .from(clients)
-      .where(eq(clients.agencyId, agencyId));
-    
-    // Get assistants and conversation counts for each client
-    const clientsWithData = await Promise.all(
-      clientsData.map(async (client) => {
-        const clientAssistants = await db
-          .select()
-          .from(assistants)
-          .where(eq(assistants.clientId, client.id));
-        
-        // Count conversations for this client's assistants
-        let conversationCount = 0;
-        if (clientAssistants.length > 0) {
-          const assistantIds = clientAssistants.map(a => a.id);
-          const convCounts = await db
-            .select({ count: count() })
-            .from(conversations)
-            .where(eq(conversations.assistantId, assistantIds[0])); // Simplified for now
-          conversationCount = convCounts[0]?.count || 0;
-        }
-        
-        return {
-          ...client,
-          assistants: clientAssistants,
-          conversationCount
-        };
-      })
-    );
-    
-    return clientsWithData;
+    try {
+      const clientsData = await db
+        .select()
+        .from(clients)
+        .where(eq(clients.agencyId, agencyId));
+      
+      // Get assistants and conversation counts for each client
+      const clientsWithData = await Promise.all(
+        clientsData.map(async (client) => {
+          const clientAssistants = await db
+            .select()
+            .from(assistants)
+            .where(eq(assistants.clientId, client.id));
+          
+          // Count conversations for this client's assistants
+          let conversationCount = 0;
+          if (clientAssistants.length > 0) {
+            for (const assistant of clientAssistants) {
+              const convCounts = await db
+                .select({ count: count() })
+                .from(conversations)
+                .where(eq(conversations.assistantId, assistant.id));
+              conversationCount += convCounts[0]?.count || 0;
+            }
+          }
+          
+          return {
+            ...client,
+            assistants: clientAssistants,
+            conversationCount
+          };
+        })
+      );
+      
+      return clientsWithData;
+    } catch (error) {
+      console.error('Error in getClientsByAgency:', error);
+      throw error;
+    }
   }
 
   async getClientStats(clientId: number): Promise<any> {
