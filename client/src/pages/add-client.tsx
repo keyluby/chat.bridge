@@ -31,7 +31,9 @@ export default function AddClient() {
       agencyId: AGENCY_ID,
       name: "",
       email: "",
-      status: "active"
+      status: "active",
+      domain: null,
+      password: null
     }
   });
 
@@ -51,8 +53,12 @@ export default function AddClient() {
     try {
       const password = generatePassword();
       const clientData = {
-        ...data,
-        password: password // This would be hashed in a real implementation
+        agencyId: AGENCY_ID,
+        name: data.name,
+        email: data.email,
+        status: data.status,
+        password: password, // This would be hashed in a real implementation
+        domain: null // Domain is not required for now
       };
 
       const client = await apiRequest("POST", "/api/clients", clientData);
