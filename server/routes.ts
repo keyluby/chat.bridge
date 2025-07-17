@@ -144,11 +144,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Assistant routes
   app.post("/api/assistants", async (req, res) => {
     try {
+      console.log('Creating assistant with data:', req.body);
       const data = insertAssistantSchema.parse(req.body);
       const assistant = await storage.createAssistant(data);
       res.json(assistant);
     } catch (error) {
-      res.status(400).json({ message: "Invalid assistant data", error });
+      console.error('Error creating assistant:', error);
+      res.status(400).json({ message: "Invalid assistant data", error: error.message });
     }
   });
 
@@ -270,11 +272,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const assistantId = parseInt(req.params.id);
       const updates = req.body;
       
-      const assistant = await storage.updateAssistant(assistantId, updates);
+      console.log('Updating assistant:', assistantId, 'with data:', updates);
+      
+      // Validate the update data using a partial schema
+      const updateSchema = insertAssistantSchema.partial().omit({ createdAt: true });
+      const validatedUpdates = updateSchema.parse(updates);
+      
+      const assistant = await storage.updateAssistant(assistantId, validatedUpdates);
       res.json(assistant);
     } catch (error) {
       console.error('Error updating assistant:', error);
-      res.status(500).json({ message: 'Failed to update assistant' });
+      res.status(500).json({ message: 'Failed to update assistant', error: error.message });
     }
   });
 

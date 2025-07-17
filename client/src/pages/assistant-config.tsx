@@ -41,9 +41,9 @@ const AGENCY_ID = 1;
 const assistantFormSchema = insertAssistantSchema.extend({
   clientId: z.number().min(1, "Debe seleccionar un cliente"),
   name: z.string().min(1, "El nombre es requerido"),
-  n8nWebhookUrl: z.string().url("Debe ser una URL válida"),
-  n8nWebhookSecret: z.string().optional(),
-  logo: z.string().optional(),
+  n8nWebhookUrl: z.string().min(1, "La URL del webhook es requerida").url("Debe ser una URL válida"),
+  n8nWebhookSecret: z.string().optional().or(z.literal("")),
+  logo: z.string().optional().or(z.literal("")),
   isActive: z.boolean().default(true)
 });
 
@@ -158,9 +158,10 @@ export default function AssistantConfig() {
     },
     onError: (error) => {
       console.error('Error saving assistant:', error);
+      const errorMessage = error?.response?.data?.message || error?.message || 'Error desconocido';
       toast({
         title: "Error",
-        description: `No se pudo ${isEditMode ? 'actualizar' : 'crear'} el asistente.`,
+        description: `No se pudo ${isEditMode ? 'actualizar' : 'crear'} el asistente: ${errorMessage}`,
         variant: "destructive"
       });
     }
@@ -295,7 +296,17 @@ export default function AssistantConfig() {
 
   const handleSubmit = (data: AssistantFormData) => {
     console.log('Sending assistant data:', data);
-    saveAssistant.mutate(data);
+    
+    // Process and clean data
+    const processedData = {
+      ...data,
+      clientId: Number(data.clientId),
+      n8nWebhookSecret: data.n8nWebhookSecret || undefined,
+      logo: data.logo || undefined
+    };
+    
+    console.log('Processed assistant data:', processedData);
+    saveAssistant.mutate(processedData);
   };
 
   const pageTitle = isEditMode ? "Configurar Asistente IA" : "Crear Asistente IA";
