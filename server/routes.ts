@@ -152,6 +152,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get single client
+  app.get('/api/clients/:id', async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.id);
+      const client = await storage.getClient(clientId);
+      if (!client) {
+        return res.status(404).json({ message: 'Client not found' });
+      }
+      res.json(client);
+    } catch (error) {
+      console.error('Error fetching client:', error);
+      res.status(500).json({ message: 'Failed to fetch client' });
+    }
+  });
+
+  // Update client
+  app.patch('/api/clients/:id', async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.id);
+      const updates = req.body;
+      
+      const client = await storage.updateClient(clientId, updates);
+      res.json(client);
+    } catch (error) {
+      console.error('Error updating client:', error);
+      res.status(500).json({ message: 'Failed to update client' });
+    }
+  });
+
   app.get("/api/clients/:clientId/assistants", async (req, res) => {
     try {
       const clientId = parseInt(req.params.clientId);
@@ -159,6 +188,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(assistants);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch assistants", error });
+    }
+  });
+
+  // Get single assistant
+  app.get('/api/assistants/:id', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.id);
+      const assistant = await storage.getAssistant(assistantId);
+      if (!assistant) {
+        return res.status(404).json({ message: 'Assistant not found' });
+      }
+      res.json(assistant);
+    } catch (error) {
+      console.error('Error fetching assistant:', error);
+      res.status(500).json({ message: 'Failed to fetch assistant' });
     }
   });
 

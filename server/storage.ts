@@ -14,12 +14,14 @@ interface IStorage {
   getAgencyStats(agencyId: number): Promise<any>;
 
   // Client methods
+  getClient(id: number): Promise<Client | undefined>;
   createClient(client: InsertClient): Promise<Client>;
   updateClient(id: number, updates: Partial<Client>): Promise<Client>;
   getClientsByAgency(agencyId: number): Promise<Client[]>;
   getClientStats(clientId: number): Promise<any>;
 
   // Assistant methods
+  getAssistant(id: number): Promise<Assistant | undefined>;
   createAssistant(assistant: InsertAssistant): Promise<Assistant>;
   updateAssistant(id: number, updates: Partial<Assistant>): Promise<Assistant>;
   getAssistantsByClient(clientId: number): Promise<Assistant[]>;
@@ -65,6 +67,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Client methods
+  async getClient(id: number): Promise<Client | undefined> {
+    const [client] = await db.select().from(clients).where(eq(clients.id, id));
+    return client || undefined;
+  }
+
   async createClient(client: InsertClient): Promise<Client> {
     const [newClient] = await db
       .insert(clients)
@@ -135,6 +142,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Assistant methods
+  async getAssistant(id: number): Promise<Assistant | undefined> {
+    const [assistant] = await db.select().from(assistants).where(eq(assistants.id, id));
+    return assistant || undefined;
+  }
+
   async createAssistant(assistant: InsertAssistant): Promise<Assistant> {
     const [newAssistant] = await db
       .insert(assistants)
