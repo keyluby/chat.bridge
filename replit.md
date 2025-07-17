@@ -10,7 +10,23 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
-### Client Management Unification (July 17, 2025)
+### Assistant Management Unification (July 17, 2025)
+- **Unified Assistant Configuration**: Created a single `AssistantConfig` component that handles both adding new assistants and configuring existing ones
+- **Route Consolidation**: 
+  - `/add-assistant` now uses the unified `AssistantConfig` component for new assistant creation
+  - `/assistant/:id/configure` uses the same component for editing existing assistants
+- **Comprehensive Features**: 
+  - Client association with dropdown selector
+  - Assistant name and webhook URL configuration
+  - Real-time webhook testing with customizable test messages
+  - Logo upload functionality with preview
+  - Active/inactive status toggle
+  - Visual feedback for test results (success/error states)
+- **Database Updates**: Added `logo` field to assistants table
+- **Enhanced Testing**: Implemented real webhook testing that sends actual messages and displays responses
+- **UI Improvements**: Updated assistant cards to display logos when available
+
+### Client Management Unification (July 17, 2025)  
 - **Unified Client Configuration**: Created a single `ClientConfig` component that handles both adding new clients and configuring existing ones
 - **Route Consolidation**: 
   - `/add-client` now uses the unified `ClientConfig` component for new client creation

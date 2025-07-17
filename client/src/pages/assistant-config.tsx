@@ -59,10 +59,12 @@ export default function AssistantConfig() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [showSecret, setShowSecret] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
+  const [testMessage, setTestMessage] = useState("Hola, este es un mensaje de prueba desde ChatBridge");
   const [webhookTestResult, setWebhookTestResult] = useState<{
-    incoming: boolean | null;
-    outgoing: boolean | null;
-  }>({ incoming: null, outgoing: null });
+    success: boolean | null;
+    response: string | null;
+    error: string | null;
+  }>({ success: null, response: null, error: null });
 
   const form = useForm<AssistantFormData>({
     resolver: zodResolver(assistantFormSchema),
@@ -202,72 +204,88 @@ export default function AssistantConfig() {
       return;
     }
 
-    setTestingWebhook(true);
-    setWebhookTestResult({ incoming: null, outgoing: null });
-
-    try {
-      // Test incoming message (send test message to webhook)
-      try {
-        const testPayload = {
-          message: "Test message from ChatBridge",
-          sessionId: "test-session-" + Date.now(),
-          timestamp: new Date().toISOString()
-        };
-
-        const headers: HeadersInit = {
-          'Content-Type': 'application/json'
-        };
-
-        if (webhookSecret) {
-          headers['Authorization'] = `Bearer ${webhookSecret}`;
-        }
-
-        const response = await fetch(webhookUrl, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(testPayload)
-        });
-
-        setWebhookTestResult(prev => ({
-          ...prev,
-          incoming: response.ok
-        }));
-      } catch (error) {
-        setWebhookTestResult(prev => ({
-          ...prev,
-          incoming: false
-        }));
-      }
-
-      // Test outgoing message (simulate response from N8N)
-      try {
-        const testResponse = await fetch('/api/webhook/test', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            webhookUrl,
-            webhookSecret
-          })
-        });
-
-        setWebhookTestResult(prev => ({
-          ...prev,
-          outgoing: testResponse.ok
-        }));
-      } catch (error) {
-        setWebhookTestResult(prev => ({
-          ...prev,
-          outgoing: false
-        }));
-      }
-
-    } catch (error) {
-      console.error('Error testing webhook:', error);
+    if (!testMessage.trim()) {
       toast({
         title: "Error",
-        description: "No se pudo probar la conexión del webhook.",
+        description: "Debe ingresar un mensaje de prueba.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setTestingWebhook(true);
+    setWebhookTestResult({ success: null, response: null, error: null });
+
+    try {
+      // Send test message to webhook
+      const testPayload = {
+        message: testMessage,
+        sessionId: "test-session-" + Date.now(),
+        timestamp: new Date().toISOString(),
+        type: "test",
+        sender: "user"
+      };
+
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json'
+      };
+
+      if (webhookSecret) {
+        headers['Authorization'] = `Bearer ${webhookSecret}`;
+      }
+
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(testPayload)
+      });
+
+      if (response.ok) {
+        // Try to parse the response
+        const responseText = await response.text();
+        let responseData;
+        
+        try {
+          responseData = JSON.parse(responseText);
+        } catch {
+          responseData = responseText;
+        }
+
+        setWebhookTestResult({
+          success: true,
+          response: typeof responseData === 'string' ? responseData : JSON.stringify(responseData, null, 2),
+          error: null
+        });
+
+        toast({
+          title: "Prueba exitosa",
+          description: "El webhook respondió correctamente.",
+        });
+      } else {
+        const errorText = await response.text();
+        setWebhookTestResult({
+          success: false,
+          response: null,
+          error: `Error ${response.status}: ${errorText || 'Sin respuesta'}`
+        });
+
+        toast({
+          title: "Error en la prueba",
+          description: `El webhook devolvió error ${response.status}`,
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error('Error testing webhook:', error);
+      setWebhookTestResult({
+        success: false,
+        response: null,
+        error: `Error de conexión: ${error.message}`
+      });
+
+      toast({
+        title: "Error de conexión",
+        description: "No se pudo conectar al webhook. Verifique la URL.",
         variant: "destructive"
       });
     } finally {
@@ -529,7 +547,18 @@ export default function AssistantConfig() {
                       />
 
                       {/* Webhook Test */}
-                      <div className="space-y-3">
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="test-message">Mensaje de Prueba</Label>
+                          <Input
+                            id="test-message"
+                            value={testMessage}
+                            onChange={(e) => setTestMessage(e.target.value)}
+                            placeholder="Escribe un mensaje para probar el webhook..."
+                            className="focus:ring-blue-500 focus:border-blue-500"
+                          />
+                        </div>
+
                         <div className="flex items-center gap-2">
                           <Button
                             type="button"
@@ -539,26 +568,50 @@ export default function AssistantConfig() {
                             className="flex items-center gap-2"
                           >
                             <TestTube className="h-4 w-4" />
-                            {testingWebhook ? 'Probando...' : 'Probar Conexión'}
+                            {testingWebhook ? 'Enviando...' : 'Enviar Mensaje de Prueba'}
                           </Button>
                         </div>
 
-                        {(webhookTestResult.incoming !== null || webhookTestResult.outgoing !== null) && (
-                          <div className="space-y-2">
+                        {/* Test Results */}
+                        {webhookTestResult.success !== null && (
+                          <div className="space-y-3">
                             <div className="flex items-center gap-2">
-                              <MessageSquare className="h-4 w-4 text-gray-600" />
-                              <span className="text-sm font-medium">Mensajes Entrantes:</span>
-                              {webhookTestResult.incoming === true && <CheckCircle className="h-4 w-4 text-green-500" />}
-                              {webhookTestResult.incoming === false && <XCircle className="h-4 w-4 text-red-500" />}
-                              {webhookTestResult.incoming === null && <span className="text-gray-400">No probado</span>}
+                              <span className="text-sm font-medium">Estado de la Prueba:</span>
+                              {webhookTestResult.success === true && (
+                                <div className="flex items-center gap-2">
+                                  <CheckCircle className="h-4 w-4 text-green-500" />
+                                  <span className="text-sm text-green-700">Exitoso</span>
+                                </div>
+                              )}
+                              {webhookTestResult.success === false && (
+                                <div className="flex items-center gap-2">
+                                  <XCircle className="h-4 w-4 text-red-500" />
+                                  <span className="text-sm text-red-700">Error</span>
+                                </div>
+                              )}
                             </div>
-                            <div className="flex items-center gap-2">
-                              <Send className="h-4 w-4 text-gray-600" />
-                              <span className="text-sm font-medium">Mensajes Salientes:</span>
-                              {webhookTestResult.outgoing === true && <CheckCircle className="h-4 w-4 text-green-500" />}
-                              {webhookTestResult.outgoing === false && <XCircle className="h-4 w-4 text-red-500" />}
-                              {webhookTestResult.outgoing === null && <span className="text-gray-400">No probado</span>}
-                            </div>
+
+                            {webhookTestResult.response && (
+                              <div className="space-y-2">
+                                <Label className="text-sm font-medium text-green-700">Respuesta Recibida:</Label>
+                                <div className="p-3 bg-green-50 border border-green-200 rounded-md">
+                                  <pre className="text-sm text-green-800 whitespace-pre-wrap break-words">
+                                    {webhookTestResult.response}
+                                  </pre>
+                                </div>
+                              </div>
+                            )}
+
+                            {webhookTestResult.error && (
+                              <div className="space-y-2">
+                                <Label className="text-sm font-medium text-red-700">Error:</Label>
+                                <div className="p-3 bg-red-50 border border-red-200 rounded-md">
+                                  <pre className="text-sm text-red-800 whitespace-pre-wrap break-words">
+                                    {webhookTestResult.error}
+                                  </pre>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -630,7 +683,10 @@ export default function AssistantConfig() {
                     <strong>Secreto:</strong> Token opcional para autenticar las peticiones al webhook.
                   </p>
                   <p>
-                    <strong>Prueba de Conexión:</strong> Verifica que el webhook esté funcionando correctamente en ambas direcciones.
+                    <strong>Prueba de Conexión:</strong> Envía un mensaje real al webhook y muestra la respuesta recibida. Edita el mensaje de prueba para probar diferentes escenarios.
+                  </p>
+                  <p>
+                    <strong>Respuesta:</strong> La respuesta del webhook se mostrará tal como la devuelva N8N, incluyendo texto o JSON.
                   </p>
                 </div>
               </CardContent>
