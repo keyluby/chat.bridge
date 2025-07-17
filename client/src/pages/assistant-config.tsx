@@ -133,10 +133,8 @@ export default function AssistantConfig() {
       
       console.log('Sending assistant data:', data);
       
-      return apiRequest(url, {
-        method,
-        body: JSON.stringify(data)
-      });
+      const response = await apiRequest(method, url, data);
+      return response.json();
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: [`/api/agencies/${AGENCY_ID}/clients`] });
