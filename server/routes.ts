@@ -273,12 +273,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updates = req.body;
       
       console.log('Updating assistant:', assistantId, 'with data:', updates);
+      console.log('Updates clientId type:', typeof updates.clientId);
       
       // Validate the update data using a partial schema
       const updateSchema = insertAssistantSchema.partial().omit({ createdAt: true });
       const validatedUpdates = updateSchema.parse(updates);
       
+      console.log('Validated updates:', validatedUpdates);
+      
       const assistant = await storage.updateAssistant(assistantId, validatedUpdates);
+      console.log('Updated assistant result:', assistant);
       res.json(assistant);
     } catch (error) {
       console.error('Error updating assistant:', error);
