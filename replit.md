@@ -8,6 +8,21 @@ This is a full-stack web application called "ChatBridge" that enables digital ag
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes
+
+### Client Management Unification (July 17, 2025)
+- **Unified Client Configuration**: Created a single `ClientConfig` component that handles both adding new clients and configuring existing ones
+- **Route Consolidation**: 
+  - `/add-client` now uses the unified `ClientConfig` component for new client creation
+  - `/client/:id/settings` uses the same component for editing existing clients
+- **Removed Duplicate Code**: Eliminated separate `add-client.tsx` and `configure-client.tsx` pages in favor of the unified solution
+- **Enhanced UX**: The unified page automatically detects whether it's creating or editing based on URL parameters
+- **Features**: 
+  - New client creation with password generation
+  - Existing client editing with assistant management
+  - Consistent form validation and error handling
+  - Proper navigation and breadcrumbs
+
 ## System Architecture
 
 ### Frontend Architecture
