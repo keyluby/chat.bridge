@@ -16,6 +16,13 @@ export const clients = pgTable("clients", {
   name: varchar("name", { length: 255 }).notNull(),
   domain: varchar("domain", { length: 255 }).notNull(),
   email: varchar("email", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 50 }),
+  industry: varchar("industry", { length: 100 }),
+  contactPerson: varchar("contact_person", { length: 255 }),
+  description: text("description"),
+  logo: text("logo"),
+  dashboardEmail: varchar("dashboard_email", { length: 255 }),
+  dashboardPassword: varchar("dashboard_password", { length: 255 }),
   status: varchar("status", { length: 50 }).default("active").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
