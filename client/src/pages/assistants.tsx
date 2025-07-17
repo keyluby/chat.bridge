@@ -151,8 +151,16 @@ export default function AssistantsPage() {
                     {/* Header with logo and status */}
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg">
-                          <Bot className="h-8 w-8 text-white" />
+                        <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden">
+                          {assistant.logo ? (
+                            <img 
+                              src={assistant.logo} 
+                              alt={assistant.name} 
+                              className="w-full h-full object-cover rounded-2xl"
+                            />
+                          ) : (
+                            <Bot className="h-8 w-8 text-white" />
+                          )}
                         </div>
                         <div>
                           <h3 className="font-bold text-gray-900 text-lg">{assistant.name}</h3>

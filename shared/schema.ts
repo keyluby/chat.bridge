@@ -33,6 +33,7 @@ export const assistants = pgTable("assistants", {
   name: varchar("name", { length: 255 }).notNull(),
   n8nWebhookUrl: text("n8n_webhook_url"),
   n8nWebhookSecret: varchar("n8n_webhook_secret", { length: 255 }),
+  logo: text("logo"),
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

@@ -6,12 +6,11 @@ import AgencyDashboard from "@/pages/agency-dashboard";
 import ClientDashboard from "@/pages/client-dashboard";
 import WidgetBuilder from "@/pages/widget-builder";
 import ClientConfig from "@/pages/client-config";
-import AddAssistant from "@/pages/add-assistant";
+import AssistantConfig from "@/pages/assistant-config";
 import ClientsPage from "@/pages/clients";
 import AssistantsPage from "@/pages/assistants";
 import WidgetsPage from "@/pages/widgets";
 import SettingsPage from "@/pages/settings";
-import ConfigureAssistant from "@/pages/configure-assistant";
 import NotFound from "@/pages/not-found";
 import { queryClient } from "@/lib/queryClient";
 
@@ -27,10 +26,10 @@ export default function App() {
           <Route path="/settings" component={SettingsPage} />
           <Route path="/client/:id" component={ClientDashboard} />
           <Route path="/client/:id/settings" component={ClientConfig} />
-          <Route path="/assistant/:id/configure" component={ConfigureAssistant} />
+          <Route path="/assistant/:id/configure" component={AssistantConfig} />
           <Route path="/widget-builder/:assistantId?" component={WidgetBuilder} />
           <Route path="/add-client" component={ClientConfig} />
-          <Route path="/add-assistant" component={AddAssistant} />
+          <Route path="/add-assistant" component={AssistantConfig} />
           <Route component={NotFound} />
         </Switch>
         <Toaster />

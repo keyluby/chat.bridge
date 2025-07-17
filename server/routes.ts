@@ -278,6 +278,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test webhook endpoint
+  app.post('/api/webhook/test', async (req, res) => {
+    try {
+      const { webhookUrl, webhookSecret } = req.body;
+      
+      // Simulate testing webhook connection
+      const testPayload = {
+        message: "Test response from ChatBridge",
+        sessionId: "test-session-response",
+        timestamp: new Date().toISOString(),
+        type: "test"
+      };
+
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json'
+      };
+
+      if (webhookSecret) {
+        headers['Authorization'] = `Bearer ${webhookSecret}`;
+      }
+
+      try {
+        const response = await fetch(webhookUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(testPayload)
+        });
+
+        res.json({ 
+          success: response.ok,
+          status: response.status,
+          message: response.ok ? 'Webhook test successful' : 'Webhook test failed'
+        });
+      } catch (error) {
+        res.json({ 
+          success: false,
+          message: 'Failed to connect to webhook URL',
+          error: error.message
+        });
+      }
+    } catch (error) {
+      res.status(500).json({ message: 'Webhook test failed', error: error.message });
+    }
+  });
+
   // Conversation routes
   app.get("/api/assistants/:assistantId/conversations", async (req, res) => {
     try {
