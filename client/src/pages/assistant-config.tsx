@@ -137,8 +137,8 @@ export default function AssistantConfig() {
       return response.json();
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: [`/api/agencies/${AGENCY_ID}/clients`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/assistants`] });
+      // Clear all cache to force refresh
+      queryClient.clear();
       
       toast({
         title: isEditMode ? "Asistente actualizado" : "Asistente creado",
@@ -147,12 +147,8 @@ export default function AssistantConfig() {
           : "El asistente ha sido creado exitosamente."
       });
       
-      // Navigate to client settings page
-      if (data && data.clientId) {
-        setLocation(`/client/${data.clientId}/settings`);
-      } else {
-        setLocation('/');
-      }
+      // Navigate to assistants page
+      setLocation('/assistants');
     },
     onError: (error) => {
       console.error('Error saving assistant:', error);

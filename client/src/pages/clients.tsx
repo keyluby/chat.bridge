@@ -13,10 +13,12 @@ export default function ClientsPage() {
   const { data: clients = [], isLoading } = useQuery({
     queryKey: ['/api/agencies', AGENCY_ID, 'clients'],
     queryFn: async () => {
-      const response = await fetch(`/api/agencies/${AGENCY_ID}/clients`);
+      const response = await fetch(`/api/agencies/${AGENCY_ID}/clients?t=${Date.now()}`);
       if (!response.ok) throw new Error('Failed to fetch clients');
       return response.json();
-    }
+    },
+    staleTime: 0,
+    cacheTime: 0
   });
 
   if (isLoading) {

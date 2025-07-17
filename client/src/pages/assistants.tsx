@@ -15,22 +15,22 @@ export default function AssistantsPage() {
   const { toast } = useToast();
 
   // Fetch clients with assistants
-  const { data: clients = [], isLoading } = useQuery({
+  const { data: clients = [], isLoading, refetch } = useQuery({
     queryKey: ['/api/agencies', AGENCY_ID, 'clients'],
     queryFn: async () => {
-      const response = await fetch(`/api/agencies/${AGENCY_ID}/clients`);
+      const response = await fetch(`/api/agencies/${AGENCY_ID}/clients?t=${Date.now()}`);
       if (!response.ok) throw new Error('Failed to fetch clients');
       return response.json();
-    }
+    },
+    staleTime: 0,
+    cacheTime: 0
   });
 
   // Toggle assistant status mutation
   const toggleAssistantStatus = useMutation({
     mutationFn: async ({ assistantId, isActive }: { assistantId: number; isActive: boolean }) => {
-      return apiRequest(`/api/assistants/${assistantId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ isActive })
-      });
+      const response = await apiRequest('PATCH', `/api/assistants/${assistantId}`, { isActive });
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
