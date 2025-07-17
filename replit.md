@@ -10,6 +10,23 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Widget Management Unification (July 17, 2025)
+- **Unified Widget Configuration**: Created a comprehensive `WidgetConfig` component that handles both creating new widgets and configuring existing ones
+- **Route Implementation**: 
+  - `/widget/:assistantId` for creating new widgets for specific assistants
+  - `/widget/:id/configure` for editing existing widgets
+- **Comprehensive Features**: 
+  - Assistant association with dropdown selector showing client information
+  - Tabbed interface with 4 sections: General, Theme, Settings, and Code
+  - Real-time widget preview with live updates
+  - Theme customization with predefined color schemes (blue, green, orange, purple)
+  - Position and size configuration options
+  - Welcome message customization
+  - Automatic embed code generation with copy functionality
+- **Integration**: Added widget configuration access from assistant configuration page
+- **UI Components**: Added Tabs and Textarea components for enhanced interface
+- **Backend Support**: Extended widget routes to support full CRUD operations
+
 ### Assistant Management Unification (July 17, 2025)
 - **Unified Assistant Configuration**: Created a single `AssistantConfig` component that handles both adding new assistants and configuring existing ones
 - **Route Consolidation**: 

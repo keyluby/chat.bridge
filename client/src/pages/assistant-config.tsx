@@ -32,7 +32,9 @@ import {
   Globe,
   Zap,
   Eye,
-  EyeOff
+  EyeOff,
+  Monitor,
+  Settings
 } from "lucide-react";
 
 const AGENCY_ID = 1;
@@ -670,6 +672,47 @@ export default function AssistantConfig() {
                       <span className="text-sm font-medium">{selectedClient.name}</span>
                     </div>
                   )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Widget Configuration Card */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Monitor className="h-4 w-4" />
+                  Widget de Chat
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <p className="text-sm text-gray-600">
+                    Configure el widget de chat que se integrará en el sitio web del cliente.
+                  </p>
+                  
+                  <div className="flex gap-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setLocation(`/widget/${assistantId || 'new'}`)}
+                      className="flex items-center gap-2"
+                    >
+                      <Settings className="h-4 w-4" />
+                      Configurar Widget
+                    </Button>
+                    
+                    {existingAssistant && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setLocation(`/widget-builder/${existingAssistant.id}`)}
+                        className="flex items-center gap-2"
+                      >
+                        <Eye className="h-4 w-4" />
+                        Vista Previa
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </CardContent>
             </Card>

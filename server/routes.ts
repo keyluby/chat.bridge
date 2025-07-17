@@ -227,6 +227,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get widget by ID
+  app.get("/api/widgets/:id", async (req, res) => {
+    try {
+      const widgetId = parseInt(req.params.id);
+      const widget = await storage.getWidget(widgetId);
+      if (!widget) {
+        return res.status(404).json({ message: "Widget not found" });
+      }
+      res.json(widget);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch widget", error });
+    }
+  });
+
   app.get("/api/assistants/:assistantId/widget", async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);

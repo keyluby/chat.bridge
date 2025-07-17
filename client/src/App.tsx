@@ -7,6 +7,7 @@ import ClientDashboard from "@/pages/client-dashboard";
 import WidgetBuilder from "@/pages/widget-builder";
 import ClientConfig from "@/pages/client-config";
 import AssistantConfig from "@/pages/assistant-config";
+import WidgetConfig from "@/pages/widget-config";
 import ClientsPage from "@/pages/clients";
 import AssistantsPage from "@/pages/assistants";
 import WidgetsPage from "@/pages/widgets";
@@ -28,6 +29,8 @@ export default function App() {
           <Route path="/client/:id/settings" component={ClientConfig} />
           <Route path="/assistant/:id/configure" component={AssistantConfig} />
           <Route path="/widget-builder/:assistantId?" component={WidgetBuilder} />
+          <Route path="/widget/:assistantId" component={WidgetConfig} />
+          <Route path="/widget/:id/configure" component={WidgetConfig} />
           <Route path="/add-client" component={ClientConfig} />
           <Route path="/add-assistant" component={AssistantConfig} />
           <Route component={NotFound} />
