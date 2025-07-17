@@ -113,10 +113,18 @@ export default function ClientsPage() {
                     {/* Header with logo and status */}
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg">
-                          <span className="text-xl font-bold text-white">
-                            {client.name.charAt(0)}
-                          </span>
+                        <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg overflow-hidden">
+                          {(client as any).logo ? (
+                            <img 
+                              src={(client as any).logo} 
+                              alt={client.name} 
+                              className="w-full h-full object-cover rounded-2xl"
+                            />
+                          ) : (
+                            <span className="text-xl font-bold text-white">
+                              {client.name.charAt(0)}
+                            </span>
+                          )}
                         </div>
                         <div>
                           <h3 className="font-bold text-gray-900 text-lg">{client.name}</h3>

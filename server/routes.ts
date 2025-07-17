@@ -171,7 +171,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch('/api/clients/:id', async (req, res) => {
     try {
       const clientId = parseInt(req.params.id);
-      const updates = req.body;
+      
+      // Validate the update data using a partial schema
+      const updateSchema = insertClientSchema.partial().omit({ agencyId: true });
+      const updates = updateSchema.parse(req.body);
       
       const client = await storage.updateClient(clientId, updates);
       res.json(client);

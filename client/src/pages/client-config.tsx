@@ -29,6 +29,11 @@ const clientFormSchema = insertClientSchema.extend({
   logo: z.string().optional(),
   dashboardEmail: z.string().email("Email inválido").optional(),
   dashboardPassword: z.string().min(6, "Mínimo 6 caracteres").optional(),
+}).refine((data) => {
+  // Make required fields actually required
+  return data.name && data.domain && data.email;
+}, {
+  message: "Nombre, dominio y email son requeridos"
 });
 
 type ClientFormData = z.infer<typeof clientFormSchema>;
@@ -43,6 +48,8 @@ export default function ClientConfig() {
   const [generatedPassword, setGeneratedPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [logoPreview, setLogoPreview] = useState<string>("");
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const form = useForm<ClientFormData>({
     resolver: zodResolver(clientFormSchema),
@@ -71,9 +78,9 @@ export default function ClientConfig() {
       if (!response.ok) throw new Error('Error al cargar el cliente');
       const data = await response.json();
       
-      // Update form with fetched data
-      form.reset({
-        agencyId: data.agencyId,
+      // Update form with fetched data - reset completely with proper defaults
+      const formData = {
+        agencyId: data.agencyId || AGENCY_ID,
         name: data.name || '',
         domain: data.domain || '',
         email: data.email || '',
@@ -85,7 +92,17 @@ export default function ClientConfig() {
         dashboardEmail: data.dashboardEmail || '',
         dashboardPassword: data.dashboardPassword || '',
         status: data.status || 'active'
-      });
+      };
+      
+      console.log('Loading client data:', data); // Debug log
+      console.log('Form data to set:', formData); // Debug log
+      
+      form.reset(formData);
+      
+      // Set logo preview if exists
+      if (data.logo) {
+        setLogoPreview(data.logo);
+      }
       
       return data;
     },
@@ -152,6 +169,57 @@ export default function ClientConfig() {
     });
   };
 
+  const handleLogoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: "Error",
+        description: "Por favor selecciona un archivo de imagen válido",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Validate file size (2MB max)
+    if (file.size > 2 * 1024 * 1024) {
+      toast({
+        title: "Error",
+        description: "El archivo es muy grande. Máximo 2MB permitido",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setUploadingLogo(true);
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const result = e.target?.result as string;
+      setLogoPreview(result);
+      form.setValue('logo', result);
+      setUploadingLogo(false);
+      
+      toast({
+        title: "Logo cargado",
+        description: "El logo ha sido cargado exitosamente"
+      });
+    };
+    
+    reader.onerror = () => {
+      setUploadingLogo(false);
+      toast({
+        title: "Error",
+        description: "Error al cargar el archivo",
+        variant: "destructive"
+      });
+    };
+    
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = (data: ClientFormData) => {
     const clientData = {
       ...data,
@@ -162,6 +230,7 @@ export default function ClientConfig() {
       clientData.dashboardPassword = generatePassword();
     }
     
+    console.log('Sending client data:', clientData); // Debug log
     saveClient.mutate(clientData);
   };
 
@@ -218,11 +287,43 @@ export default function ClientConfig() {
                 {/* Logo Upload */}
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-gray-700">Logo de la Empresa</label>
-                  <div className="flex items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors">
-                    <div className="text-center">
-                      <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
-                      <p className="text-sm text-gray-500">Sin archivos seleccionados</p>
-                      <p className="text-xs text-gray-400">Formatos: JPG, PNG, SVG (máx. 2MB)</p>
+                  <div className="relative">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleLogoUpload}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                      disabled={uploadingLogo}
+                    />
+                    <div className="flex items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors">
+                      {logoPreview ? (
+                        <div className="flex items-center gap-3">
+                          <img 
+                            src={logoPreview} 
+                            alt="Logo preview" 
+                            className="h-20 w-20 object-contain rounded-lg"
+                          />
+                          <div className="text-center">
+                            <p className="text-sm text-gray-700 font-medium">Logo cargado</p>
+                            <p className="text-xs text-gray-500">Click para cambiar</p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-center">
+                          {uploadingLogo ? (
+                            <>
+                              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                              <p className="text-sm text-gray-500">Cargando...</p>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                              <p className="text-sm text-gray-500">Sin archivos seleccionados</p>
+                              <p className="text-xs text-gray-400">Formatos: JPG, PNG, SVG (máx. 2MB)</p>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -460,35 +561,27 @@ export default function ClientConfig() {
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="dashboardPassword"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Confirmar Contraseña</FormLabel>
-                        <FormControl>
-                          <div className="flex items-center gap-2">
-                            <Input 
-                              type={showConfirmPassword ? "text" : "password"}
-                              placeholder="Confirme contraseña" 
-                              value={field.value || ""}
-                              onChange={() => {}} // Controlled by main password field
-                              className="focus:ring-blue-500 focus:border-blue-500"
-                            />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            >
-                              {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                            </Button>
-                          </div>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div>
+                    <FormLabel>Confirmar Contraseña</FormLabel>
+                    <div className="flex items-center gap-2">
+                      <Input 
+                        type={showConfirmPassword ? "text" : "password"}
+                        placeholder="Confirme contraseña" 
+                        value={form.watch('dashboardPassword') || ""}
+                        readOnly
+                        className="focus:ring-blue-500 focus:border-blue-500 bg-gray-50"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      >
+                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">Se mostrará automáticamente la misma contraseña</p>
+                  </div>
                 </div>
 
                 <Alert className="bg-blue-50 border-blue-200">
