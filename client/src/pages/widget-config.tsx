@@ -18,6 +18,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertWidgetSchema } from "@shared/schema";
+import ChatWidget from "@/components/ChatWidget";
 import { 
   Bot, 
   Save, 
@@ -236,115 +237,38 @@ export default function WidgetConfig() {
 
   // Widget Preview Component
   const WidgetPreview = () => {
-    const theme = themeColors[watchedValues.theme];
-    const sizeConfig = sizeConfigs[watchedValues.size];
-    
+    if (!selectedAssistant) {
+      return (
+        <div className="relative bg-gray-100 rounded-lg p-4 min-h-[400px] flex items-center justify-center">
+          <div className="text-center text-gray-500">
+            <Bot className="w-12 h-12 mx-auto mb-3 text-gray-400" />
+            <p className="text-sm">Selecciona un asistente para ver la vista previa</p>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="relative bg-gray-100 rounded-lg p-4 min-h-[400px] overflow-hidden">
         <div className="text-center text-sm text-gray-500 mb-4">
-          Vista previa del widget
+          Vista previa del widget (funcional)
         </div>
         
-        <div 
-          className="absolute bottom-4 shadow-lg rounded-lg overflow-hidden"
-          style={{
-            width: sizeConfig.width,
-            height: sizeConfig.height,
-            right: watchedValues.position === 'bottom-right' ? '16px' : 'auto',
-            left: watchedValues.position === 'bottom-left' ? '16px' : 'auto'
+        <ChatWidget
+          assistant={{
+            id: selectedAssistant.id,
+            name: selectedAssistant.name,
+            logo: selectedAssistant.logo,
+            n8nWebhookUrl: selectedAssistant.n8nWebhookUrl
           }}
-        >
-          {/* Widget Header */}
-          <div 
-            className="p-3 text-white flex items-center gap-3"
-            style={{ backgroundColor: theme.primary }}
-          >
-            <div className="w-8 h-8 rounded-full bg-white bg-opacity-20 flex items-center justify-center">
-              {selectedAssistant?.logo ? (
-                <img 
-                  src={selectedAssistant.logo} 
-                  alt="Assistant" 
-                  className="w-6 h-6 rounded-full object-cover"
-                />
-              ) : (
-                <Bot className="w-5 h-5" />
-              )}
-            </div>
-            <div>
-              <div className="font-medium text-sm">
-                {selectedAssistant?.name || 'Asistente'}
-              </div>
-              <div className="text-xs opacity-90">
-                Estamos para servirte!
-              </div>
-            </div>
-          </div>
-          
-          {/* Widget Content */}
-          <div className="bg-white p-4 flex-1 h-full">
-            <div className="space-y-3">
-              {/* Welcome Message */}
-              <div className="flex items-start gap-2">
-                <div 
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs"
-                  style={{ backgroundColor: theme.primary }}
-                >
-                  <Bot className="w-3 h-3" />
-                </div>
-                <div 
-                  className="p-2 rounded-lg text-sm max-w-xs"
-                  style={{ backgroundColor: theme.secondary }}
-                >
-                  {watchedValues.welcomeMessage}
-                </div>
-              </div>
-              
-              {/* Sample conversation */}
-              <div className="flex items-start gap-2">
-                <div className="w-6 h-6 rounded-full bg-gray-300 flex items-center justify-center text-xs">
-                  U
-                </div>
-                <div className="p-2 rounded-lg text-sm max-w-xs bg-gray-100">
-                  Hola, necesito ayuda con mi pedido
-                </div>
-              </div>
-              
-              <div className="flex items-start gap-2">
-                <div 
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs"
-                  style={{ backgroundColor: theme.primary }}
-                >
-                  <Bot className="w-3 h-3" />
-                </div>
-                <div 
-                  className="p-2 rounded-lg text-sm max-w-xs"
-                  style={{ backgroundColor: theme.secondary }}
-                >
-                  ¡Por supuesto! Estaré encantado de ayudarte con tu pedido. ¿Podrías proporcionarme tu número de pedido?
-                </div>
-              </div>
-            </div>
-            
-            {/* Input area */}
-            <div className="absolute bottom-4 left-4 right-4">
-              <div className="flex items-center gap-2 p-2 border rounded-lg bg-white">
-                <Input
-                  placeholder="Escribe tu mensaje..."
-                  className="flex-1 border-none shadow-none p-0 text-sm"
-                  disabled
-                />
-                <Button
-                  size="sm"
-                  style={{ backgroundColor: theme.primary }}
-                  className="text-white"
-                  disabled
-                >
-                  <MessageSquare className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
+          config={{
+            theme: watchedValues.theme,
+            position: watchedValues.position,
+            size: watchedValues.size,
+            welcomeMessage: watchedValues.welcomeMessage,
+            isActive: watchedValues.isActive
+          }}
+        />
       </div>
     );
   };

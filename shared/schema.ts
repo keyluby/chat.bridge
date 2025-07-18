@@ -141,6 +141,7 @@ export const insertAssistantSchema = createInsertSchema(assistants).omit({
 export const insertWidgetSchema = createInsertSchema(widgets).omit({
   id: true,
   createdAt: true,
+  embedCode: true,
 });
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
