@@ -10,6 +10,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Widget Interface Refinement (July 18, 2025)
+- **Improved Widget Preview**: Eliminated background preview card and positioned widget correctly in preview mode
+- **Enhanced Header Layout**: Reduced header padding and optimized space distribution for better visibility
+- **Fixed Webhook Integration**: Corrected message response handling to properly display AI responses from N8N webhook
+- **Preview Mode Implementation**: Added `isPreview` prop to ChatWidget for better preview experience
+- **Positioning Fix**: Widget now displays centered in preview without fixed positioning constraints
+
 ### Widget Management Unification (July 17, 2025)
 - **Unified Widget Configuration**: Created a comprehensive `WidgetConfig` component that handles both creating new widgets and configuring existing ones
 - **Route Implementation**: 

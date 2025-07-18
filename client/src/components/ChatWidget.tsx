@@ -43,6 +43,7 @@ interface ChatWidgetProps {
     brandName?: string;
   };
   onClose?: () => void;
+  isPreview?: boolean;
 }
 
 const themeColors = {
@@ -78,8 +79,8 @@ const sizeConfig = {
   large: { width: '420px', height: '640px' }
 };
 
-export default function ChatWidget({ assistant, config, onClose }: ChatWidgetProps) {
-  const [isOpen, setIsOpen] = useState(true); // Abierto por defecto para vista previa
+export default function ChatWidget({ assistant, config, onClose, isPreview = false }: ChatWidgetProps) {
+  const [isOpen, setIsOpen] = useState(isPreview ? true : false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState('');
@@ -142,10 +143,17 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
 
       if (response.ok) {
         const data = await response.json();
-        // httpbin.org devuelve un echo, simulamos una respuesta de AI
+        // Para httpbin.org, extraemos el mensaje del JSON devuelto
+        let responseText = '';
+        if (data.json && data.json.content) {
+          responseText = `Hola! He recibido tu mensaje: "${data.json.content}". ¿En qué más puedo ayudarte?`;
+        } else {
+          responseText = data.response || data.message || 'Gracias por tu mensaje. ¿En qué más puedo asistirte?';
+        }
+        
         const aiMessage: Message = {
           id: (Date.now() + 1).toString(),
-          content: data.response || data.message || `Hola! He recibido tu mensaje: "${content}". ¿En qué más puedo ayudarte?`,
+          content: responseText,
           sender: 'ai',
           timestamp: new Date()
         };
@@ -201,7 +209,7 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
     : 'bottom-4 left-4';
 
   return (
-    <div className={cn('fixed z-50', positionClass)} style={{ fontFamily: 'system-ui, sans-serif' }}>
+    <div className={cn(isPreview ? 'relative' : 'fixed z-50', !isPreview && positionClass)} style={{ fontFamily: 'system-ui, sans-serif' }}>
       {/* Chat Window */}
       {isOpen && !isMinimized && (
         <div 

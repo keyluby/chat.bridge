@@ -253,24 +253,27 @@ export default function WidgetConfig() {
     }
 
     return (
-      <div className="relative overflow-hidden h-full">
-        <ChatWidget
-          assistant={{
-            id: selectedAssistant.id,
-            name: selectedAssistant.name,
-            logo: selectedAssistant.logo,
-            n8nWebhookUrl: selectedAssistant.n8nWebhookUrl
-          }}
-          config={{
-            theme: watchedValues.theme,
-            position: watchedValues.position,
-            size: watchedValues.size,
-            welcomeMessage: watchedValues.welcomeMessage,
-            isActive: watchedValues.isActive,
-            poweredByText: watchedValues.poweredByText,
-            brandName: watchedValues.brandName
-          }}
-        />
+      <div className="flex items-center justify-center min-h-[600px] bg-gray-50">
+        <div className="relative">
+          <ChatWidget
+            assistant={{
+              id: selectedAssistant.id,
+              name: selectedAssistant.name,
+              logo: selectedAssistant.logo,
+              n8nWebhookUrl: selectedAssistant.n8nWebhookUrl
+            }}
+            config={{
+              theme: watchedValues.theme,
+              position: 'bottom-right',
+              size: watchedValues.size,
+              welcomeMessage: watchedValues.welcomeMessage,
+              isActive: watchedValues.isActive,
+              poweredByText: watchedValues.poweredByText,
+              brandName: watchedValues.brandName
+            }}
+            isPreview={true}
+          />
+        </div>
       </div>
     );
   };
