@@ -135,11 +135,18 @@ export default function WidgetConfig() {
   const { data: existingWidgetByAssistant } = useQuery({
     queryKey: [`/api/assistants/${assistantId}/widget`],
     queryFn: async () => {
-      const response = await fetch(`/api/assistants/${assistantId}/widget`);
-      if (!response.ok) return null;
-      return response.json();
+      try {
+        const response = await fetch(`/api/assistants/${assistantId}/widget`);
+        if (response.status === 404) return null;
+        if (!response.ok) throw new Error('Error al cargar el widget');
+        return response.json();
+      } catch (error) {
+        console.log('No existing widget found for assistant', assistantId);
+        return null;
+      }
     },
-    enabled: !isEditMode && !!assistantId
+    enabled: !isEditMode && !!assistantId,
+    retry: false
   });
 
   // Watch form values for preview
