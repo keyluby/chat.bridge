@@ -218,30 +218,30 @@ export default function ChatWidget({ assistant, config, onClose, isPreview = fal
         >
           {/* Header */}
           <div 
-            className="px-3 py-2 text-white relative overflow-hidden"
+            className="px-4 py-3 text-white relative overflow-hidden"
             style={{ background: theme.gradient }}
           >
             <div className="flex items-center justify-between relative z-10">
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-3">
                 <div className="relative">
-                  <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
+                  <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
                     {assistant.logo ? (
                       <img 
                         src={assistant.logo} 
                         alt={assistant.name}
-                        className="w-5 h-5 rounded-full object-cover"
+                        className="w-6 h-6 rounded-full object-cover"
                       />
                     ) : (
-                      <MessageCircle className="w-4 h-4 text-white" />
+                      <MessageCircle className="w-5 h-5 text-white" />
                     )}
                   </div>
                   {isOnline && (
-                    <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-400 rounded-full border border-white"></div>
+                    <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-400 rounded-full border-2 border-white"></div>
                   )}
                 </div>
                 <div>
-                  <h3 className="font-medium text-sm text-white">{assistant.name}</h3>
-                  <p className="text-xs text-white/70">
+                  <h3 className="font-semibold text-base text-white">{assistant.name}</h3>
+                  <p className="text-sm text-white/80">
                     {isOnline ? 'En línea' : 'Desconectado'}
                   </p>
                 </div>
@@ -268,7 +268,7 @@ export default function ChatWidget({ assistant, config, onClose, isPreview = fal
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-gray-50" style={{ height: 'calc(100% - 120px)' }}>
+          <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-gray-50" style={{ height: 'calc(100% - 140px)' }}>
             {messages.map((message) => (
               <div
                 key={message.id}
