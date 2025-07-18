@@ -214,16 +214,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Widget routes
   app.post("/api/widgets", async (req, res) => {
     try {
-      console.log('Received widget data:', req.body);
       const data = insertWidgetSchema.parse(req.body);
-      console.log('Parsed widget data:', data);
       
       // Generate embed code
       const embedCode = generateEmbedCode(data.assistantId, data.configuration as WidgetConfig);
-      console.log('Generated embed code:', embedCode);
-      
       const widgetData = { ...data, embedCode };
-      console.log('Widget data to create:', widgetData);
       
       const widget = await storage.createWidget(widgetData);
       res.json(widget);

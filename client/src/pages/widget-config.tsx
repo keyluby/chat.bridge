@@ -253,11 +253,7 @@ export default function WidgetConfig() {
     }
 
     return (
-      <div className="relative bg-gray-100 rounded-lg p-4 min-h-[400px] overflow-hidden">
-        <div className="text-center text-sm text-gray-500 mb-4">
-          Vista previa del widget (funcional)
-        </div>
-        
+      <div className="relative overflow-hidden h-full">
         <ChatWidget
           assistant={{
             id: selectedAssistant.id,

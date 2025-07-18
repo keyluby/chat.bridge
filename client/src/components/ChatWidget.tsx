@@ -79,7 +79,7 @@ const sizeConfig = {
 };
 
 export default function ChatWidget({ assistant, config, onClose }: ChatWidgetProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(true); // Abierto por defecto para vista previa
   const [isMinimized, setIsMinimized] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputMessage, setInputMessage] = useState('');
@@ -142,9 +142,10 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
 
       if (response.ok) {
         const data = await response.json();
+        // httpbin.org devuelve un echo, simulamos una respuesta de AI
         const aiMessage: Message = {
           id: (Date.now() + 1).toString(),
-          content: data.response || data.message || 'Gracias por tu mensaje.',
+          content: data.response || data.message || `Hola! He recibido tu mensaje: "${content}". ¿En qué más puedo ayudarte?`,
           sender: 'ai',
           timestamp: new Date()
         };
@@ -209,30 +210,30 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
         >
           {/* Header */}
           <div 
-            className="px-4 py-3 text-white relative overflow-hidden"
+            className="px-3 py-2 text-white relative overflow-hidden"
             style={{ background: theme.gradient }}
           >
             <div className="flex items-center justify-between relative z-10">
-              <div className="flex items-center space-x-3">
+              <div className="flex items-center space-x-2">
                 <div className="relative">
-                  <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                  <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
                     {assistant.logo ? (
                       <img 
                         src={assistant.logo} 
                         alt={assistant.name}
-                        className="w-6 h-6 rounded-full object-cover"
+                        className="w-5 h-5 rounded-full object-cover"
                       />
                     ) : (
-                      <MessageCircle className="w-6 h-6 text-white" />
+                      <MessageCircle className="w-4 h-4 text-white" />
                     )}
                   </div>
                   {isOnline && (
-                    <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-400 rounded-full border-2 border-white"></div>
+                    <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-400 rounded-full border border-white"></div>
                   )}
                 </div>
                 <div>
-                  <h3 className="font-semibold text-white">{assistant.name}</h3>
-                  <p className="text-xs text-white/80">
+                  <h3 className="font-medium text-sm text-white">{assistant.name}</h3>
+                  <p className="text-xs text-white/70">
                     {isOnline ? 'En línea' : 'Desconectado'}
                   </p>
                 </div>
@@ -259,7 +260,7 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50" style={{ height: 'calc(100% - 140px)' }}>
+          <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-gray-50" style={{ height: 'calc(100% - 120px)' }}>
             {messages.map((message) => (
               <div
                 key={message.id}
@@ -343,7 +344,7 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
           </div>
 
           {/* Input */}
-          <div className="p-4 bg-white border-t border-gray-100">
+          <div className="p-3 bg-white border-t border-gray-100">
             <div className="flex items-center space-x-2 bg-gray-50 rounded-full p-2">
               <Input
                 value={inputMessage}
@@ -365,7 +366,7 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
           </div>
 
           {/* Footer */}
-          <div className="px-4 py-2 bg-gray-50 border-t border-gray-100">
+          <div className="px-3 py-1.5 bg-gray-50 border-t border-gray-100">
             <div className="flex items-center justify-center text-xs text-gray-500">
               <div className="flex items-center space-x-1">
                 <span>{config.poweredByText || "Powered by"}</span>
