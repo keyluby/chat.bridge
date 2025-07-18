@@ -39,6 +39,8 @@ interface ChatWidgetProps {
     size: 'small' | 'medium' | 'large';
     welcomeMessage: string;
     isActive: boolean;
+    poweredByText?: string;
+    brandName?: string;
   };
   onClose?: () => void;
 }
@@ -83,7 +85,6 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
-  const [language, setLanguage] = useState('es');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const theme = themeColors[config.theme];
@@ -351,20 +352,7 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
                 placeholder="Escribe tu mensaje aquí..."
                 className="flex-1 border-none bg-transparent focus:ring-0 focus:outline-none"
               />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-gray-400 hover:text-gray-600 h-8 w-8 p-0"
-              >
-                <Paperclip className="w-4 h-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-gray-400 hover:text-gray-600 h-8 w-8 p-0"
-              >
-                <Smile className="w-4 h-4" />
-              </Button>
+              
               <Button
                 onClick={() => sendMessage(inputMessage)}
                 disabled={!inputMessage.trim()}
@@ -378,29 +366,16 @@ export default function ChatWidget({ assistant, config, onClose }: ChatWidgetPro
 
           {/* Footer */}
           <div className="px-4 py-2 bg-gray-50 border-t border-gray-100">
-            <div className="flex items-center justify-between text-xs text-gray-500">
-              <div className="flex items-center space-x-2">
-                <Select value={language} onValueChange={setLanguage}>
-                  <SelectTrigger className="w-20 h-6 text-xs border-none bg-transparent">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="es">🇪🇸 ES</SelectItem>
-                    <SelectItem value="en">🇺🇸 EN</SelectItem>
-                    <SelectItem value="fr">🇫🇷 FR</SelectItem>
-                  </SelectContent>
-                </Select>
-                <span>Seguro y privado</span>
-              </div>
+            <div className="flex items-center justify-center text-xs text-gray-500">
               <div className="flex items-center space-x-1">
-                <span>Powered by</span>
+                <span>{config.poweredByText || "Powered by"}</span>
                 <div 
                   className="w-4 h-4 rounded flex items-center justify-center"
                   style={{ backgroundColor: theme.primary }}
                 >
                   <MessageCircle className="w-2 h-2 text-white" />
                 </div>
-                <span>AI Assistant</span>
+                <span>{config.brandName || "AI Assistant"}</span>
               </div>
             </div>
           </div>

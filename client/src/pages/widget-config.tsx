@@ -46,7 +46,9 @@ const widgetConfigSchema = z.object({
   position: z.enum(["bottom-right", "bottom-left"]).default("bottom-right"),
   size: z.enum(["small", "medium", "large"]).default("medium"),
   welcomeMessage: z.string().min(1, "El mensaje de bienvenida es requerido"),
-  isActive: z.boolean().default(true)
+  isActive: z.boolean().default(true),
+  poweredByText: z.string().optional(),
+  brandName: z.string().optional()
 });
 
 type WidgetConfigData = z.infer<typeof widgetConfigSchema>;
@@ -85,7 +87,9 @@ export default function WidgetConfig() {
       position: "bottom-right",
       size: "medium",
       welcomeMessage: "¡Hola! ¿Cómo puedo ayudarte hoy?",
-      isActive: true
+      isActive: true,
+      poweredByText: "Powered by",
+      brandName: "AI Assistant"
     }
   });
 
@@ -266,7 +270,9 @@ export default function WidgetConfig() {
             position: watchedValues.position,
             size: watchedValues.size,
             welcomeMessage: watchedValues.welcomeMessage,
-            isActive: watchedValues.isActive
+            isActive: watchedValues.isActive,
+            poweredByText: watchedValues.poweredByText,
+            brandName: watchedValues.brandName
           }}
         />
       </div>
@@ -399,6 +405,42 @@ export default function WidgetConfig() {
                               </FormItem>
                             )}
                           />
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <FormField
+                              control={form.control}
+                              name="poweredByText"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Texto "Powered by"</FormLabel>
+                                  <FormControl>
+                                    <Input 
+                                      placeholder="Powered by"
+                                      {...field}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+
+                            <FormField
+                              control={form.control}
+                              name="brandName"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Nombre de la Marca</FormLabel>
+                                  <FormControl>
+                                    <Input 
+                                      placeholder="AI Assistant"
+                                      {...field}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
                         </div>
                       </TabsContent>
                       
