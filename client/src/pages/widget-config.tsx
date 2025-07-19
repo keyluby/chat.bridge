@@ -35,7 +35,6 @@ import {
   Info,
   Copy,
   Check,
-  TestTube,
   CheckCircle,
   XCircle,
   Globe
@@ -82,15 +81,6 @@ export default function WidgetConfig() {
 
   const [activeTab, setActiveTab] = useState("general");
   const [copiedCode, setCopiedCode] = useState(false);
-  
-  // Webhook testing states
-  const [testMessage, setTestMessage] = useState("Hola, esto es un mensaje de prueba");
-  const [testingWebhook, setTestingWebhook] = useState(false);
-  const [webhookTestResult, setWebhookTestResult] = useState<{
-    success: boolean | null;
-    response: string | null;
-    error: string | null;
-  }>({ success: null, response: null, error: null });
 
   const form = useForm<WidgetConfigData>({
     resolver: zodResolver(widgetConfigSchema),
@@ -216,105 +206,7 @@ export default function WidgetConfig() {
     }
   });
 
-  // Test webhook connection
-  const testWebhookConnection = async () => {
-    if (!selectedAssistant?.n8nWebhookUrl) {
-      toast({
-        title: "Error",
-        description: "El asistente seleccionado no tiene un webhook configurado.",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    if (!testMessage.trim()) {
-      toast({
-        title: "Error",
-        description: "Debe ingresar un mensaje de prueba.",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    setTestingWebhook(true);
-    setWebhookTestResult({ success: null, response: null, error: null });
-
-    try {
-      // Send test message to webhook
-      const testPayload = {
-        message: testMessage,
-        sessionId: "test-session-" + Date.now(),
-        timestamp: new Date().toISOString(),
-        type: "test",
-        sender: "user"
-      };
-
-      const headers: HeadersInit = {
-        'Content-Type': 'application/json'
-      };
-
-      if (selectedAssistant.n8nWebhookSecret) {
-        headers['Authorization'] = `Bearer ${selectedAssistant.n8nWebhookSecret}`;
-      }
-
-      const response = await fetch(selectedAssistant.n8nWebhookUrl, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(testPayload)
-      });
-
-      if (response.ok) {
-        // Try to parse the response
-        const responseText = await response.text();
-        let responseData;
-        
-        try {
-          responseData = JSON.parse(responseText);
-        } catch {
-          responseData = responseText;
-        }
-
-        setWebhookTestResult({
-          success: true,
-          response: typeof responseData === 'string' ? responseData : JSON.stringify(responseData, null, 2),
-          error: null
-        });
-
-        toast({
-          title: "Prueba exitosa",
-          description: "El webhook respondió correctamente.",
-        });
-      } else {
-        const errorText = await response.text();
-        setWebhookTestResult({
-          success: false,
-          response: null,
-          error: `Error ${response.status}: ${errorText || 'Sin respuesta'}`
-        });
-
-        toast({
-          title: "Error en la prueba",
-          description: `El webhook devolvió error ${response.status}`,
-          variant: "destructive"
-        });
-      }
-    } catch (error) {
-      console.error('Error testing webhook:', error);
-      setWebhookTestResult({
-        success: false,
-        response: null,
-        error: `Error de conexión: ${error.message}`
-      });
-
-      toast({
-        title: "Error de conexión",
-        description: "No se pudo conectar al webhook. Verifique la URL.",
-        variant: "destructive"
-      });
-    } finally {
-      setTestingWebhook(false);
-    }
-  };
+  
 
   const handleSubmit = (data: WidgetConfigData) => {
     saveWidget.mutate(data);
@@ -537,81 +429,7 @@ export default function WidgetConfig() {
                                 )}
                               </div>
 
-                              {/* Webhook Test Section */}
-                              {selectedAssistant.n8nWebhookUrl && (
-                                <div className="space-y-3 border-t pt-3">
-                                  <div className="flex items-center gap-2">
-                                    <TestTube className="h-4 w-4 text-blue-600" />
-                                    <span className="text-sm font-medium text-gray-900">Probar Webhook</span>
-                                  </div>
-                                  
-                                  <div className="space-y-2">
-                                    <Label htmlFor="test-message" className="text-xs">Mensaje de Prueba</Label>
-                                    <Input
-                                      id="test-message"
-                                      value={testMessage}
-                                      onChange={(e) => setTestMessage(e.target.value)}
-                                      placeholder="Escribe un mensaje para probar..."
-                                      className="text-sm"
-                                    />
-                                  </div>
-
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={testWebhookConnection}
-                                    disabled={testingWebhook}
-                                    className="w-full"
-                                  >
-                                    <TestTube className="h-4 w-4 mr-2" />
-                                    {testingWebhook ? 'Enviando...' : 'Enviar Mensaje de Prueba'}
-                                  </Button>
-
-                                  {/* Test Results */}
-                                  {webhookTestResult.success !== null && (
-                                    <div className="space-y-2">
-                                      <div className="flex items-center gap-2">
-                                        <span className="text-xs font-medium">Estado de la Prueba:</span>
-                                        {webhookTestResult.success === true && (
-                                          <div className="flex items-center gap-1">
-                                            <CheckCircle className="h-3 w-3 text-green-500" />
-                                            <span className="text-xs text-green-700">Exitoso</span>
-                                          </div>
-                                        )}
-                                        {webhookTestResult.success === false && (
-                                          <div className="flex items-center gap-1">
-                                            <XCircle className="h-3 w-3 text-red-500" />
-                                            <span className="text-xs text-red-700">Error</span>
-                                          </div>
-                                        )}
-                                      </div>
-
-                                      {webhookTestResult.response && (
-                                        <div className="space-y-1">
-                                          <Label className="text-xs font-medium text-green-700">Respuesta Recibida:</Label>
-                                          <div className="p-2 bg-green-50 border border-green-200 rounded text-xs">
-                                            <pre className="text-green-800 whitespace-pre-wrap break-words">
-                                              {webhookTestResult.response}
-                                            </pre>
-                                          </div>
-                                        </div>
-                                      )}
-
-                                      {webhookTestResult.error && (
-                                        <div className="space-y-1">
-                                          <Label className="text-xs font-medium text-red-700">Error:</Label>
-                                          <div className="p-2 bg-red-50 border border-red-200 rounded text-xs">
-                                            <pre className="text-red-800 whitespace-pre-wrap break-words">
-                                              {webhookTestResult.error}
-                                            </pre>
-                                          </div>
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              )}
+                              
                             </div>
                           )}
 
