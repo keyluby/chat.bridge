@@ -146,14 +146,26 @@ export default function WidgetConfig() {
       if (!response.ok) throw new Error('Error al cargar el widget');
       const data = await response.json();
 
-      // Update form with fetched data
+      // Update form with fetched data including configuration
+      const config = data.configuration || {};
       const formData = {
         assistantId: data.assistantId || 0,
-        theme: data.theme || 'blue',
-        position: data.position || 'bottom-right',
-        size: data.size || 'medium',
-        welcomeMessage: data.welcomeMessage || '¡Hola! ¿Cómo puedo ayudarte hoy?',
-        isActive: data.isActive !== undefined ? data.isActive : true
+        theme: data.theme || config.theme || 'blue',
+        customColor: config.customColor || '#3B82F6',
+        position: data.position || config.position || 'bottom-right',
+        size: data.size || config.size || 'medium',
+        welcomeMessage: data.welcomeMessage || config.welcomeMessage || '¡Hola! ¿Cómo puedo ayudarte hoy?',
+        isActive: data.isActive !== undefined ? data.isActive : true,
+        poweredByText: config.poweredByText || 'Powered by',
+        brandName: config.brandName || 'AI Assistant',
+        showPoweredBy: config.showPoweredBy !== undefined ? config.showPoweredBy : true,
+        assistantSubtext: config.assistantSubtext || 'AI Agent',
+        logoUrl: config.logoUrl || '',
+        headerBackgroundColor: config.headerBackgroundColor || '',
+        headerTextColor: config.headerTextColor || '#ffffff',
+        enableAudio: config.enableAudio || false,
+        enableFileUpload: config.enableFileUpload || false,
+        assistantIconUrl: config.assistantIconUrl || ''
       };
 
       form.reset(formData);
@@ -170,7 +182,35 @@ export default function WidgetConfig() {
         const response = await fetch(`/api/assistants/${assistantId}/widget`);
         if (response.status === 404) return null;
         if (!response.ok) throw new Error('Error al cargar el widget');
-        return response.json();
+        const data = await response.json();
+        
+        // Si hay un widget existente, actualizar el formulario
+        if (data) {
+          const config = data.configuration || {};
+          const formData = {
+            assistantId: data.assistantId || assistantId,
+            theme: data.theme || config.theme || 'blue',
+            customColor: config.customColor || '#3B82F6',
+            position: data.position || config.position || 'bottom-right',
+            size: data.size || config.size || 'medium',
+            welcomeMessage: data.welcomeMessage || config.welcomeMessage || '¡Hola! ¿Cómo puedo ayudarte hoy?',
+            isActive: data.isActive !== undefined ? data.isActive : true,
+            poweredByText: config.poweredByText || 'Powered by',
+            brandName: config.brandName || 'AI Assistant',
+            showPoweredBy: config.showPoweredBy !== undefined ? config.showPoweredBy : true,
+            assistantSubtext: config.assistantSubtext || 'AI Agent',
+            logoUrl: config.logoUrl || '',
+            headerBackgroundColor: config.headerBackgroundColor || '',
+            headerTextColor: config.headerTextColor || '#ffffff',
+            enableAudio: config.enableAudio || false,
+            enableFileUpload: config.enableFileUpload || false,
+            assistantIconUrl: config.assistantIconUrl || ''
+          };
+          
+          form.reset(formData);
+        }
+        
+        return data;
       } catch (error) {
         console.log('No existing widget found for assistant', assistantId);
         return null;

@@ -142,6 +142,18 @@ export const insertWidgetSchema = createInsertSchema(widgets).omit({
   id: true,
   createdAt: true,
   embedCode: true,
+}).extend({
+  poweredByText: z.string().optional(),
+  brandName: z.string().optional(),
+  showPoweredBy: z.boolean().default(true),
+  assistantSubtext: z.string().default("AI Agent"),
+  logoUrl: z.string().optional(),
+  headerBackgroundColor: z.string().optional(),
+  headerTextColor: z.string().default("#ffffff"),
+  enableAudio: z.boolean().default(false),
+  enableFileUpload: z.boolean().default(false),
+  assistantIconUrl: z.string().optional(),
+  customColor: z.string().optional()
 });
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({

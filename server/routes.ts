@@ -24,28 +24,28 @@ interface WebSocketWithMetadata extends WebSocket {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
-  
+
   // WebSocket server for real-time messaging
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   const activeConnections = new Map<number, Set<WebSocketWithMetadata>>();
 
   wss.on('connection', (ws: WebSocketWithMetadata, request) => {
     console.log('WebSocket connection established');
-    
+
     ws.on('message', async (data) => {
       try {
         const message = JSON.parse(data.toString());
-        
+
         if (message.type === 'join_conversation') {
           ws.conversationId = message.conversationId;
           ws.agencyId = message.agencyId;
-          
+
           if (!activeConnections.has(message.conversationId)) {
             activeConnections.set(message.conversationId, new Set());
           }
           activeConnections.get(message.conversationId)?.add(ws);
         }
-        
+
         if (message.type === 'human_message' && ws.conversationId) {
           const newMessage = await storage.createMessage({
             conversationId: ws.conversationId,
@@ -53,7 +53,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             sender: 'human',
             messageType: 'text'
           });
-          
+
           // Broadcast to all connected clients for this conversation
           const connections = activeConnections.get(ws.conversationId);
           if (connections) {
@@ -71,7 +71,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error('WebSocket message error:', error);
       }
     });
-    
+
     ws.on('close', () => {
       if (ws.conversationId) {
         const connections = activeConnections.get(ws.conversationId);
@@ -173,11 +173,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch('/api/clients/:id', async (req, res) => {
     try {
       const clientId = parseInt(req.params.id);
-      
+
       // Validate the update data using a partial schema
       const updateSchema = insertClientSchema.partial().omit({ agencyId: true });
       const updates = updateSchema.parse(req.body);
-      
+
       const client = await storage.updateClient(clientId, updates);
       res.json(client);
     } catch (error) {
@@ -215,11 +215,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/widgets", async (req, res) => {
     try {
       const data = insertWidgetSchema.parse(req.body);
-      
+
       // Generate embed code
       const embedCode = generateEmbedCode(data.assistantId, data.configuration as WidgetConfig);
       const widgetData = { ...data, embedCode };
-      
+
       const widget = await storage.createWidget(widgetData);
       res.json(widget);
     } catch (error) {
@@ -259,12 +259,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const id = parseInt(req.params.id);
       const data = widgetConfigSchema.parse(req.body);
-      
+
       const widget = await storage.getWidget(id);
       if (!widget) {
         return res.status(404).json({ message: "Widget not found" });
       }
-      
+
       const embedCode = generateEmbedCode(widget.assistantId, data);
       const updatedWidget = await storage.updateWidget(id, {
         configuration: data,
@@ -274,7 +274,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         welcomeMessage: data.welcomeMessage,
         size: data.size
       });
-      
+
       res.json(updatedWidget);
     } catch (error) {
       res.status(400).json({ message: "Invalid widget configuration", error });
@@ -286,16 +286,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const assistantId = parseInt(req.params.id);
       const updates = req.body;
-      
+
       console.log('Updating assistant:', assistantId, 'with data:', updates);
       console.log('Updates clientId type:', typeof updates.clientId);
-      
+
       // Validate the update data using a partial schema
       const updateSchema = insertAssistantSchema.partial().omit({ createdAt: true });
       const validatedUpdates = updateSchema.parse(updates);
-      
+
       console.log('Validated updates:', validatedUpdates);
-      
+
       const assistant = await storage.updateAssistant(assistantId, validatedUpdates);
       console.log('Updated assistant result:', assistant);
       res.json(assistant);
@@ -332,15 +332,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const conversationId = parseInt(req.params.id);
       const data = takeControlSchema.parse(req.body);
-      
+
       const conversation = await storage.takeControlOfConversation(conversationId, data.agentId);
-      
+
       // Notify all connected clients about the takeover
       broadcastToConversation(conversationId, {
         type: 'human_takeover',
         conversation
       });
-      
+
       res.json(conversation);
     } catch (error) {
       res.status(400).json({ message: "Failed to take control", error });
@@ -352,7 +352,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const assistantId = parseInt(req.params.assistantId);
       const data = webhookMessageSchema.parse(req.body);
-      
+
       // Find or create conversation
       let conversation = await storage.getConversationBySessionId(assistantId, data.sessionId);
       if (!conversation) {
@@ -362,7 +362,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           status: 'active'
         });
       }
-      
+
       // Create user message
       const userMessage = await storage.createMessage({
         conversationId: conversation.id,
@@ -371,14 +371,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         messageType: data.messageType,
         metadata: data.metadata
       });
-      
+
       // Broadcast user message to connected clients
       broadcastToConversation(conversation.id, {
         type: 'new_message',
         message: userMessage,
         conversation
       });
-      
+
       // Get assistant details for webhook URL
       const assistant = await storage.getAssistant(assistantId);
       if (assistant && assistant.n8nWebhookUrl) {
@@ -396,10 +396,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               conversationId: conversation.id
             })
           });
-          
+
           if (n8nResponse.ok) {
             const responseData = await n8nResponse.text();
-            
+
             // Create AI response message
             const aiMessage = await storage.createMessage({
               conversationId: conversation.id,
@@ -407,7 +407,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               sender: 'ai',
               messageType: 'text'
             });
-            
+
             // Broadcast AI response to connected clients
             broadcastToConversation(conversation.id, {
               type: 'new_message',
@@ -417,7 +417,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         } catch (n8nError) {
           console.error('Error calling N8N webhook:', n8nError);
-          
+
           // Send fallback message
           const fallbackMessage = await storage.createMessage({
             conversationId: conversation.id,
@@ -425,7 +425,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             sender: 'ai',
             messageType: 'text'
           });
-          
+
           broadcastToConversation(conversation.id, {
             type: 'new_message',
             message: fallbackMessage,
@@ -433,7 +433,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
       }
-      
+
       res.json({ success: true, messageId: userMessage.id, conversationId: conversation.id });
     } catch (error) {
       console.error('Webhook processing error:', error);
@@ -446,18 +446,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const assistantId = parseInt(req.params.assistantId);
       const { sessionId, response, conversationId } = req.body;
-      
+
       let conversation;
       if (conversationId) {
         conversation = await storage.getConversation(conversationId);
       } else {
         conversation = await storage.getConversationBySessionId(assistantId, sessionId);
       }
-      
+
       if (!conversation) {
         return res.status(404).json({ message: "Conversation not found" });
       }
-      
+
       // Create AI response message
       const aiMessage = await storage.createMessage({
         conversationId: conversation.id,
@@ -465,14 +465,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sender: 'ai',
         messageType: 'text'
       });
-      
+
       // Broadcast AI response to connected clients
       broadcastToConversation(conversation.id, {
         type: 'new_message',
         message: aiMessage,
         conversation
       });
-      
+
       res.json({ success: true, messageId: aiMessage.id });
     } catch (error) {
       console.error('N8N response webhook error:', error);
@@ -499,14 +499,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const assistantId = parseInt(req.params.assistantId);
       const widget = await storage.getWidgetByAssistant(assistantId);
-      
+
       if (!widget) {
         return res.status(404).json({ message: "Widget not found" });
       }
-      
+
       const config = widget.configuration as WidgetConfig;
       const widgetHtml = generateWidgetHtml(assistantId, config);
-      
+
       res.setHeader('Content-Type', 'text/html');
       res.send(widgetHtml);
     } catch (error) {
@@ -535,6 +535,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create widget
+  app.post("/api/widgets", async (req, res) => {
+    try {
+      const data = widgetConfigSchema.parse(req.body);
+      const embedCode = generateEmbedCode(data.assistantId, data);
+
+      const widget = await storage.createWidget({
+        assistantId: data.assistantId,
+        embedCode,
+        configuration: {
+          ...data,
+          poweredByText: data.poweredByText,
+          brandName: data.brandName,
+          showPoweredBy: data.showPoweredBy,
+          assistantSubtext: data.assistantSubtext,
+          logoUrl: data.logoUrl,
+          headerBackgroundColor: data.headerBackgroundColor,
+          headerTextColor: data.headerTextColor,
+          enableAudio: data.enableAudio,
+          enableFileUpload: data.enableFileUpload,
+          assistantIconUrl: data.assistantIconUrl,
+          customColor: data.customColor
+        },
+        theme: data.theme,
+        position: data.position,
+        welcomeMessage: data.welcomeMessage,
+        size: data.size,
+        isActive: data.isActive
+      });
+
+      res.json(widget);
+    } catch (error) {
+      console.error("Error creating widget:", error);
+      res.status(400).json({ message: "Invalid widget configuration", error });
+    }
+  });
+
   return httpServer;
 }
 
@@ -543,7 +580,7 @@ function generateEmbedCode(assistantId: number, config: WidgetConfig): string {
   const baseUrl = process.env.NODE_ENV === 'production' 
     ? 'https://your-domain.com' 
     : 'http://localhost:5000';
-    
+
   return `<script>
 (function() {
   var chatbridge = {
@@ -552,7 +589,7 @@ function generateEmbedCode(assistantId: number, config: WidgetConfig): string {
     embedId: '${embedId}',
     baseUrl: '${baseUrl}'
   };
-  
+
   var script = document.createElement('script');
   script.src = chatbridge.baseUrl + '/api/widget/' + chatbridge.assistantId + '/embed';
   script.async = true;
@@ -568,9 +605,9 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     orange: '#FF5722',
     purple: '#9C27B0'
   };
-  
+
   const primaryColor = config.primaryColor || themeColors[config.theme] || themeColors.blue;
-  
+
   return `
 <style>
   .chatbridge-widget {
@@ -579,7 +616,7 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     z-index: 10000;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
-  
+
   .chatbridge-button {
     width: 60px;
     height: 60px;
@@ -595,11 +632,11 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     justify-content: center;
     transition: all 0.3s ease;
   }
-  
+
   .chatbridge-button:hover {
     transform: scale(1.1);
   }
-  
+
   .chatbridge-window {
     position: absolute;
     bottom: 70px;
@@ -614,11 +651,11 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     flex-direction: column;
     overflow: hidden;
   }
-  
+
   .chatbridge-window.open {
     display: flex;
   }
-  
+
   .chatbridge-header {
     background: ${primaryColor};
     color: white;
@@ -627,7 +664,7 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     justify-content: space-between;
     align-items: center;
   }
-  
+
   .chatbridge-close {
     background: none;
     border: none;
@@ -635,14 +672,14 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     font-size: 18px;
     cursor: pointer;
   }
-  
+
   .chatbridge-messages {
     flex: 1;
     overflow-y: auto;
     padding: 16px;
     background: #f9f9f9;
   }
-  
+
   .chatbridge-input-area {
     padding: 16px;
     border-top: 1px solid #e0e0e0;
@@ -650,7 +687,7 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     display: flex;
     gap: 8px;
   }
-  
+
   .chatbridge-input {
     flex: 1;
     border: 1px solid #ddd;
@@ -658,7 +695,7 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     padding: 8px 16px;
     outline: none;
   }
-  
+
   .chatbridge-send {
     background: ${primaryColor};
     color: white;
@@ -671,19 +708,19 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     align-items: center;
     justify-content: center;
   }
-  
+
   .chatbridge-message {
     margin-bottom: 12px;
     padding: 8px 12px;
     border-radius: 12px;
     max-width: 80%;
   }
-  
+
   .chatbridge-message.bot {
     background: white;
     align-self: flex-start;
   }
-  
+
   .chatbridge-message.user {
     background: ${primaryColor};
     color: white;
@@ -696,7 +733,7 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
   <button class="chatbridge-button" onclick="toggleChatbridge()">
     💬
   </button>
-  
+
   <div class="chatbridge-window" id="chatbridge-window">
     <div class="chatbridge-header">
       <div>
@@ -705,13 +742,13 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
       </div>
       <button class="chatbridge-close" onclick="toggleChatbridge()">×</button>
     </div>
-    
+
     <div class="chatbridge-messages" id="chatbridge-messages">
       <div class="chatbridge-message bot">
         ${config.welcomeMessage}
       </div>
     </div>
-    
+
     <div class="chatbridge-input-area">
       <input type="text" class="chatbridge-input" id="chatbridge-input" placeholder="Type your message..." onkeypress="handleKeyPress(event)">
       <button class="chatbridge-send" onclick="sendMessage()">➤</button>
@@ -724,28 +761,28 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
   const assistantId = ${assistantId};
   const sessionId = 'session_' + Math.random().toString(36).substr(2, 9);
   let isOpen = false;
-  
+
   window.toggleChatbridge = function() {
     const window = document.getElementById('chatbridge-window');
     isOpen = !isOpen;
     window.className = isOpen ? 'chatbridge-window open' : 'chatbridge-window';
   };
-  
+
   window.handleKeyPress = function(event) {
     if (event.key === 'Enter') {
       sendMessage();
     }
   };
-  
+
   window.sendMessage = function() {
     const input = document.getElementById('chatbridge-input');
     const message = input.value.trim();
     if (!message) return;
-    
+
     // Add user message to UI
     addMessage(message, 'user');
     input.value = '';
-    
+
     // Send to webhook
     fetch('/api/webhook/' + assistantId, {
       method: 'POST',
@@ -757,7 +794,7 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
       })
     });
   };
-  
+
   function addMessage(content, sender) {
     const messages = document.getElementById('chatbridge-messages');
     const messageDiv = document.createElement('div');
@@ -766,12 +803,12 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     messages.appendChild(messageDiv);
     messages.scrollTop = messages.scrollHeight;
   }
-  
+
   // WebSocket connection for real-time updates
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = protocol + '//' + window.location.host + '/ws';
   const socket = new WebSocket(wsUrl);
-  
+
   socket.onmessage = function(event) {
     const data = JSON.parse(event.data);
     if (data.type === 'new_message' && data.message.sender === 'ai') {
