@@ -384,12 +384,11 @@ export default function WidgetConfig() {
 
   // Widget Preview Component
   const WidgetPreview = () => {
-    const [previewExpanded, setPreviewExpanded] = useState(false);
     const [isWidgetOpen, setIsWidgetOpen] = useState(false);
 
     if (!selectedAssistant) {
       return (
-        <div className="relative bg-gray-100 rounded-lg p-4 min-h-[400px] flex items-center justify-center">
+        <div className="relative bg-gray-100 rounded-lg p-4 min-h-[600px] flex items-center justify-center">
           <div className="text-center text-gray-500">
             <Bot className="w-12 h-12 mx-auto mb-3 text-gray-400" />
             <p className="text-sm">Selecciona un asistente para ver la vista previa</p>
@@ -409,181 +408,90 @@ export default function WidgetConfig() {
       ? watchedValues.customColor 
       : themeColors[watchedValues.theme as keyof typeof themeColors] || themeColors.blue;
 
-    // Vista como en una página web real
-    if (!previewExpanded) {
-      return (
-        <div className="space-y-4">
-          {/* Toggle entre vista expandida y minimizada */}
-          <div className="flex items-center justify-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setPreviewExpanded(true)}
-              className="text-xs"
-            >
-              <Eye className="w-3 h-3 mr-1" />
-              Expandido
-            </Button>
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              onClick={() => setPreviewExpanded(false)}
-              className="text-xs"
-            >
-              <MessageCircle className="w-3 h-3 mr-1" />
-              Minimizado
-            </Button>
-          </div>
-
-          {/* Vista previa como sitio web real */}
-          <div className="bg-gray-50 rounded-lg p-6 min-h-[500px] relative overflow-hidden">
-            {/* Mock website content */}
-            <div className="space-y-4 mb-8">
-              <div className="h-8 bg-gray-200 rounded w-1/2"></div>
-              <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-              <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-              <div className="h-4 bg-gray-200 rounded w-2/3"></div>
-            </div>
-
-            {/* Widget flotante siempre visible */}
-            <div className={`absolute ${watchedValues.position === 'bottom-right' ? 'bottom-6 right-6' : 'bottom-6 left-6'}`}>
-              <button
-                onClick={() => setIsWidgetOpen(!isWidgetOpen)}
-                className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
-                style={{ backgroundColor: primaryColor }}
-                title={`${isWidgetOpen ? 'Cerrar' : 'Abrir'} chat con ${selectedAssistant.name}`}
-              >
-                {watchedValues.assistantIconUrl ? (
-                  <img 
-                    src={watchedValues.assistantIconUrl} 
-                    alt={selectedAssistant.name}
-                    className="w-12 h-12 rounded-full object-cover"
-                  />
-                ) : watchedValues.logoUrl ? (
-                  <img 
-                    src={watchedValues.logoUrl} 
-                    alt={selectedAssistant.name}
-                    className="w-12 h-12 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="text-lg font-bold">
-                    {selectedAssistant.name.charAt(0)}
-                  </div>
-                )}
-                {/* Indicador de estado en línea */}
-                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
-              </button>
-
-              {/* Widget expandido */}
-              {isWidgetOpen && (
-                <div 
-                  className={`absolute bottom-20 bg-white rounded-xl shadow-2xl border border-gray-200 ${
-                    watchedValues.position === 'bottom-right' ? 'right-0' : 'left-0'
-                  }`}
-                  style={{ 
-                    width: watchedValues.size === 'small' ? '320px' : 
-                           watchedValues.size === 'large' ? '448px' : '384px',
-                    height: watchedValues.size === 'small' ? '450px' : 
-                            watchedValues.size === 'large' ? '600px' : '512px'
-                  }}
-                >
-                  <ChatWidget
-                    assistant={{
-                      id: selectedAssistant.id,
-                      name: selectedAssistant.name,
-                      logo: selectedAssistant.logo,
-                      n8nWebhookUrl: selectedAssistant.n8nWebhookUrl,
-                      n8nWebhookSecret: selectedAssistant.n8nWebhookSecret
-                    }}
-                    config={{
-                      theme: watchedValues.theme,
-                      customColor: watchedValues.customColor,
-                      position: watchedValues.position,
-                      size: watchedValues.size,
-                      welcomeMessage: watchedValues.welcomeMessage,
-                      isActive: watchedValues.isActive,
-                      poweredByText: watchedValues.poweredByText,
-                      brandName: watchedValues.brandName,
-                      showPoweredBy: watchedValues.showPoweredBy,
-                      assistantSubtext: watchedValues.assistantSubtext,
-                      logoUrl: watchedValues.logoUrl,
-                      headerBackgroundColor: watchedValues.headerBackgroundColor,
-                      headerTextColor: watchedValues.headerTextColor,
-                      enableAudio: watchedValues.enableAudio,
-                      enableFileUpload: watchedValues.enableFileUpload,
-                      assistantIconUrl: watchedValues.assistantIconUrl
-                    }}
-                    isPreview={true}
-                    onClose={() => setIsWidgetOpen(false)}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    // Vista expandida centrada
+    // Vista previa como sitio web real
     return (
-      <div className="space-y-4">
-        {/* Toggle entre vista expandida y minimizada */}
-        <div className="flex items-center justify-center gap-2">
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            onClick={() => setPreviewExpanded(true)}
-            className="text-xs"
-          >
-            <Eye className="w-3 h-3 mr-1" />
-            Expandido
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setPreviewExpanded(false)}
-            className="text-xs"
-          >
-            <MessageCircle className="w-3 h-3 mr-1" />
-            Minimizado
-          </Button>
+      <div className="bg-gray-50 rounded-lg p-6 min-h-[600px] relative overflow-hidden">
+        {/* Mock website content */}
+        <div className="space-y-4 mb-8">
+          <div className="h-8 bg-gray-200 rounded w-1/2"></div>
+          <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+          <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+          <div className="h-4 bg-gray-200 rounded w-2/3"></div>
         </div>
 
-        <div className="flex items-center justify-center min-h-[600px] bg-gray-50 rounded-lg">
-          <div className="relative">
-            <ChatWidget
-              assistant={{
-                id: selectedAssistant.id,
-                name: selectedAssistant.name,
-                logo: selectedAssistant.logo,
-                n8nWebhookUrl: selectedAssistant.n8nWebhookUrl,
-                n8nWebhookSecret: selectedAssistant.n8nWebhookSecret
+        {/* Widget flotante siempre visible */}
+        <div className={`absolute ${watchedValues.position === 'bottom-right' ? 'bottom-6 right-6' : 'bottom-6 left-6'}`}>
+          <button
+            onClick={() => setIsWidgetOpen(!isWidgetOpen)}
+            className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
+            style={{ backgroundColor: primaryColor }}
+            title={`${isWidgetOpen ? 'Cerrar' : 'Abrir'} chat con ${selectedAssistant.name}`}
+          >
+            {watchedValues.assistantIconUrl ? (
+              <img 
+                src={watchedValues.assistantIconUrl} 
+                alt={selectedAssistant.name}
+                className="w-12 h-12 rounded-full object-cover"
+              />
+            ) : watchedValues.logoUrl ? (
+              <img 
+                src={watchedValues.logoUrl} 
+                alt={selectedAssistant.name}
+                className="w-12 h-12 rounded-full object-cover"
+              />
+            ) : (
+              <div className="text-lg font-bold">
+                {selectedAssistant.name.charAt(0)}
+              </div>
+            )}
+            {/* Indicador de estado en línea */}
+            <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
+          </button>
+
+          {/* Widget expandido */}
+          {isWidgetOpen && (
+            <div 
+              className={`absolute bottom-20 bg-white rounded-xl shadow-2xl border border-gray-200 ${
+                watchedValues.position === 'bottom-right' ? 'right-0' : 'left-0'
+              }`}
+              style={{ 
+                width: watchedValues.size === 'small' ? '320px' : 
+                       watchedValues.size === 'large' ? '448px' : '384px',
+                height: watchedValues.size === 'small' ? '450px' : 
+                        watchedValues.size === 'large' ? '600px' : '512px'
               }}
-              config={{
-                theme: watchedValues.theme,
-                customColor: watchedValues.customColor,
-                position: watchedValues.position,
-                size: watchedValues.size,
-                welcomeMessage: watchedValues.welcomeMessage,
-                isActive: watchedValues.isActive,
-                poweredByText: watchedValues.poweredByText,
-                brandName: watchedValues.brandName,
-                showPoweredBy: watchedValues.showPoweredBy,
-                assistantSubtext: watchedValues.assistantSubtext,
-                logoUrl: watchedValues.logoUrl,
-                headerBackgroundColor: watchedValues.headerBackgroundColor,
-                headerTextColor: watchedValues.headerTextColor,
-                enableAudio: watchedValues.enableAudio,
-                enableFileUpload: watchedValues.enableFileUpload,
-                assistantIconUrl: watchedValues.assistantIconUrl
-              }}
-              isPreview={true}
-            />
-          </div>
+            >
+              <ChatWidget
+                assistant={{
+                  id: selectedAssistant.id,
+                  name: selectedAssistant.name,
+                  logo: selectedAssistant.logo,
+                  n8nWebhookUrl: selectedAssistant.n8nWebhookUrl,
+                  n8nWebhookSecret: selectedAssistant.n8nWebhookSecret
+                }}
+                config={{
+                  theme: watchedValues.theme,
+                  customColor: watchedValues.customColor,
+                  position: watchedValues.position,
+                  size: watchedValues.size,
+                  welcomeMessage: watchedValues.welcomeMessage,
+                  isActive: watchedValues.isActive,
+                  poweredByText: watchedValues.poweredByText,
+                  brandName: watchedValues.brandName,
+                  showPoweredBy: watchedValues.showPoweredBy,
+                  assistantSubtext: watchedValues.assistantSubtext,
+                  logoUrl: watchedValues.logoUrl,
+                  headerBackgroundColor: watchedValues.headerBackgroundColor,
+                  headerTextColor: watchedValues.headerTextColor,
+                  enableAudio: watchedValues.enableAudio,
+                  enableFileUpload: watchedValues.enableFileUpload,
+                  assistantIconUrl: watchedValues.assistantIconUrl
+                }}
+                isPreview={true}
+                onClose={() => setIsWidgetOpen(false)}
+              />
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1072,17 +980,6 @@ export default function WidgetConfig() {
                                   <div className="grid grid-cols-2 gap-3">
                                     <div
                                       className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
-                                        field.value === 'bottom-right' 
-                                          ? 'border-blue-500 bg-blue-50' 
-                                          : 'border-gray-200 hover:border-gray-300'
-                                      }`}
-                                      onClick={() => field.onChange('bottom-right')}
-                                    >
-                                      <div className="text-sm font-medium">Inferior Derecha</div>
-                                      <div className="text-xs text-gray-500 mt-1">Posición estándar</div>
-                                    </div>
-                                    <div
-                                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
                                         field.value === 'bottom-left' 
                                           ? 'border-blue-500 bg-blue-50' 
                                           : 'border-gray-200 hover:border-gray-300'
@@ -1091,6 +988,17 @@ export default function WidgetConfig() {
                                     >
                                       <div className="text-sm font-medium">Inferior Izquierda</div>
                                       <div className="text-xs text-gray-500 mt-1">Posición alternativa</div>
+                                    </div>
+                                    <div
+                                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                                        field.value === 'bottom-right' 
+                                          ? 'border-blue-500 bg-blue-50' 
+                                          : 'border-gray-200 hover:border-gray-300'
+                                      }`}
+                                      onClick={() => field.onChange('bottom-right')}
+                                    >
+                                      <div className="text-sm font-medium">Inferior Derecha</div>
+                                      <div className="text-xs text-gray-500 mt-1">Posición estándar</div>
                                     </div>
                                   </div>
                                   <FormMessage />
