@@ -407,7 +407,7 @@ export default function WidgetConfig() {
                             <div className="p-4 bg-gray-50 rounded-lg border space-y-3">
                               <div className="flex items-center gap-2">
                                 <Globe className="h-4 w-4 text-gray-600" />
-                                <h4 className="text-sm font-medium text-gray-900">Configuración del Webhook</h4>
+                                <h4 className="text-sm font-medium text-gray-900">Información del Webhook</h4>
                               </div>
                               
                               <div className="space-y-2">
