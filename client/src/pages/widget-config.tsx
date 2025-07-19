@@ -264,7 +264,7 @@ export default function WidgetConfig() {
             }}
             config={{
               theme: watchedValues.theme,
-              position: 'bottom-right',
+              position: watchedValues.position,
               size: watchedValues.size,
               welcomeMessage: watchedValues.welcomeMessage,
               isActive: watchedValues.isActive,
@@ -366,21 +366,31 @@ export default function WidgetConfig() {
                                   <SelectContent>
                                     {assistants.map((assistant) => (
                                       <SelectItem key={assistant.id} value={assistant.id.toString()}>
-                                        <div className="flex items-center gap-2">
-                                          {assistant.logo && (
-                                            <img 
-                                              src={assistant.logo} 
-                                              alt={assistant.name} 
-                                              className="w-4 h-4 rounded object-cover"
-                                            />
-                                          )}
-                                          <span>{assistant.name}</span>
-                                          <span className="text-xs text-gray-500">({assistant.clientName})</span>
+                                        <div className="flex items-center justify-between w-full">
+                                          <div className="flex items-center gap-2">
+                                            {assistant.logo && (
+                                              <img 
+                                                src={assistant.logo} 
+                                                alt={assistant.name} 
+                                                className="w-4 h-4 rounded object-cover"
+                                              />
+                                            )}
+                                            <span>{assistant.name}</span>
+                                            <span className="text-xs text-gray-500">({assistant.clientName})</span>
+                                          </div>
+                                          <div className={`w-2 h-2 rounded-full ${assistant.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
                                         </div>
                                       </SelectItem>
                                     ))}
                                   </SelectContent>
                                 </Select>
+                                {selectedAssistant && !selectedAssistant.n8nWebhookUrl && (
+                                  <Alert className="mt-2">
+                                    <AlertDescription className="text-sm">
+                                      ⚠️ Este asistente no tiene un webhook configurado. Los mensajes no se enviarán.
+                                    </AlertDescription>
+                                  </Alert>
+                                )}
                                 <FormMessage />
                               </FormItem>
                             )}

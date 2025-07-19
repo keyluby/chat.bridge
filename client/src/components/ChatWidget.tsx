@@ -9,23 +9,46 @@ interface Message {
   timestamp: Date;
 }
 
+interface Assistant {
+  id: number;
+  name: string;
+  logo?: string;
+  n8nWebhookUrl?: string;
+}
+
+interface WidgetConfig {
+  theme: string;
+  position: 'bottom-left' | 'bottom-right';
+  size: string;
+  welcomeMessage: string;
+  isActive: boolean;
+  poweredByText?: string;
+  brandName?: string;
+}
+
 interface ChatWidgetProps {
-  assistantName?: string;
-  primaryColor?: string;
-  position?: 'bottom-left' | 'bottom-right';
-  welcomeMessage?: string;
-  assistantId?: number;
+  assistant: Assistant;
+  config: WidgetConfig;
   isPreview?: boolean;
 }
 
-export default function ChatWidget({
-  assistantName = 'AI Assistant',
-  primaryColor = '#3B82F6',
-  position = 'bottom-right',
-  welcomeMessage = '¡Hola! ¿Cómo puedo ayudarte hoy?',
-  assistantId,
+function ChatWidget({
+  assistant,
+  config,
   isPreview = false
 }: ChatWidgetProps) {
+  // Theme colors mapping
+  const themeColors = {
+    blue: '#3B82F6',
+    green: '#10B981',
+    orange: '#F59E0B',
+    purple: '#8B5CF6'
+  };
+
+  const primaryColor = themeColors[config.theme as keyof typeof themeColors] || themeColors.blue;
+  const assistantName = assistant.name;
+  const position = config.position;
+  const welcomeMessage = config.welcomeMessage;
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -63,10 +86,10 @@ export default function ChatWidget({
     setInputValue('');
     setIsLoading(true);
 
-    // If we have an assistantId and it's not preview mode, send to webhook
-    if (assistantId && !isPreview) {
+    // If we have an assistant and it's not preview mode, send to webhook
+    if (assistant.id && !isPreview && assistant.n8nWebhookUrl) {
       try {
-        const response = await fetch(`/api/webhook/${assistantId}`, {
+        const response = await fetch(`/api/webhook/${assistant.id}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -132,7 +155,7 @@ export default function ChatWidget({
 
   // WebSocket connection for real-time responses (only in production mode)
   useEffect(() => {
-    if (!assistantId || isPreview) return;
+    if (!assistant.id || isPreview || !assistant.n8nWebhookUrl) return;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws`;
@@ -147,7 +170,7 @@ export default function ChatWidget({
         // Join conversation
         socket.send(JSON.stringify({
           type: 'join_conversation',
-          assistantId: assistantId,
+          assistantId: assistant.id,
           sessionId: sessionIdRef.current
         }));
       };
@@ -183,7 +206,7 @@ export default function ChatWidget({
         socket.close();
       }
     };
-  }, [assistantId, isPreview]);
+  }, [assistant.id, assistant.n8nWebhookUrl, isPreview]);
 
   const positionClasses = position === 'bottom-right' 
     ? 'bottom-5 right-5' 
@@ -345,15 +368,23 @@ export default function ChatWidget({
           {/* Footer - Clean branding like Droxy */}
           <div className="flex items-center justify-center mt-3 pt-2">
             <div className="flex items-center gap-1.5 text-xs text-gray-400">
-              <span>Powered by</span>
+              <span>{config.poweredByText || 'Powered by'}</span>
               <div className="flex items-center gap-1">
-                <div 
-                  className="w-4 h-4 rounded-sm flex items-center justify-center text-white text-xs font-bold"
-                  style={{ backgroundColor: primaryColor }}
-                >
-                  {assistantName.charAt(0)}
-                </div>
-                <span className="font-medium text-gray-600">{assistantName}</span>
+                {assistant.logo ? (
+                  <img 
+                    src={assistant.logo} 
+                    alt={assistantName} 
+                    className="w-4 h-4 rounded object-cover"
+                  />
+                ) : (
+                  <div 
+                    className="w-4 h-4 rounded-sm flex items-center justify-center text-white text-xs font-bold"
+                    style={{ backgroundColor: primaryColor }}
+                  >
+                    {assistantName.charAt(0)}
+                  </div>
+                )}
+                <span className="font-medium text-gray-600">{config.brandName || assistantName}</span>
               </div>
             </div>
           </div>
@@ -362,3 +393,5 @@ export default function ChatWidget({
     </div>
   );
 }
+
+export default ChatWidget;
