@@ -117,7 +117,7 @@ function ChatWidget({
           // Try to parse the response from webhook
           const responseText = await response.text();
           let responseData;
-          
+
           try {
             responseData = JSON.parse(responseText);
           } catch {
@@ -187,12 +187,12 @@ function ChatWidget({
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws`;
-    
+
     let socket: WebSocket;
-    
+
     try {
       socket = new WebSocket(wsUrl);
-      
+
       socket.onopen = () => {
         console.log('WebSocket connected');
         // Join conversation
@@ -207,9 +207,37 @@ function ChatWidget({
         try {
           const data = JSON.parse(event.data);
           if (data.type === 'new_message' && data.message.sender === 'ai') {
+            // Extraer el contenido del campo output si existe
+            let responseContent = 'Respuesta recibida del servidor';
+
+            if (data.message) {
+              try {
+                // Si la respuesta es un array con objetos que contienen "output"
+                if (Array.isArray(data.message) && data.message.length > 0 && data.message[0].output) {
+                  responseContent = data.message[0].output;
+                } else if (typeof data.message === 'string') {
+                  // Si es un string que parece ser JSON, intentar parsearlo
+                  try {
+                    const parsed = JSON.parse(data.message);
+                    if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].output) {
+                      responseContent = parsed[0].output;
+                    } else {
+                      responseContent = data.message;
+                    }
+                  } catch {
+                    responseContent = data.message;
+                  }
+                } else {
+                  responseContent = data.message;
+                }
+              } catch (error) {
+                responseContent = data.message;
+              }
+            }
+
             const botMessage: Message = {
               id: data.message.id || Date.now().toString(),
-              text: data.message.content,
+              text: responseContent,
               sender: 'bot',
               timestamp: new Date(data.message.createdAt || Date.now())
             };
@@ -279,7 +307,7 @@ function ChatWidget({
               </div>
             </div>
           </div>
-          
+
           <div className="flex items-center gap-1">
             <button
               onClick={() => setMessages([{ id: '1', text: welcomeMessage, sender: 'bot', timestamp: new Date() }])}
@@ -324,7 +352,7 @@ function ChatWidget({
                   </div>
                 </div>
               )}
-              
+
               {message.sender === 'user' && (
                 <div className="flex justify-end">
                   <div 
@@ -337,7 +365,7 @@ function ChatWidget({
               )}
             </div>
           ))}
-          
+
           {/* Loading indicator */}
           {isLoading && (
             <div className="flex items-start gap-3">
@@ -366,7 +394,7 @@ function ChatWidget({
               </div>
             </div>
           )}
-          
+
           <div ref={messagesEndRef} />
         </div>
 
@@ -392,7 +420,7 @@ function ChatWidget({
               </button>
             </div>
           </div>
-          
+
           {/* Footer - Clean branding like Droxy */}
           <div className="flex items-center justify-center mt-3 pt-2">
             <div className="flex items-center gap-1.5 text-xs text-gray-400">
