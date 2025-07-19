@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageCircle, X, Send, RotateCcw, Mic, Paperclip, Image } from 'lucide-react';
+import { MessageCircle, X, Send, RotateCcw, Mic, Paperclip, Image, Minus } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -74,6 +74,9 @@ function ChatWidget({
 
   const currentSize = sizeConfigs[config.size as keyof typeof sizeConfigs] || sizeConfigs.medium;
   const [isOpen, setIsOpen] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
@@ -86,6 +89,7 @@ function ChatWidget({
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sessionIdRef = useRef<string>(`session_${Math.random().toString(36).substr(2, 9)}`);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -214,6 +218,110 @@ function ChatWidget({
     }
   };
 
+  // Funciones para grabación de audio
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      const audioChunks: Blob[] = [];
+
+      recorder.ondataavailable = (event) => {
+        audioChunks.push(event.data);
+      };
+
+      recorder.onstop = () => {
+        const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+        handleAudioMessage(audioBlob);
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      recorder.start();
+      setMediaRecorder(recorder);
+      setIsRecording(true);
+    } catch (error) {
+      console.error('Error al acceder al micrófono:', error);
+      // Agregar mensaje de error al chat
+      const errorMessage: Message = {
+        id: Date.now().toString(),
+        text: 'No se pudo acceder al micrófono. Por favor, verifica los permisos.',
+        sender: 'bot',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, errorMessage]);
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorder) {
+      mediaRecorder.stop();
+      setMediaRecorder(null);
+      setIsRecording(false);
+    }
+  };
+
+  const handleAudioMessage = async (audioBlob: Blob) => {
+    // Agregar mensaje de audio al chat
+    const audioMessage: Message = {
+      id: Date.now().toString(),
+      text: '🎤 Mensaje de audio enviado',
+      sender: 'user',
+      timestamp: new Date()
+    };
+    setMessages(prev => [...prev, audioMessage]);
+
+    // Simular respuesta del bot (en una implementación real, enviarías el audio al servidor)
+    setTimeout(() => {
+      const botResponse: Message = {
+        id: (Date.now() + 1).toString(),
+        text: 'He recibido tu mensaje de audio. El procesamiento de audio aún no está implementado completamente, pero tu mensaje ha sido registrado.',
+        sender: 'bot',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, botResponse]);
+    }, 1000);
+  };
+
+  // Función para manejar archivos
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validar tamaño del archivo (max 10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      const errorMessage: Message = {
+        id: Date.now().toString(),
+        text: 'El archivo es demasiado grande. El tamaño máximo permitido es 10MB.',
+        sender: 'bot',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, errorMessage]);
+      return;
+    }
+
+    // Agregar mensaje de archivo al chat
+    const fileMessage: Message = {
+      id: Date.now().toString(),
+      text: `📎 Archivo enviado: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`,
+      sender: 'user',
+      timestamp: new Date()
+    };
+    setMessages(prev => [...prev, fileMessage]);
+
+    // Simular respuesta del bot
+    setTimeout(() => {
+      const botResponse: Message = {
+        id: (Date.now() + 1).toString(),
+        text: 'He recibido tu archivo. El procesamiento de archivos aún no está implementado completamente, pero tu archivo ha sido registrado.',
+        sender: 'bot',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, botResponse]);
+    }, 1000);
+
+    // Limpiar el input
+    event.target.value = '';
+  };
+
   // WebSocket connection for real-time responses (only in production mode)
   useEffect(() => {
     if (!assistant.id || isPreview || !assistant.n8nWebhookUrl) return;
@@ -316,15 +424,38 @@ function ChatWidget({
     ? 'flex items-center justify-center w-full h-full' 
     : `fixed ${positionClasses} z-50`;
 
-  if (!isOpen && !isPreview) {
+  // Widget minimizado o cerrado
+  if ((!isOpen || isMinimized) && !isPreview) {
     return (
       <div className={containerClasses}>
         <button
-          onClick={() => setIsOpen(true)}
-          className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white"
+          onClick={() => {
+            setIsOpen(true);
+            setIsMinimized(false);
+          }}
+          className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
           style={{ backgroundColor: primaryColor }}
+          title={`Abrir chat con ${assistantName}`}
         >
-          <MessageCircle className="w-7 h-7" />
+          {config.assistantIconUrl ? (
+            <img 
+              src={config.assistantIconUrl} 
+              alt={assistantName}
+              className="w-12 h-12 rounded-full object-cover"
+            />
+          ) : config.logoUrl ? (
+            <img 
+              src={config.logoUrl} 
+              alt={assistantName}
+              className="w-12 h-12 rounded-full object-cover"
+            />
+          ) : (
+            <div className="text-lg font-bold">
+              {assistantName.charAt(0)}
+            </div>
+          )}
+          {/* Indicador de estado en línea */}
+          <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
         </button>
       </div>
     );
@@ -383,17 +514,29 @@ function ChatWidget({
               onClick={() => setMessages([{ id: '1', text: welcomeMessage, sender: 'bot', timestamp: new Date() }])}
               className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
               style={{ color: headerTextColor }}
+              title="Reiniciar conversación"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
             {!isPreview && (
-              <button
-                onClick={() => setIsOpen(false)}
-                className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
-                style={{ color: headerTextColor }}
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <>
+                <button
+                  onClick={() => setIsMinimized(true)}
+                  className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
+                  style={{ color: headerTextColor }}
+                  title="Minimizar chat"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
+                  style={{ color: headerTextColor }}
+                  title="Cerrar chat"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -488,7 +631,7 @@ function ChatWidget({
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder="Send a message..."
+                placeholder="Envía un mensaje..."
                 disabled={isLoading}
                 className="w-full px-4 py-3 pr-12 bg-gray-50 border-0 rounded-lg text-sm placeholder-gray-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all disabled:opacity-50"
               />
@@ -496,19 +639,34 @@ function ChatWidget({
                 {(config.enableAudio || config.enableFileUpload) && (
                   <div className="flex items-center gap-1 mr-2">
                     {config.enableFileUpload && (
-                      <button
-                        type="button"
-                        className="w-6 h-6 rounded flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
-                        title="Adjuntar archivo"
-                      >
-                        <Paperclip className="w-4 h-4" />
-                      </button>
+                      <>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          onChange={handleFileUpload}
+                          className="hidden"
+                          accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,.gif"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="w-6 h-6 rounded flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
+                          title="Adjuntar archivo"
+                        >
+                          <Paperclip className="w-4 h-4" />
+                        </button>
+                      </>
                     )}
                     {config.enableAudio && (
                       <button
                         type="button"
-                        className="w-6 h-6 rounded flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
-                        title="Grabar audio"
+                        onClick={isRecording ? stopRecording : startRecording}
+                        className={`w-6 h-6 rounded flex items-center justify-center transition-colors ${
+                          isRecording 
+                            ? 'text-red-500 hover:text-red-600 animate-pulse' 
+                            : 'text-gray-400 hover:text-gray-600'
+                        }`}
+                        title={isRecording ? "Detener grabación" : "Grabar audio"}
                       >
                         <Mic className="w-4 h-4" />
                       </button>

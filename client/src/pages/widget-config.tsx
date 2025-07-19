@@ -236,9 +236,21 @@ export default function WidgetConfig() {
         ...data,
         configuration: {
           theme: data.theme,
+          customColor: data.customColor,
           position: data.position,
           size: data.size,
-          welcomeMessage: data.welcomeMessage
+          welcomeMessage: data.welcomeMessage,
+          isActive: data.isActive,
+          poweredByText: data.poweredByText,
+          brandName: data.brandName,
+          showPoweredBy: data.showPoweredBy,
+          assistantSubtext: data.assistantSubtext,
+          logoUrl: data.logoUrl,
+          headerBackgroundColor: data.headerBackgroundColor,
+          headerTextColor: data.headerTextColor,
+          enableAudio: data.enableAudio,
+          enableFileUpload: data.enableFileUpload,
+          assistantIconUrl: data.assistantIconUrl
         }
       };
 
@@ -371,6 +383,8 @@ export default function WidgetConfig() {
 
   // Widget Preview Component
   const WidgetPreview = () => {
+    const [previewExpanded, setPreviewExpanded] = useState(true);
+
     if (!selectedAssistant) {
       return (
         <div className="relative bg-gray-100 rounded-lg p-4 min-h-[400px] flex items-center justify-center">
@@ -382,38 +396,111 @@ export default function WidgetConfig() {
       );
     }
 
+    const themeColors = {
+      blue: '#3b82f6',
+      green: '#10b981',
+      orange: '#f59e0b',
+      purple: '#8b5cf6'
+    };
+
+    const primaryColor = watchedValues.theme === 'custom' && watchedValues.customColor 
+      ? watchedValues.customColor 
+      : themeColors[watchedValues.theme as keyof typeof themeColors] || themeColors.blue;
+
     return (
-      <div className="flex items-center justify-center min-h-[600px] bg-gray-50">
-        <div className="relative">
-          <ChatWidget
-            assistant={{
-              id: selectedAssistant.id,
-              name: selectedAssistant.name,
-              logo: selectedAssistant.logo,
-              n8nWebhookUrl: selectedAssistant.n8nWebhookUrl,
-              n8nWebhookSecret: selectedAssistant.n8nWebhookSecret
-            }}
-            config={{
-              theme: watchedValues.theme,
-              customColor: watchedValues.customColor,
-              position: watchedValues.position,
-              size: watchedValues.size,
-              welcomeMessage: watchedValues.welcomeMessage,
-              isActive: watchedValues.isActive,
-              poweredByText: watchedValues.poweredByText,
-              brandName: watchedValues.brandName,
-              showPoweredBy: watchedValues.showPoweredBy,
-              assistantSubtext: watchedValues.assistantSubtext,
-              logoUrl: watchedValues.logoUrl,
-              headerBackgroundColor: watchedValues.headerBackgroundColor,
-              headerTextColor: watchedValues.headerTextColor,
-              enableAudio: watchedValues.enableAudio,
-              enableFileUpload: watchedValues.enableFileUpload,
-              assistantIconUrl: watchedValues.assistantIconUrl
-            }}
-            isPreview={true}
-          />
+      <div className="space-y-4">
+        {/* Toggle entre vista expandida y minimizada */}
+        <div className="flex items-center justify-center gap-2">
+          <Button
+            type="button"
+            variant={previewExpanded ? "default" : "outline"}
+            size="sm"
+            onClick={() => setPreviewExpanded(true)}
+            className="text-xs"
+          >
+            <Eye className="w-3 h-3 mr-1" />
+            Expandido
+          </Button>
+          <Button
+            type="button"
+            variant={!previewExpanded ? "default" : "outline"}
+            size="sm"
+            onClick={() => setPreviewExpanded(false)}
+            className="text-xs"
+          >
+            <MessageCircle className="w-3 h-3 mr-1" />
+            Minimizado
+          </Button>
         </div>
+
+        {previewExpanded ? (
+          <div className="flex items-center justify-center min-h-[600px] bg-gray-50 rounded-lg">
+            <div className="relative">
+              <ChatWidget
+                assistant={{
+                  id: selectedAssistant.id,
+                  name: selectedAssistant.name,
+                  logo: selectedAssistant.logo,
+                  n8nWebhookUrl: selectedAssistant.n8nWebhookUrl,
+                  n8nWebhookSecret: selectedAssistant.n8nWebhookSecret
+                }}
+                config={{
+                  theme: watchedValues.theme,
+                  customColor: watchedValues.customColor,
+                  position: watchedValues.position,
+                  size: watchedValues.size,
+                  welcomeMessage: watchedValues.welcomeMessage,
+                  isActive: watchedValues.isActive,
+                  poweredByText: watchedValues.poweredByText,
+                  brandName: watchedValues.brandName,
+                  showPoweredBy: watchedValues.showPoweredBy,
+                  assistantSubtext: watchedValues.assistantSubtext,
+                  logoUrl: watchedValues.logoUrl,
+                  headerBackgroundColor: watchedValues.headerBackgroundColor,
+                  headerTextColor: watchedValues.headerTextColor,
+                  enableAudio: watchedValues.enableAudio,
+                  enableFileUpload: watchedValues.enableFileUpload,
+                  assistantIconUrl: watchedValues.assistantIconUrl
+                }}
+                isPreview={true}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-center min-h-[200px] bg-gray-50 rounded-lg relative">
+            <div className="text-center text-gray-500 mb-8">
+              <p className="text-sm">Vista del icono minimizado</p>
+            </div>
+            {/* Icono minimizado del widget */}
+            <div className="absolute bottom-5 right-5">
+              <button
+                className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
+                style={{ backgroundColor: primaryColor }}
+                title={`Abrir chat con ${selectedAssistant.name}`}
+              >
+                {watchedValues.assistantIconUrl ? (
+                  <img 
+                    src={watchedValues.assistantIconUrl} 
+                    alt={selectedAssistant.name}
+                    className="w-12 h-12 rounded-full object-cover"
+                  />
+                ) : watchedValues.logoUrl ? (
+                  <img 
+                    src={watchedValues.logoUrl} 
+                    alt={selectedAssistant.name}
+                    className="w-12 h-12 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="text-lg font-bold">
+                    {selectedAssistant.name.charAt(0)}
+                  </div>
+                )}
+                {/* Indicador de estado en línea */}
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   };

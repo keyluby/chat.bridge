@@ -10,6 +10,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Widget Functionality Enhancement (July 19, 2025)
+- **Configuration Persistence Fix**: Fixed widget configuration saving to properly store all settings including audio/file upload options
+- **Spanish Localization**: Changed placeholder text from "Send a message..." to "Envía un mensaje..." for Spanish interface
+- **Enhanced Widget Controls**: Added minimize and close buttons to widget header with proper tooltips
+- **Minimized Widget State**: Implemented customizable minimized widget icon with configurable assistant icon/logo display
+- **Audio Recording Feature**: Added functional microphone button with browser MediaRecorder API integration
+- **File Upload Feature**: Added functional file attachment with drag-and-drop support and file validation
+- **Preview Mode Enhancement**: Added toggle between expanded and minimized widget preview states
+- **Widget Icon Configuration**: Enhanced icon customization with both logo and assistant-specific icon options
+
 ### Widget Interface Refinement (July 18, 2025)
 - **Improved Widget Preview**: Eliminated background preview card and positioned widget correctly in preview mode
 - **Enhanced Header Layout**: Reduced header padding and optimized space distribution for better visibility
