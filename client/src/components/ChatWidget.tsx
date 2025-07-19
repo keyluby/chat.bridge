@@ -128,6 +128,15 @@ function ChatWidget({
           let botMessage = '';
           if (typeof responseData === 'string') {
             botMessage = responseData;
+          } else if (Array.isArray(responseData) && responseData.length > 0) {
+            // Si es un array, extraer el output del primer elemento
+            if (responseData[0].output) {
+              botMessage = responseData[0].output;
+            } else if (responseData[0].message) {
+              botMessage = responseData[0].message;
+            } else {
+              botMessage = JSON.stringify(responseData[0], null, 2);
+            }
           } else if (responseData && responseData.output) {
             botMessage = responseData.output;
           } else if (responseData && responseData.message) {
@@ -212,26 +221,36 @@ function ChatWidget({
 
             if (data.message) {
               try {
-                // Si la respuesta es un array con objetos que contienen "output"
-                if (Array.isArray(data.message) && data.message.length > 0 && data.message[0].output) {
-                  responseContent = data.message[0].output;
-                } else if (typeof data.message === 'string') {
-                  // Si es un string que parece ser JSON, intentar parsearlo
+                let messageData = data.message;
+                
+                // Si es un string, intentar parsearlo como JSON
+                if (typeof messageData === 'string') {
                   try {
-                    const parsed = JSON.parse(data.message);
-                    if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].output) {
-                      responseContent = parsed[0].output;
-                    } else {
-                      responseContent = data.message;
-                    }
+                    messageData = JSON.parse(messageData);
                   } catch {
-                    responseContent = data.message;
+                    responseContent = messageData;
+                    return;
                   }
+                }
+                
+                // Si es un array, extraer el output del primer elemento
+                if (Array.isArray(messageData) && messageData.length > 0) {
+                  if (messageData[0].output) {
+                    responseContent = messageData[0].output;
+                  } else if (messageData[0].message) {
+                    responseContent = messageData[0].message;
+                  } else {
+                    responseContent = JSON.stringify(messageData[0], null, 2);
+                  }
+                } else if (messageData && messageData.output) {
+                  responseContent = messageData.output;
+                } else if (messageData && messageData.message) {
+                  responseContent = messageData.message;
                 } else {
-                  responseContent = data.message;
+                  responseContent = JSON.stringify(messageData, null, 2);
                 }
               } catch (error) {
-                responseContent = data.message;
+                responseContent = typeof data.message === 'string' ? data.message : JSON.stringify(data.message, null, 2);
               }
             }
 
