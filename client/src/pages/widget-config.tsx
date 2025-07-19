@@ -684,7 +684,7 @@ export default function WidgetConfig() {
           </div>
 
           {/* Preview Panel */}
-          <div>
+          <div className="sticky top-8 self-start">
             <Card>
               <CardContent className="p-2">
                 <WidgetPreview />
