@@ -39,12 +39,14 @@ interface ChatWidgetProps {
   assistant: Assistant;
   config: WidgetConfig;
   isPreview?: boolean;
+  onClose?: () => void;
 }
 
 function ChatWidget({
   assistant,
   config,
-  isPreview = false
+  isPreview = false,
+  onClose
 }: ChatWidgetProps) {
   // Theme colors mapping
   const themeColors = {
@@ -430,8 +432,11 @@ function ChatWidget({
       <div className={containerClasses}>
         <button
           onClick={() => {
-            setIsOpen(true);
-            setIsMinimized(false);
+            if (isMinimized) {
+              setIsMinimized(false);
+            } else {
+              setIsOpen(true);
+            }
           }}
           className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
           style={{ backgroundColor: primaryColor }}
@@ -529,7 +534,13 @@ function ChatWidget({
                   <Minus className="w-4 h-4" />
                 </button>
                 <button
-                  onClick={() => setIsOpen(false)}
+                  onClick={() => {
+                    if (onClose) {
+                      onClose();
+                    } else {
+                      setIsOpen(false);
+                    }
+                  }}
                   className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
                   style={{ color: headerTextColor }}
                   title="Cerrar chat"
