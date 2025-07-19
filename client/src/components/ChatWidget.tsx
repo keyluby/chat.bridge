@@ -1,8 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageCircle, X, Send, Minimize2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { MessageCircle, X, Send, Minimize2, RotateCcw } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -25,7 +23,6 @@ export default function ChatWidget({
   welcomeMessage = '¡Hola! ¿Cómo puedo ayudarte hoy?'
 }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
@@ -77,134 +74,140 @@ export default function ChatWidget({
   };
 
   const positionClasses = position === 'bottom-right' 
-    ? 'bottom-4 right-4' 
-    : 'bottom-4 left-4';
-
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString('es-ES', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+    ? 'bottom-5 right-5' 
+    : 'bottom-5 left-5';
 
   if (!isOpen) {
     return (
       <div className={`fixed ${positionClasses} z-50`}>
-        <Button
+        <button
           onClick={() => setIsOpen(true)}
-          className="h-14 w-14 rounded-full shadow-lg hover:scale-105 transition-transform"
+          className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white"
           style={{ backgroundColor: primaryColor }}
         >
-          <MessageCircle className="h-6 w-6 text-white" />
-        </Button>
+          <MessageCircle className="w-7 h-7" />
+        </button>
       </div>
     );
   }
 
   return (
     <div className={`fixed ${positionClasses} z-50`}>
-      <div className="bg-white rounded-lg shadow-2xl border border-gray-200 w-80 h-96 flex flex-col overflow-hidden">
-        {/* Header */}
-        <div 
-          className="px-4 py-3 text-white flex items-center justify-between"
-          style={{ backgroundColor: primaryColor }}
-        >
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
-              <span className="text-sm font-medium">🤖</span>
+      <div className="bg-white rounded-xl shadow-2xl border border-gray-200 w-96 h-[32rem] flex flex-col overflow-hidden">
+        {/* Header - Droxy style */}
+        <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div 
+              className="w-9 h-9 rounded-full flex items-center justify-center text-white font-medium"
+              style={{ backgroundColor: primaryColor }}
+            >
+              {assistantName.charAt(0)}
             </div>
             <div>
-              <h3 className="font-medium text-sm">{assistantName}</h3>
-              <p className="text-xs text-white/80">En línea</p>
+              <h3 className="font-semibold text-gray-900 text-sm">{assistantName}</h3>
+              <div className="flex items-center gap-1">
+                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                <span className="text-xs text-gray-500">AI Agent</span>
+              </div>
             </div>
           </div>
           
-          <div className="flex items-center space-x-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsMinimized(!isMinimized)}
-              className="h-7 w-7 p-0 text-white hover:bg-white/20"
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setMessages([{ id: '1', text: welcomeMessage, sender: 'bot', timestamp: new Date() }])}
+              className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
             >
-              <Minimize2 className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
+              <RotateCcw className="w-4 h-4" />
+            </button>
+            <button
               onClick={() => setIsOpen(false)}
-              className="h-7 w-7 p-0 text-white hover:bg-white/20"
+              className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
             >
-              <X className="h-4 w-4" />
-            </Button>
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        {!isMinimized && (
-          <>
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div className="flex items-start space-x-2 max-w-[80%]">
-                    {message.sender === 'bot' && (
-                      <div className="w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center flex-shrink-0">
-                        <span className="text-xs">🤖</span>
+        {/* Messages - Clean style like Droxy */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white">
+          {messages.map((message) => (
+            <div key={message.id} className="space-y-2">
+              {message.sender === 'bot' && (
+                <div className="flex items-start gap-3">
+                  <div 
+                    className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-medium flex-shrink-0"
+                    style={{ backgroundColor: primaryColor }}
+                  >
+                    {assistantName.charAt(0)}
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium text-gray-900 text-sm">{assistantName}</span>
+                      <div className="flex items-center gap-1">
+                        <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                        <span className="text-xs text-gray-500">AI Agent</span>
                       </div>
-                    )}
-                    <div>
-                      <div
-                        className={`px-3 py-2 rounded-lg text-sm ${
-                          message.sender === 'user'
-                            ? 'text-white'
-                            : 'bg-gray-100 text-gray-900'
-                        }`}
-                        style={message.sender === 'user' ? { backgroundColor: primaryColor } : {}}
-                      >
-                        {message.text}
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1">
-                        {formatTime(message.timestamp)}
-                      </div>
+                    </div>
+                    <div className="text-gray-800 text-sm leading-relaxed">
+                      {message.text}
                     </div>
                   </div>
                 </div>
-              ))}
-              <div ref={messagesEndRef} />
+              )}
+              
+              {message.sender === 'user' && (
+                <div className="flex justify-end">
+                  <div 
+                    className="max-w-[80%] px-4 py-2 rounded-2xl text-white text-sm"
+                    style={{ backgroundColor: primaryColor }}
+                  >
+                    {message.text}
+                  </div>
+                </div>
+              )}
             </div>
+          ))}
+          <div ref={messagesEndRef} />
+        </div>
 
-            {/* Input */}
-            <div className="border-t border-gray-200 p-3">
-              <div className="flex space-x-2">
-                <Input
-                  value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  placeholder="Escribe tu mensaje aquí..."
-                  className="flex-1 text-sm"
-                />
-                <Button
-                  onClick={handleSendMessage}
-                  size="sm"
-                  className="px-3"
+        {/* Input area - Modern style */}
+        <div className="border-t border-gray-100 p-4 bg-white">
+          <div className="flex items-end gap-3">
+            <div className="flex-1 relative">
+              <input
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyPress={handleKeyPress}
+                placeholder="Send a message..."
+                className="w-full px-4 py-3 pr-12 bg-gray-50 border-0 rounded-lg text-sm placeholder-gray-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all"
+              />
+              <button
+                onClick={handleSendMessage}
+                disabled={!inputValue.trim()}
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{ backgroundColor: primaryColor }}
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          
+          {/* Footer - Clean branding like Droxy */}
+          <div className="flex items-center justify-center mt-3 pt-2">
+            <div className="flex items-center gap-1.5 text-xs text-gray-400">
+              <span>Powered by</span>
+              <div className="flex items-center gap-1">
+                <div 
+                  className="w-4 h-4 rounded-sm flex items-center justify-center text-white text-xs font-bold"
                   style={{ backgroundColor: primaryColor }}
                 >
-                  <Send className="h-4 w-4" />
-                </Button>
+                  {assistantName.charAt(0)}
+                </div>
+                <span className="font-medium text-gray-600">{assistantName}</span>
               </div>
             </div>
-
-            {/* Footer */}
-            <div className="px-3 py-2 bg-gray-50 border-t border-gray-100">
-              <div className="flex items-center justify-center space-x-1 text-xs text-gray-500">
-                <span>Powered by</span>
-                <span className="font-medium text-blue-600">🤖 AI Assistant</span>
-              </div>
-            </div>
-          </>
-        )}
+          </div>
+        </div>
       </div>
     </div>
   );
