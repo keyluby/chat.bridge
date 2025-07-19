@@ -184,7 +184,7 @@ export const takeControlSchema = z.object({
 });
 
 // Widget configuration schema
-const widgetConfigSchema = z.object({
+export const widgetConfigSchema = z.object({
   assistantId: z.number().min(1, "Debe seleccionar un asistente"),
   theme: z.enum(["blue", "green", "orange", "purple", "custom"]).default("blue"),
   customColor: z.string().optional(),
