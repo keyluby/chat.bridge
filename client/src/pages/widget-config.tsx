@@ -42,7 +42,8 @@ import {
   Image,
   Mic,
   Paperclip,
-  Upload
+  Upload,
+  X
 } from "lucide-react";
 
 const AGENCY_ID = 1;
@@ -95,6 +96,7 @@ export default function WidgetConfig() {
 
   const [activeTab, setActiveTab] = useState("general");
   const [copiedCode, setCopiedCode] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState<string | null>(null);
 
   const form = useForm<WidgetConfigData>({
     resolver: zodResolver(widgetConfigSchema),
@@ -283,6 +285,66 @@ export default function WidgetConfig() {
       title: "Código copiado",
       description: "El código de inserción ha sido copiado al portapapeles."
     });
+  };
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>, type: 'logo' | 'assistant', onChange: (value: string) => void) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: "Error",
+        description: "El archivo es demasiado grande. El tamaño máximo es 5MB.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: "Error",
+        description: "Solo se permiten archivos de imagen.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setUploadingImage(type);
+
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+
+      const response = await fetch('/api/widgets/upload-image', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al subir la imagen');
+      }
+
+      const data = await response.json();
+      onChange(data.imageUrl);
+
+      toast({
+        title: "Imagen subida",
+        description: "La imagen se ha subido correctamente."
+      });
+    } catch (error) {
+      console.error('Error uploading image:', error);
+      toast({
+        title: "Error",
+        description: "No se pudo subir la imagen. Intenta nuevamente.",
+        variant: "destructive"
+      });
+    } finally {
+      setUploadingImage(null);
+      // Clear the input
+      event.target.value = '';
+    }
   };
 
   const generateEmbedCode = () => {
@@ -553,14 +615,49 @@ export default function WidgetConfig() {
                               name="logoUrl"
                               render={({ field }) => (
                                 <FormItem>
-                                  <FormLabel>URL del Logo del Header</FormLabel>
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="https://ejemplo.com/logo.png"
-                                      {...field}
-                                    />
-                                  </FormControl>
-                                  <p className="text-xs text-gray-500">Logo que aparece en el header del widget</p>
+                                  <FormLabel>Logo del Header</FormLabel>
+                                  <div className="space-y-2">
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={(e) => handleImageUpload(e, 'logo', field.onChange)}
+                                        disabled={uploadingImage === 'logo'}
+                                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => field.onChange('')}
+                                        disabled={uploadingImage === 'logo' || !field.value}
+                                        className="whitespace-nowrap"
+                                      >
+                                        <X className="h-3 w-3" />
+                                      </Button>
+                                    </div>
+                                    {uploadingImage === 'logo' && (
+                                      <div className="flex items-center gap-2 text-sm text-blue-600">
+                                        <Upload className="h-4 w-4 animate-spin" />
+                                        <span>Subiendo imagen...</span>
+                                      </div>
+                                    )}
+                                    {field.value && (
+                                      <div className="flex items-center gap-2 p-2 bg-gray-50 rounded border">
+                                        <img 
+                                          src={field.value} 
+                                          alt="Logo preview" 
+                                          className="w-8 h-8 object-cover rounded"
+                                        />
+                                        <span className="text-xs text-gray-600 truncate flex-1">
+                                          {field.value.split('/').pop()}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-gray-500">
+                                    Logo que aparece en el header del widget. <strong>Tamaño recomendado: 120x40px (formato PNG o SVG)</strong>
+                                  </p>
                                   <FormMessage />
                                 </FormItem>
                               )}
@@ -571,14 +668,49 @@ export default function WidgetConfig() {
                               name="assistantIconUrl"
                               render={({ field }) => (
                                 <FormItem>
-                                  <FormLabel>URL del Icono del Asistente</FormLabel>
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="https://ejemplo.com/avatar.png"
-                                      {...field}
-                                    />
-                                  </FormControl>
-                                  <p className="text-xs text-gray-500">Icono que aparece en los mensajes del asistente</p>
+                                  <FormLabel>Icono del Asistente</FormLabel>
+                                  <div className="space-y-2">
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={(e) => handleImageUpload(e, 'assistant', field.onChange)}
+                                        disabled={uploadingImage === 'assistant'}
+                                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => field.onChange('')}
+                                        disabled={uploadingImage === 'assistant' || !field.value}
+                                        className="whitespace-nowrap"
+                                      >
+                                        <X className="h-3 w-3" />
+                                      </Button>
+                                    </div>
+                                    {uploadingImage === 'assistant' && (
+                                      <div className="flex items-center gap-2 text-sm text-blue-600">
+                                        <Upload className="h-4 w-4 animate-spin" />
+                                        <span>Subiendo imagen...</span>
+                                      </div>
+                                    )}
+                                    {field.value && (
+                                      <div className="flex items-center gap-2 p-2 bg-gray-50 rounded border">
+                                        <img 
+                                          src={field.value} 
+                                          alt="Assistant icon preview" 
+                                          className="w-8 h-8 object-cover rounded-full"
+                                        />
+                                        <span className="text-xs text-gray-600 truncate flex-1">
+                                          {field.value.split('/').pop()}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-gray-500">
+                                    Icono que aparece en los mensajes del asistente. <strong>Tamaño recomendado: 32x32px (formato PNG, cuadrado)</strong>
+                                  </p>
                                   <FormMessage />
                                 </FormItem>
                               )}
