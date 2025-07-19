@@ -585,121 +585,7 @@ export default function WidgetConfig() {
                             />
                           </div>
 
-                          <div className="space-y-4">
-                            <div className="flex items-center gap-2">
-                              <Settings className="h-4 w-4 text-gray-600" />
-                              <h4 className="text-sm font-medium text-gray-900">Funcionalidades</h4>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-4">
-                              <FormField
-                                control={form.control}
-                                name="enableAudio"
-                                render={({ field }) => (
-                                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                                    <div className="space-y-0.5">
-                                      <FormLabel className="text-sm font-medium">
-                                        Habilitar Audio
-                                      </FormLabel>
-                                      <div className="flex items-center gap-1">
-                                        <Mic className="h-3 w-3 text-gray-500" />
-                                        <span className="text-xs text-gray-500">Mensajes de voz</span>
-                                      </div>
-                                    </div>
-                                    <FormControl>
-                                      <Switch
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                      />
-                                    </FormControl>
-                                  </FormItem>
-                                )}
-                              />
-
-                              <FormField
-                                control={form.control}
-                                name="enableFileUpload"
-                                render={({ field }) => (
-                                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                                    <div className="space-y-0.5">
-                                      <FormLabel className="text-sm font-medium">
-                                        Habilitar Archivos
-                                      </FormLabel>
-                                      <div className="flex items-center gap-1">
-                                        <Paperclip className="h-3 w-3 text-gray-500" />
-                                        <span className="text-xs text-gray-500">Adjuntar documentos</span>
-                                      </div>
-                                    </div>
-                                    <FormControl>
-                                      <Switch
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                      />
-                                    </FormControl>
-                                  </FormItem>
-                                )}
-                              />
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                              control={form.control}
-                              name="poweredByText"
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>Texto "Powered by"</FormLabel>
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="Powered by"
-                                      {...field}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-
-                            <FormField
-                              control={form.control}
-                              name="brandName"
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>Nombre de la Marca</FormLabel>
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="AI Assistant"
-                                      {...field}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                          </div>
-
-                          <FormField
-                            control={form.control}
-                            name="showPoweredBy"
-                            render={({ field }) => (
-                              <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                                <div className="space-y-0.5">
-                                  <FormLabel className="text-sm font-medium">
-                                    Mostrar "Powered by"
-                                  </FormLabel>
-                                  <span className="text-xs text-gray-500">
-                                    Mostrar el footer con branding en el widget
-                                  </span>
-                                </div>
-                                <FormControl>
-                                  <Switch
-                                    checked={field.value}
-                                    onCheckedChange={field.onChange}
-                                  />
-                                </FormControl>
-                              </FormItem>
-                            )}
-                          />
+                          
                         </div>
                       </TabsContent>
 
@@ -867,80 +753,207 @@ export default function WidgetConfig() {
 
                       {/* Settings Tab */}
                       <TabsContent value="ajustes" className="space-y-4">
-                        <div className="space-y-4">
-                          <div className="flex items-center gap-2">
-                            <Monitor className="h-4 w-4 text-gray-600" />
-                            <h3 className="text-sm font-medium text-gray-900">Ajustes de Visualización</h3>
-                          </div>
+                        <div className="space-y-6">
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <Monitor className="h-4 w-4 text-gray-600" />
+                              <h3 className="text-sm font-medium text-gray-900">Ajustes de Visualización</h3>
+                            </div>
 
-                          <FormField
-                            control={form.control}
-                            name="position"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Posición del Widget</FormLabel>
-                                <div className="grid grid-cols-2 gap-3">
-                                  <div
-                                    className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
-                                      field.value === 'bottom-right' 
-                                        ? 'border-blue-500 bg-blue-50' 
-                                        : 'border-gray-200 hover:border-gray-300'
-                                    }`}
-                                    onClick={() => field.onChange('bottom-right')}
-                                  >
-                                    <div className="text-sm font-medium">Inferior Derecha</div>
-                                    <div className="text-xs text-gray-500 mt-1">Posición estándar</div>
-                                  </div>
-                                  <div
-                                    className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
-                                      field.value === 'bottom-left' 
-                                        ? 'border-blue-500 bg-blue-50' 
-                                        : 'border-gray-200 hover:border-gray-300'
-                                    }`}
-                                    onClick={() => field.onChange('bottom-left')}
-                                  >
-                                    <div className="text-sm font-medium">Inferior Izquierda</div>
-                                    <div className="text-xs text-gray-500 mt-1">Posición alternativa</div>
-                                  </div>
-                                </div>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
-                            name="size"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Tamaño del Widget</FormLabel>
-                                <div className="grid grid-cols-3 gap-3">
-                                  {Object.entries(sizeConfigs).map(([size, config]) => (
+                            <FormField
+                              control={form.control}
+                              name="position"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Posición del Widget</FormLabel>
+                                  <div className="grid grid-cols-2 gap-3">
                                     <div
-                                      key={size}
                                       className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
-                                        field.value === size 
+                                        field.value === 'bottom-right' 
                                           ? 'border-blue-500 bg-blue-50' 
                                           : 'border-gray-200 hover:border-gray-300'
                                       }`}
-                                      onClick={() => field.onChange(size)}
+                                      onClick={() => field.onChange('bottom-right')}
                                     >
-                                      <div className="flex items-center justify-center mb-2">
-                                        {size === 'small' && <Smartphone className="h-5 w-5 text-gray-600" />}
-                                        {size === 'medium' && <Tablet className="h-5 w-5 text-gray-600" />}
-                                        {size === 'large' && <Laptop className="h-5 w-5 text-gray-600" />}
+                                      <div className="text-sm font-medium">Inferior Derecha</div>
+                                      <div className="text-xs text-gray-500 mt-1">Posición estándar</div>
+                                    </div>
+                                    <div
+                                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                                        field.value === 'bottom-left' 
+                                          ? 'border-blue-500 bg-blue-50' 
+                                          : 'border-gray-200 hover:border-gray-300'
+                                      }`}
+                                      onClick={() => field.onChange('bottom-left')}
+                                    >
+                                      <div className="text-sm font-medium">Inferior Izquierda</div>
+                                      <div className="text-xs text-gray-500 mt-1">Posición alternativa</div>
+                                    </div>
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+
+                            <FormField
+                              control={form.control}
+                              name="size"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Tamaño del Widget</FormLabel>
+                                  <div className="grid grid-cols-3 gap-3">
+                                    {Object.entries(sizeConfigs).map(([size, config]) => (
+                                      <div
+                                        key={size}
+                                        className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                                          field.value === size 
+                                            ? 'border-blue-500 bg-blue-50' 
+                                            : 'border-gray-200 hover:border-gray-300'
+                                        }`}
+                                        onClick={() => field.onChange(size)}
+                                      >
+                                        <div className="flex items-center justify-center mb-2">
+                                          {size === 'small' && <Smartphone className="h-5 w-5 text-gray-600" />}
+                                          {size === 'medium' && <Tablet className="h-5 w-5 text-gray-600" />}
+                                          {size === 'large' && <Laptop className="h-5 w-5 text-gray-600" />}
+                                        </div>
+                                        <div className="text-sm font-medium capitalize text-center">{size}</div>
+                                        <div className="text-xs text-gray-500 text-center mt-1">
+                                          {config.width} × {config.height}
+                                        </div>
                                       </div>
-                                      <div className="text-sm font-medium capitalize text-center">{size}</div>
-                                      <div className="text-xs text-gray-500 text-center mt-1">
-                                        {config.width} × {config.height}
+                                    ))}
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+
+                          <Separator />
+
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <Settings className="h-4 w-4 text-gray-600" />
+                              <h3 className="text-sm font-medium text-gray-900">Funcionalidades</h3>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                              <FormField
+                                control={form.control}
+                                name="enableAudio"
+                                render={({ field }) => (
+                                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                    <div className="space-y-0.5">
+                                      <FormLabel className="text-sm font-medium">
+                                        Habilitar Audio
+                                      </FormLabel>
+                                      <div className="flex items-center gap-1">
+                                        <Mic className="h-3 w-3 text-gray-500" />
+                                        <span className="text-xs text-gray-500">Mensajes de voz</span>
                                       </div>
                                     </div>
-                                  ))}
-                                </div>
-                                <FormMessage />
-                              </FormItem>
+                                    <FormControl>
+                                      <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                      />
+                                    </FormControl>
+                                  </FormItem>
+                                )}
+                              />
+
+                              <FormField
+                                control={form.control}
+                                name="enableFileUpload"
+                                render={({ field }) => (
+                                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                    <div className="space-y-0.5">
+                                      <FormLabel className="text-sm font-medium">
+                                        Habilitar Archivos
+                                      </FormLabel>
+                                      <div className="flex items-center gap-1">
+                                        <Paperclip className="h-3 w-3 text-gray-500" />
+                                        <span className="text-xs text-gray-500">Adjuntar documentos</span>
+                                      </div>
+                                    </div>
+                                    <FormControl>
+                                      <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                      />
+                                    </FormControl>
+                                  </FormItem>
+                                )}
+                              />
+                            </div>
+                          </div>
+
+                          <Separator />
+
+                          <div className="space-y-4">
+                            <FormField
+                              control={form.control}
+                              name="showPoweredBy"
+                              render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                  <div className="space-y-0.5">
+                                    <FormLabel className="text-sm font-medium">
+                                      Mostrar "Powered by"
+                                    </FormLabel>
+                                    <span className="text-xs text-gray-500">
+                                      Mostrar el footer con branding en el widget
+                                    </span>
+                                  </div>
+                                  <FormControl>
+                                    <Switch
+                                      checked={field.value}
+                                      onCheckedChange={field.onChange}
+                                    />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+
+                            {/* Campos condicionales para "Powered by" */}
+                            {watchedValues.showPoweredBy && (
+                              <div className="grid grid-cols-2 gap-4">
+                                <FormField
+                                  control={form.control}
+                                  name="poweredByText"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Texto "Powered by"</FormLabel>
+                                      <FormControl>
+                                        <Input 
+                                          placeholder="Powered by"
+                                          {...field}
+                                        />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+
+                                <FormField
+                                  control={form.control}
+                                  name="brandName"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Nombre de la Marca</FormLabel>
+                                      <FormControl>
+                                        <Input 
+                                          placeholder="AI Assistant"
+                                          {...field}
+                                        />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
                             )}
-                          />
+                          </div>
                         </div>
                       </TabsContent>
 
