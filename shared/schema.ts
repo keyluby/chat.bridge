@@ -183,14 +183,25 @@ export const takeControlSchema = z.object({
   agentId: z.number(),
 });
 
-export const widgetConfigSchema = z.object({
-  theme: z.enum(["blue", "green", "orange", "purple"]).default("blue"),
+// Widget configuration schema
+const widgetConfigSchema = z.object({
+  assistantId: z.number().min(1, "Debe seleccionar un asistente"),
+  theme: z.enum(["blue", "green", "orange", "purple", "custom"]).default("blue"),
+  customColor: z.string().optional(),
   position: z.enum(["bottom-right", "bottom-left"]).default("bottom-right"),
   size: z.enum(["small", "medium", "large"]).default("medium"),
-  welcomeMessage: z.string().default("Hi! How can I help you today?"),
-  primaryColor: z.string().optional(),
-  backgroundColor: z.string().optional(),
-  textColor: z.string().optional(),
+  welcomeMessage: z.string().min(1, "El mensaje de bienvenida es requerido"),
+  isActive: z.boolean().default(true),
+  poweredByText: z.string().optional(),
+  brandName: z.string().optional(),
+  showPoweredBy: z.boolean().default(true),
+  assistantSubtext: z.string().default("AI Agent"),
+  logoUrl: z.string().optional(),
+  headerBackgroundColor: z.string().optional(),
+  headerTextColor: z.string().default("#ffffff"),
+  enableAudio: z.boolean().default(false),
+  enableFileUpload: z.boolean().default(false),
+  assistantIconUrl: z.string().optional()
 });
 
 export type WebhookMessage = z.infer<typeof webhookMessageSchema>;

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -37,7 +38,11 @@ import {
   Check,
   CheckCircle,
   XCircle,
-  Globe
+  Globe,
+  Image,
+  Mic,
+  Paperclip,
+  Upload
 } from "lucide-react";
 
 const AGENCY_ID = 1;
@@ -45,13 +50,22 @@ const AGENCY_ID = 1;
 // Widget configuration schema
 const widgetConfigSchema = z.object({
   assistantId: z.number().min(1, "Debe seleccionar un asistente"),
-  theme: z.enum(["blue", "green", "orange", "purple"]).default("blue"),
+  theme: z.enum(["blue", "green", "orange", "purple", "custom"]).default("blue"),
+  customColor: z.string().optional(),
   position: z.enum(["bottom-right", "bottom-left"]).default("bottom-right"),
   size: z.enum(["small", "medium", "large"]).default("medium"),
   welcomeMessage: z.string().min(1, "El mensaje de bienvenida es requerido"),
   isActive: z.boolean().default(true),
   poweredByText: z.string().optional(),
-  brandName: z.string().optional()
+  brandName: z.string().optional(),
+  showPoweredBy: z.boolean().default(true),
+  assistantSubtext: z.string().default("AI Agent"),
+  logoUrl: z.string().optional(),
+  headerBackgroundColor: z.string().optional(),
+  headerTextColor: z.string().default("#ffffff"),
+  enableAudio: z.boolean().default(false),
+  enableFileUpload: z.boolean().default(false),
+  assistantIconUrl: z.string().optional()
 });
 
 type WidgetConfigData = z.infer<typeof widgetConfigSchema>;
@@ -87,12 +101,21 @@ export default function WidgetConfig() {
     defaultValues: {
       assistantId: assistantId || 0,
       theme: "blue",
+      customColor: "#3B82F6",
       position: "bottom-right",
       size: "medium",
       welcomeMessage: "¡Hola! ¿Cómo puedo ayudarte hoy?",
       isActive: true,
       poweredByText: "Powered by",
-      brandName: "AI Assistant"
+      brandName: "AI Assistant",
+      showPoweredBy: true,
+      assistantSubtext: "AI Agent",
+      logoUrl: "",
+      headerBackgroundColor: "",
+      headerTextColor: "#ffffff",
+      enableAudio: false,
+      enableFileUpload: false,
+      assistantIconUrl: ""
     }
   });
 
@@ -270,12 +293,21 @@ export default function WidgetConfig() {
             }}
             config={{
               theme: watchedValues.theme,
+              customColor: watchedValues.customColor,
               position: watchedValues.position,
               size: watchedValues.size,
               welcomeMessage: watchedValues.welcomeMessage,
               isActive: watchedValues.isActive,
               poweredByText: watchedValues.poweredByText,
-              brandName: watchedValues.brandName
+              brandName: watchedValues.brandName,
+              showPoweredBy: watchedValues.showPoweredBy,
+              assistantSubtext: watchedValues.assistantSubtext,
+              logoUrl: watchedValues.logoUrl,
+              headerBackgroundColor: watchedValues.headerBackgroundColor,
+              headerTextColor: watchedValues.headerTextColor,
+              enableAudio: watchedValues.enableAudio,
+              enableFileUpload: watchedValues.enableFileUpload,
+              assistantIconUrl: watchedValues.assistantIconUrl
             }}
             isPreview={true}
           />
@@ -452,6 +484,124 @@ export default function WidgetConfig() {
                             )}
                           />
 
+                          <FormField
+                            control={form.control}
+                            name="assistantSubtext"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Subtexto del Asistente</FormLabel>
+                                <FormControl>
+                                  <Input 
+                                    placeholder="AI Agent"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <p className="text-xs text-gray-500">Texto que aparece debajo del nombre del asistente</p>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <Image className="h-4 w-4 text-gray-600" />
+                              <h4 className="text-sm font-medium text-gray-900">Imágenes y Logos</h4>
+                            </div>
+
+                            <FormField
+                              control={form.control}
+                              name="logoUrl"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>URL del Logo del Header</FormLabel>
+                                  <FormControl>
+                                    <Input 
+                                      placeholder="https://ejemplo.com/logo.png"
+                                      {...field}
+                                    />
+                                  </FormControl>
+                                  <p className="text-xs text-gray-500">Logo que aparece en el header del widget</p>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+
+                            <FormField
+                              control={form.control}
+                              name="assistantIconUrl"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>URL del Icono del Asistente</FormLabel>
+                                  <FormControl>
+                                    <Input 
+                                      placeholder="https://ejemplo.com/avatar.png"
+                                      {...field}
+                                    />
+                                  </FormControl>
+                                  <p className="text-xs text-gray-500">Icono que aparece en los mensajes del asistente</p>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <Settings className="h-4 w-4 text-gray-600" />
+                              <h4 className="text-sm font-medium text-gray-900">Funcionalidades</h4>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                              <FormField
+                                control={form.control}
+                                name="enableAudio"
+                                render={({ field }) => (
+                                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                    <div className="space-y-0.5">
+                                      <FormLabel className="text-sm font-medium">
+                                        Habilitar Audio
+                                      </FormLabel>
+                                      <div className="flex items-center gap-1">
+                                        <Mic className="h-3 w-3 text-gray-500" />
+                                        <span className="text-xs text-gray-500">Mensajes de voz</span>
+                                      </div>
+                                    </div>
+                                    <FormControl>
+                                      <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                      />
+                                    </FormControl>
+                                  </FormItem>
+                                )}
+                              />
+
+                              <FormField
+                                control={form.control}
+                                name="enableFileUpload"
+                                render={({ field }) => (
+                                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                    <div className="space-y-0.5">
+                                      <FormLabel className="text-sm font-medium">
+                                        Habilitar Archivos
+                                      </FormLabel>
+                                      <div className="flex items-center gap-1">
+                                        <Paperclip className="h-3 w-3 text-gray-500" />
+                                        <span className="text-xs text-gray-500">Adjuntar documentos</span>
+                                      </div>
+                                    </div>
+                                    <FormControl>
+                                      <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                      />
+                                    </FormControl>
+                                  </FormItem>
+                                )}
+                              />
+                            </div>
+                          </div>
+
                           <div className="grid grid-cols-2 gap-4">
                             <FormField
                               control={form.control}
@@ -487,6 +637,29 @@ export default function WidgetConfig() {
                               )}
                             />
                           </div>
+
+                          <FormField
+                            control={form.control}
+                            name="showPoweredBy"
+                            render={({ field }) => (
+                              <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                <div className="space-y-0.5">
+                                  <FormLabel className="text-sm font-medium">
+                                    Mostrar "Powered by"
+                                  </FormLabel>
+                                  <span className="text-xs text-gray-500">
+                                    Mostrar el footer con branding en el widget
+                                  </span>
+                                </div>
+                                <FormControl>
+                                  <Switch
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                  />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
                         </div>
                       </TabsContent>
 
@@ -538,11 +711,117 @@ export default function WidgetConfig() {
                                       </div>
                                     </div>
                                   ))}
+                                  
+                                  {/* Custom color option */}
+                                  <div
+                                    className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                                      field.value === 'custom' 
+                                        ? 'border-blue-500 bg-blue-50' 
+                                        : 'border-gray-200 hover:border-gray-300'
+                                    }`}
+                                    onClick={() => field.onChange('custom')}
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <div 
+                                        className="w-4 h-4 rounded-full border-2 border-gray-300"
+                                        style={{ backgroundColor: watchedValues.customColor || '#3B82F6' }}
+                                      />
+                                      <span className="text-sm font-medium">Personalizado</span>
+                                    </div>
+                                    <div className="text-xs text-gray-500 mt-1">Tu color personalizado</div>
+                                  </div>
                                 </div>
                                 <FormMessage />
                               </FormItem>
                             )}
                           />
+
+                          {watchedValues.theme === 'custom' && (
+                            <FormField
+                              control={form.control}
+                              name="customColor"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Color Personalizado</FormLabel>
+                                  <div className="flex items-center gap-2">
+                                    <FormControl>
+                                      <input
+                                        type="color"
+                                        value={field.value || '#3B82F6'}
+                                        onChange={field.onChange}
+                                        className="w-12 h-10 rounded border border-gray-300 cursor-pointer"
+                                      />
+                                    </FormControl>
+                                    <FormControl>
+                                      <Input
+                                        placeholder="#3B82F6"
+                                        value={field.value || ''}
+                                        onChange={field.onChange}
+                                        className="flex-1"
+                                      />
+                                    </FormControl>
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          )}
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <FormField
+                              control={form.control}
+                              name="headerBackgroundColor"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Color de Fondo del Header</FormLabel>
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="color"
+                                      value={field.value || (watchedValues.theme === 'custom' ? watchedValues.customColor : themeColors[watchedValues.theme as keyof typeof themeColors]?.primary) || '#3B82F6'}
+                                      onChange={field.onChange}
+                                      className="w-12 h-10 rounded border border-gray-300 cursor-pointer"
+                                    />
+                                    <FormControl>
+                                      <Input
+                                        placeholder="Por defecto del tema"
+                                        value={field.value || ''}
+                                        onChange={field.onChange}
+                                        className="flex-1"
+                                      />
+                                    </FormControl>
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+
+                            <FormField
+                              control={form.control}
+                              name="headerTextColor"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Color del Texto del Header</FormLabel>
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="color"
+                                      value={field.value || '#ffffff'}
+                                      onChange={field.onChange}
+                                      className="w-12 h-10 rounded border border-gray-300 cursor-pointer"
+                                    />
+                                    <FormControl>
+                                      <Input
+                                        placeholder="#ffffff"
+                                        value={field.value || ''}
+                                        onChange={field.onChange}
+                                        className="flex-1"
+                                      />
+                                    </FormControl>
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
                         </div>
                       </TabsContent>
 
