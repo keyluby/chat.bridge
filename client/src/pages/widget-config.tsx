@@ -30,6 +30,7 @@ import {
   Code,
   Eye,
   MessageSquare,
+  MessageCircle,
   Smartphone,
   Tablet,
   Laptop,
