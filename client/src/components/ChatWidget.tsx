@@ -13,6 +13,7 @@ interface Assistant {
   name: string;
   logo?: string;
   n8nWebhookUrl?: string;
+  n8nWebhookSecret?: string;
 }
 
 interface WidgetConfig {
@@ -85,40 +86,68 @@ function ChatWidget({
     setInputValue('');
     setIsLoading(true);
 
-    // If we have an assistant and it's not preview mode, send to webhook
-    if (assistant.id && !isPreview && assistant.n8nWebhookUrl) {
+    // If we have an assistant and webhook, send to webhook (both preview and live mode)
+    if (assistant.id && assistant.n8nWebhookUrl) {
       try {
-        const response = await fetch(`/api/webhook/${assistant.id}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            sessionId: sessionIdRef.current,
-            content: messageContent,
-            sender: 'user',
-            messageType: 'text'
-          }),
-        });
+        // Send directly to the webhook URL instead of through our API
+        const testPayload = {
+          message: messageContent,
+          sessionId: sessionIdRef.current,
+          timestamp: new Date().toISOString(),
+          type: isPreview ? "preview" : "conversation",
+          sender: "user"
+        };
 
-        if (!response.ok) {
-          throw new Error('Error sending message to webhook');
+        const headers: HeadersInit = {
+          'Content-Type': 'application/json'
+        };
+
+        // Add webhook secret if available
+        if (assistant.n8nWebhookSecret) {
+          headers['Authorization'] = `Bearer ${assistant.n8nWebhookSecret}`;
         }
 
-        // The webhook should trigger a response through WebSocket or we wait for it
-        // For now, we'll simulate waiting for a response
-        setTimeout(() => {
-          if (messages.length === messages.length) { // Check if no new message arrived
-            const errorMessage: Message = {
-              id: (Date.now() + 1).toString(),
-              text: 'Lo siento, no pude procesar tu mensaje en este momento. Por favor, inténtalo de nuevo.',
-              sender: 'bot',
-              timestamp: new Date()
-            };
-            setMessages(prev => [...prev, errorMessage]);
+        const response = await fetch(assistant.n8nWebhookUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(testPayload)
+        });
+
+        if (response.ok) {
+          // Try to parse the response from webhook
+          const responseText = await response.text();
+          let responseData;
+          
+          try {
+            responseData = JSON.parse(responseText);
+          } catch {
+            responseData = responseText;
           }
+
+          // Create bot response with webhook data
+          let botMessage = '';
+          if (typeof responseData === 'string') {
+            botMessage = responseData;
+          } else if (responseData && responseData.output) {
+            botMessage = responseData.output;
+          } else if (responseData && responseData.message) {
+            botMessage = responseData.message;
+          } else {
+            botMessage = JSON.stringify(responseData, null, 2);
+          }
+
+          const botResponse: Message = {
+            id: (Date.now() + 1).toString(),
+            text: botMessage || 'Respuesta recibida del webhook',
+            sender: 'bot',
+            timestamp: new Date()
+          };
+
+          setMessages(prev => [...prev, botResponse]);
           setIsLoading(false);
-        }, 10000); // 10 second timeout
+        } else {
+          throw new Error(`Webhook error: ${response.status} ${response.statusText}`);
+        }
 
       } catch (error) {
         console.error('Error sending message:', error);
