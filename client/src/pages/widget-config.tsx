@@ -686,13 +686,7 @@ export default function WidgetConfig() {
           {/* Preview Panel */}
           <div>
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Eye className="h-5 w-5" />
-                  Vista Previa
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
+              <CardContent className="p-2">
                 <WidgetPreview />
               </CardContent>
             </Card>

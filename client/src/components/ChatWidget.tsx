@@ -327,7 +327,7 @@ function ChatWidget({
         </div>
 
         {/* Messages - Clean style like Droxy */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white">
+        <div className="flex-1 overflow-y-auto p-2 space-y-4 bg-white"> {/* Reduced padding here */}
           {messages.map((message) => (
             <div key={message.id} className="space-y-2">
               {message.sender === 'bot' && (
