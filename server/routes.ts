@@ -363,8 +363,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Create message
-      const message = await storage.createMessage({
+      // Create user message
+      const userMessage = await storage.createMessage({
         conversationId: conversation.id,
         content: data.content,
         sender: data.sender,
@@ -372,16 +372,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metadata: data.metadata
       });
       
-      // Broadcast to connected clients
+      // Broadcast user message to connected clients
       broadcastToConversation(conversation.id, {
         type: 'new_message',
-        message,
+        message: userMessage,
         conversation
       });
       
-      res.json({ success: true, messageId: message.id });
+      // Get assistant details for webhook URL
+      const assistant = await storage.getAssistant(assistantId);
+      if (assistant && assistant.n8nWebhookUrl) {
+        try {
+          // Send to N8N webhook
+          const n8nResponse = await fetch(assistant.n8nWebhookUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              message: data.content,
+              sessionId: data.sessionId,
+              assistantId: assistantId,
+              conversationId: conversation.id
+            })
+          });
+          
+          if (n8nResponse.ok) {
+            const responseData = await n8nResponse.text();
+            
+            // Create AI response message
+            const aiMessage = await storage.createMessage({
+              conversationId: conversation.id,
+              content: responseData || 'Recibí tu mensaje, déjame procesarlo.',
+              sender: 'ai',
+              messageType: 'text'
+            });
+            
+            // Broadcast AI response to connected clients
+            broadcastToConversation(conversation.id, {
+              type: 'new_message',
+              message: aiMessage,
+              conversation
+            });
+          }
+        } catch (n8nError) {
+          console.error('Error calling N8N webhook:', n8nError);
+          
+          // Send fallback message
+          const fallbackMessage = await storage.createMessage({
+            conversationId: conversation.id,
+            content: 'Lo siento, no pude procesar tu mensaje en este momento. Por favor, inténtalo de nuevo.',
+            sender: 'ai',
+            messageType: 'text'
+          });
+          
+          broadcastToConversation(conversation.id, {
+            type: 'new_message',
+            message: fallbackMessage,
+            conversation
+          });
+        }
+      }
+      
+      res.json({ success: true, messageId: userMessage.id, conversationId: conversation.id });
     } catch (error) {
+      console.error('Webhook processing error:', error);
       res.status(400).json({ message: "Webhook processing failed", error });
+    }
+  });
+
+  // N8N response webhook endpoint
+  app.post("/api/webhook/:assistantId/response", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const { sessionId, response, conversationId } = req.body;
+      
+      let conversation;
+      if (conversationId) {
+        conversation = await storage.getConversation(conversationId);
+      } else {
+        conversation = await storage.getConversationBySessionId(assistantId, sessionId);
+      }
+      
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+      
+      // Create AI response message
+      const aiMessage = await storage.createMessage({
+        conversationId: conversation.id,
+        content: response,
+        sender: 'ai',
+        messageType: 'text'
+      });
+      
+      // Broadcast AI response to connected clients
+      broadcastToConversation(conversation.id, {
+        type: 'new_message',
+        message: aiMessage,
+        conversation
+      });
+      
+      res.json({ success: true, messageId: aiMessage.id });
+    } catch (error) {
+      console.error('N8N response webhook error:', error);
+      res.status(400).json({ message: "Failed to process N8N response", error });
     }
   });
 

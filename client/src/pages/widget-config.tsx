@@ -75,7 +75,7 @@ export default function WidgetConfig() {
   const assistantId = params.assistantId ? parseInt(params.assistantId) : null;
   const isEditMode = !!params.id;
   const widgetId = params.id ? parseInt(params.id) : null;
-  
+
   const [activeTab, setActiveTab] = useState("general");
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -119,7 +119,7 @@ export default function WidgetConfig() {
       const response = await fetch(`/api/widgets/${widgetId}`);
       if (!response.ok) throw new Error('Error al cargar el widget');
       const data = await response.json();
-      
+
       // Update form with fetched data
       const formData = {
         assistantId: data.assistantId || 0,
@@ -129,7 +129,7 @@ export default function WidgetConfig() {
         welcomeMessage: data.welcomeMessage || '¡Hola! ¿Cómo puedo ayudarte hoy?',
         isActive: data.isActive !== undefined ? data.isActive : true
       };
-      
+
       form.reset(formData);
       return data;
     },
@@ -163,7 +163,7 @@ export default function WidgetConfig() {
     mutationFn: async (data: WidgetConfigData) => {
       const url = isEditMode ? `/api/widgets/${widgetId}` : '/api/widgets';
       const method = isEditMode ? 'PUT' : 'POST';
-      
+
       const widgetData = {
         ...data,
         configuration: {
@@ -173,20 +173,20 @@ export default function WidgetConfig() {
           welcomeMessage: data.welcomeMessage
         }
       };
-      
+
       const response = await apiRequest(method, url, widgetData);
       return response.json();
     },
     onSuccess: (data) => {
       queryClient.clear();
-      
+
       toast({
         title: isEditMode ? "Widget actualizado" : "Widget creado",
         description: isEditMode 
           ? "Los cambios han sido guardados correctamente." 
           : "El widget ha sido creado exitosamente."
       });
-      
+
       // Navigate back to assistant configuration
       if (selectedAssistant) {
         setLocation(`/assistant/${selectedAssistant.id}/configure`);
@@ -219,7 +219,7 @@ export default function WidgetConfig() {
 
   const generateEmbedCode = () => {
     if (!selectedAssistant) return "";
-    
+
     return `<script>
   (function() {
     var script = document.createElement('script');
@@ -297,7 +297,7 @@ export default function WidgetConfig() {
                 <ArrowLeft className="h-4 w-4" />
                 Volver
               </Button>
-              
+
               <div className="flex items-center space-x-2">
                 <Monitor className="h-5 w-5 text-blue-600" />
                 <div>
@@ -306,7 +306,7 @@ export default function WidgetConfig() {
                 </div>
               </div>
             </div>
-            
+
             {selectedAssistant && (
               <div className="flex items-center space-x-2">
                 <Bot className="h-4 w-4 text-gray-400" />
@@ -339,7 +339,7 @@ export default function WidgetConfig() {
                         <TabsTrigger value="ajustes">Ajustes</TabsTrigger>
                         <TabsTrigger value="codigo">Código</TabsTrigger>
                       </TabsList>
-                      
+
                       {/* General Tab */}
                       <TabsContent value="general" className="space-y-4">
                         <div className="space-y-4">
@@ -347,7 +347,7 @@ export default function WidgetConfig() {
                             <Info className="h-4 w-4 text-gray-600" />
                             <h3 className="text-sm font-medium text-gray-900">Información General</h3>
                           </div>
-                          
+
                           <FormField
                             control={form.control}
                             name="assistantId"
@@ -442,7 +442,7 @@ export default function WidgetConfig() {
                           </div>
                         </div>
                       </TabsContent>
-                      
+
                       {/* Theme Tab */}
                       <TabsContent value="tema" className="space-y-4">
                         <div className="space-y-4">
@@ -450,7 +450,7 @@ export default function WidgetConfig() {
                             <Palette className="h-4 w-4 text-gray-600" />
                             <h3 className="text-sm font-medium text-gray-900">Personalización del Color</h3>
                           </div>
-                          
+
                           <FormField
                             control={form.control}
                             name="theme"
@@ -498,7 +498,7 @@ export default function WidgetConfig() {
                           />
                         </div>
                       </TabsContent>
-                      
+
                       {/* Settings Tab */}
                       <TabsContent value="ajustes" className="space-y-4">
                         <div className="space-y-4">
@@ -506,7 +506,7 @@ export default function WidgetConfig() {
                             <Monitor className="h-4 w-4 text-gray-600" />
                             <h3 className="text-sm font-medium text-gray-900">Ajustes de Visualización</h3>
                           </div>
-                          
+
                           <FormField
                             control={form.control}
                             name="position"
@@ -577,7 +577,7 @@ export default function WidgetConfig() {
                           />
                         </div>
                       </TabsContent>
-                      
+
                       {/* Code Tab */}
                       <TabsContent value="codigo" className="space-y-4">
                         <div className="space-y-4">
@@ -585,7 +585,7 @@ export default function WidgetConfig() {
                             <Code className="h-4 w-4 text-gray-600" />
                             <h3 className="text-sm font-medium text-gray-900">Código para Insertar</h3>
                           </div>
-                          
+
                           <div className="space-y-3">
                             <Label>Código HTML para insertar en su sitio web</Label>
                             <div className="relative">
@@ -609,9 +609,9 @@ export default function WidgetConfig() {
                         </div>
                       </TabsContent>
                     </Tabs>
-                    
+
                     <Separator />
-                    
+
                     {/* Submit Button */}
                     <div className="flex justify-end gap-3">
                       <Button
@@ -635,7 +635,7 @@ export default function WidgetConfig() {
               </CardContent>
             </Card>
           </div>
-          
+
           {/* Preview Panel */}
           <div>
             <Card>

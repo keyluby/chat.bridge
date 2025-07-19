@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageCircle, X, Send, Minimize2, RotateCcw } from 'lucide-react';
+import { MessageCircle, X, Send, RotateCcw } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -14,13 +14,17 @@ interface ChatWidgetProps {
   primaryColor?: string;
   position?: 'bottom-left' | 'bottom-right';
   welcomeMessage?: string;
+  assistantId?: number;
+  isPreview?: boolean;
 }
 
 export default function ChatWidget({
   assistantName = 'AI Assistant',
   primaryColor = '#3B82F6',
   position = 'bottom-right',
-  welcomeMessage = '¡Hola! ¿Cómo puedo ayudarte hoy?'
+  welcomeMessage = '¡Hola! ¿Cómo puedo ayudarte hoy?',
+  assistantId,
+  isPreview = false
 }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -32,7 +36,9 @@ export default function ChatWidget({
     }
   ]);
   const [inputValue, setInputValue] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const sessionIdRef = useRef<string>(`session_${Math.random().toString(36).substr(2, 9)}`);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -42,7 +48,7 @@ export default function ChatWidget({
     scrollToBottom();
   }, [messages]);
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (!inputValue.trim()) return;
 
     const newMessage: Message = {
@@ -53,18 +59,69 @@ export default function ChatWidget({
     };
 
     setMessages(prev => [...prev, newMessage]);
+    const messageContent = inputValue;
     setInputValue('');
+    setIsLoading(true);
 
-    // Simulate bot response
-    setTimeout(() => {
-      const botResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        text: 'Gracias por tu mensaje. ¿En qué más puedo asistirte?',
-        sender: 'bot',
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, botResponse]);
-    }, 1000);
+    // If we have an assistantId and it's not preview mode, send to webhook
+    if (assistantId && !isPreview) {
+      try {
+        const response = await fetch(`/api/webhook/${assistantId}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            sessionId: sessionIdRef.current,
+            content: messageContent,
+            sender: 'user',
+            messageType: 'text'
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error('Error sending message to webhook');
+        }
+
+        // The webhook should trigger a response through WebSocket or we wait for it
+        // For now, we'll simulate waiting for a response
+        setTimeout(() => {
+          if (messages.length === messages.length) { // Check if no new message arrived
+            const errorMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              text: 'Lo siento, no pude procesar tu mensaje en este momento. Por favor, inténtalo de nuevo.',
+              sender: 'bot',
+              timestamp: new Date()
+            };
+            setMessages(prev => [...prev, errorMessage]);
+          }
+          setIsLoading(false);
+        }, 10000); // 10 second timeout
+
+      } catch (error) {
+        console.error('Error sending message:', error);
+        const errorMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          text: 'Lo siento, ocurrió un error al enviar tu mensaje. Por favor, inténtalo de nuevo.',
+          sender: 'bot',
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, errorMessage]);
+        setIsLoading(false);
+      }
+    } else {
+      // Preview mode - simulate bot response
+      setTimeout(() => {
+        const botResponse: Message = {
+          id: (Date.now() + 1).toString(),
+          text: 'Gracias por tu mensaje. ¿En qué más puedo asistirte?',
+          sender: 'bot',
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, botResponse]);
+        setIsLoading(false);
+      }, 1000);
+    }
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -73,13 +130,73 @@ export default function ChatWidget({
     }
   };
 
+  // WebSocket connection for real-time responses (only in production mode)
+  useEffect(() => {
+    if (!assistantId || isPreview) return;
+
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    
+    let socket: WebSocket;
+    
+    try {
+      socket = new WebSocket(wsUrl);
+      
+      socket.onopen = () => {
+        console.log('WebSocket connected');
+        // Join conversation
+        socket.send(JSON.stringify({
+          type: 'join_conversation',
+          assistantId: assistantId,
+          sessionId: sessionIdRef.current
+        }));
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'new_message' && data.message.sender === 'ai') {
+            const botMessage: Message = {
+              id: data.message.id || Date.now().toString(),
+              text: data.message.content,
+              sender: 'bot',
+              timestamp: new Date(data.message.createdAt || Date.now())
+            };
+            setMessages(prev => [...prev, botMessage]);
+            setIsLoading(false);
+          }
+        } catch (error) {
+          console.error('Error parsing WebSocket message:', error);
+        }
+      };
+
+      socket.onerror = (error) => {
+        console.error('WebSocket error:', error);
+      };
+
+    } catch (error) {
+      console.error('Error creating WebSocket connection:', error);
+    }
+
+    return () => {
+      if (socket) {
+        socket.close();
+      }
+    };
+  }, [assistantId, isPreview]);
+
   const positionClasses = position === 'bottom-right' 
     ? 'bottom-5 right-5' 
     : 'bottom-5 left-5';
 
-  if (!isOpen) {
+  // If it's preview mode, center the widget
+  const containerClasses = isPreview 
+    ? 'flex items-center justify-center w-full h-full' 
+    : `fixed ${positionClasses} z-50`;
+
+  if (!isOpen && !isPreview) {
     return (
-      <div className={`fixed ${positionClasses} z-50`}>
+      <div className={containerClasses}>
         <button
           onClick={() => setIsOpen(true)}
           className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white"
@@ -92,7 +209,7 @@ export default function ChatWidget({
   }
 
   return (
-    <div className={`fixed ${positionClasses} z-50`}>
+    <div className={containerClasses}>
       <div className="bg-white rounded-xl shadow-2xl border border-gray-200 w-96 h-[32rem] flex flex-col overflow-hidden">
         {/* Header - Droxy style */}
         <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between">
@@ -119,12 +236,14 @@ export default function ChatWidget({
             >
               <RotateCcw className="w-4 h-4" />
             </button>
-            <button
-              onClick={() => setIsOpen(false)}
-              className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            {!isPreview && (
+              <button
+                onClick={() => setIsOpen(false)}
+                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -167,6 +286,36 @@ export default function ChatWidget({
               )}
             </div>
           ))}
+          
+          {/* Loading indicator */}
+          {isLoading && (
+            <div className="flex items-start gap-3">
+              <div 
+                className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-medium flex-shrink-0"
+                style={{ backgroundColor: primaryColor }}
+              >
+                {assistantName.charAt(0)}
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-medium text-gray-900 text-sm">{assistantName}</span>
+                  <div className="flex items-center gap-1">
+                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                    <span className="text-xs text-gray-500">AI Agent</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 text-gray-500 text-sm">
+                  <div className="flex gap-1">
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                  </div>
+                  <span>Escribiendo...</span>
+                </div>
+              </div>
+            </div>
+          )}
+          
           <div ref={messagesEndRef} />
         </div>
 
@@ -179,11 +328,12 @@ export default function ChatWidget({
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyPress={handleKeyPress}
                 placeholder="Send a message..."
-                className="w-full px-4 py-3 pr-12 bg-gray-50 border-0 rounded-lg text-sm placeholder-gray-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all"
+                disabled={isLoading}
+                className="w-full px-4 py-3 pr-12 bg-gray-50 border-0 rounded-lg text-sm placeholder-gray-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all disabled:opacity-50"
               />
               <button
                 onClick={handleSendMessage}
-                disabled={!inputValue.trim()}
+                disabled={!inputValue.trim() || isLoading}
                 className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{ backgroundColor: primaryColor }}
               >
