@@ -324,8 +324,220 @@ function ChatWidget({
           className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white"
           style={{ backgroundColor: primaryColor }}
         >
-          <MessageCircle className="w-7 h-7" />
+          {config.logoUrl ? (
+            <img 
+              src={config.logoUrl} 
+              alt={assistantName} 
+              className="w-10 h-10 rounded-full object-cover"
+            />
+          ) : (
+            <MessageCircle className="w-7 h-7" />
+          )}
         </button>
+      </div>
+    );
+  }
+
+  // Preview mode: show minimized widget icon
+  if (isPreview) {
+    return (
+      <div className="flex flex-col items-center justify-center w-full h-full space-y-4">
+        {/* Minimized widget preview */}
+        <div className="flex items-center space-x-4">
+          <div className="text-center">
+            <p className="text-sm text-gray-600 mb-2">Widget minimizado:</p>
+            <button
+              className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white"
+              style={{ backgroundColor: primaryColor }}
+            >
+              {config.logoUrl ? (
+                <img 
+                  src={config.logoUrl} 
+                  alt={assistantName} 
+                  className="w-10 h-10 rounded-full object-cover"
+                />
+              ) : (
+                <MessageCircle className="w-7 h-7" />
+              )}
+            </button>
+          </div>
+          
+          {/* Expanded widget preview */}
+          <div className="text-center">
+            <p className="text-sm text-gray-600 mb-2">Widget expandido:</p>
+            <div 
+              className="bg-white rounded-xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden"
+              style={{ 
+                width: '384px', 
+                height: '512px' 
+              }}
+            >
+              {/* Header */}
+              <div 
+                className="border-b border-gray-200 px-4 py-3 flex items-center justify-between"
+                style={{ backgroundColor: headerBgColor }}
+              >
+                <div className="flex items-center gap-3">
+                  {config.logoUrl ? (
+                    <img 
+                      src={config.logoUrl} 
+                      alt={assistantName} 
+                      className="w-9 h-9 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div 
+                      className="w-9 h-9 rounded-full flex items-center justify-center font-medium"
+                      style={{ 
+                        backgroundColor: config.assistantIconUrl ? 'transparent' : primaryColor,
+                        color: headerTextColor,
+                        backgroundImage: config.assistantIconUrl ? `url(${config.assistantIconUrl})` : 'none',
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center'
+                      }}
+                    >
+                      {!config.assistantIconUrl && assistantName.charAt(0)}
+                    </div>
+                  )}
+                  <div>
+                    <h3 className="font-semibold text-sm" style={{ color: headerTextColor }}>
+                      {assistantName}
+                    </h3>
+                    <div className="flex items-center gap-1">
+                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                      <span className="text-xs" style={{ color: headerTextColor, opacity: 0.8 }}>
+                        {assistantSubtext}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
+                    style={{ color: headerTextColor }}
+                    title="Reiniciar conversación"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                  <button
+                    className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
+                    style={{ color: headerTextColor }}
+                    title="Minimizar"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                  </button>
+                  <button
+                    className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
+                    style={{ color: headerTextColor }}
+                    title="Cerrar"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Messages */}
+              <div className="flex-1 overflow-y-auto p-2 space-y-4 bg-white">
+                <div className="space-y-2">
+                  <div className="flex items-start gap-3">
+                    <div 
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-medium flex-shrink-0"
+                      style={{ 
+                        backgroundColor: config.assistantIconUrl ? 'transparent' : primaryColor,
+                        backgroundImage: config.assistantIconUrl ? `url(${config.assistantIconUrl})` : 'none',
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center'
+                      }}
+                    >
+                      {!config.assistantIconUrl && assistantName.charAt(0)}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-medium text-gray-900 text-sm">{assistantName}</span>
+                        <div className="flex items-center gap-1">
+                          <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                          <span className="text-xs text-gray-500">{assistantSubtext}</span>
+                        </div>
+                      </div>
+                      <div className="text-gray-800 text-sm leading-relaxed">
+                        {welcomeMessage}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Input area */}
+              <div className="border-t border-gray-100 p-4 bg-white">
+                <div className="flex items-end gap-3">
+                  <div className="flex-1 relative">
+                    <input
+                      placeholder="Envía un mensaje..."
+                      disabled
+                      className="w-full px-4 py-3 pr-12 bg-gray-50 border-0 rounded-lg text-sm placeholder-gray-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all disabled:opacity-50"
+                    />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                      {(config.enableAudio || config.enableFileUpload) && (
+                        <div className="flex items-center gap-1 mr-2">
+                          {config.enableFileUpload && (
+                            <button
+                              type="button"
+                              className="w-6 h-6 rounded flex items-center justify-center text-gray-400"
+                              title="Adjuntar archivo"
+                            >
+                              <Paperclip className="w-4 h-4" />
+                            </button>
+                          )}
+                          {config.enableAudio && (
+                            <button
+                              type="button"
+                              className="w-6 h-6 rounded flex items-center justify-center text-gray-400"
+                              title="Grabar audio"
+                            >
+                              <Mic className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      <button
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white transition-all"
+                        style={{ backgroundColor: primaryColor }}
+                      >
+                        <Send className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Footer */}
+                {config.showPoweredBy !== false && (
+                  <div className="flex items-center justify-center mt-3 pt-2">
+                    <div className="flex items-center gap-1.5 text-xs text-gray-400">
+                      <span>{config.poweredByText || 'Powered by'}</span>
+                      <div className="flex items-center gap-1">
+                        {config.logoUrl ? (
+                          <img 
+                            src={config.logoUrl} 
+                            alt={assistantName} 
+                            className="w-4 h-4 rounded object-cover"
+                          />
+                        ) : (
+                          <div 
+                            className="w-4 h-4 rounded-sm flex items-center justify-center text-white text-xs font-bold"
+                            style={{ backgroundColor: primaryColor }}
+                          >
+                            {assistantName.charAt(0)}
+                          </div>
+                        )}
+                        <span className="font-medium text-gray-600">{config.brandName || assistantName}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -345,9 +557,9 @@ function ChatWidget({
           style={{ backgroundColor: headerBgColor }}
         >
           <div className="flex items-center gap-3">
-            {config.logoUrl ? (
+            {config.headerLogoUrl ? (
               <img 
-                src={config.logoUrl} 
+                src={config.headerLogoUrl} 
                 alt={assistantName} 
                 className="w-9 h-9 rounded-full object-cover"
               />
@@ -383,17 +595,29 @@ function ChatWidget({
               onClick={() => setMessages([{ id: '1', text: welcomeMessage, sender: 'bot', timestamp: new Date() }])}
               className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
               style={{ color: headerTextColor }}
+              title="Reiniciar conversación"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
             {!isPreview && (
-              <button
-                onClick={() => setIsOpen(false)}
-                className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
-                style={{ color: headerTextColor }}
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
+                  style={{ color: headerTextColor }}
+                  title="Minimizar"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setIsOpen(false)}
+                  className="p-1.5 hover:bg-black hover:bg-opacity-10 rounded-lg transition-colors"
+                  style={{ color: headerTextColor }}
+                  title="Cerrar"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -488,7 +712,7 @@ function ChatWidget({
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder="Send a message..."
+                placeholder="Envía un mensaje..."
                 disabled={isLoading}
                 className="w-full px-4 py-3 pr-12 bg-gray-50 border-0 rounded-lg text-sm placeholder-gray-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all disabled:opacity-50"
               />

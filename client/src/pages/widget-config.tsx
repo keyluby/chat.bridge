@@ -62,6 +62,7 @@ const widgetConfigSchema = z.object({
   showPoweredBy: z.boolean().default(true),
   assistantSubtext: z.string().default("AI Agent"),
   logoUrl: z.string().optional(),
+  headerLogoUrl: z.string().optional(),
   headerBackgroundColor: z.string().optional(),
   headerTextColor: z.string().default("#ffffff"),
   enableAudio: z.boolean().default(false),
@@ -113,6 +114,7 @@ export default function WidgetConfig() {
       showPoweredBy: true,
       assistantSubtext: "AI Agent",
       logoUrl: "",
+      headerLogoUrl: "",
       headerBackgroundColor: "",
       headerTextColor: "#ffffff",
       enableAudio: false,
@@ -163,6 +165,7 @@ export default function WidgetConfig() {
         showPoweredBy: config.showPoweredBy !== undefined ? config.showPoweredBy : true,
         assistantSubtext: config.assistantSubtext || 'AI Agent',
         logoUrl: config.logoUrl || '',
+        headerLogoUrl: config.headerLogoUrl || '',
         headerBackgroundColor: config.headerBackgroundColor || '',
         headerTextColor: config.headerTextColor || '#ffffff',
         enableAudio: config.enableAudio || false,
@@ -185,7 +188,7 @@ export default function WidgetConfig() {
         if (response.status === 404) return null;
         if (!response.ok) throw new Error('Error al cargar el widget');
         const data = await response.json();
-        
+
         // Si hay un widget existente, actualizar el formulario
         if (data) {
           const config = data.configuration || {};
@@ -202,16 +205,17 @@ export default function WidgetConfig() {
             showPoweredBy: config.showPoweredBy !== undefined ? config.showPoweredBy : true,
             assistantSubtext: config.assistantSubtext || 'AI Agent',
             logoUrl: config.logoUrl || '',
+            headerLogoUrl: config.headerLogoUrl || '',
             headerBackgroundColor: config.headerBackgroundColor || '',
             headerTextColor: config.headerTextColor || '#ffffff',
             enableAudio: config.enableAudio || false,
             enableFileUpload: config.enableFileUpload || false,
             assistantIconUrl: config.assistantIconUrl || ''
           };
-          
+
           form.reset(formData);
         }
-        
+
         return data;
       } catch (error) {
         console.log('No existing widget found for assistant', assistantId);
@@ -271,7 +275,7 @@ export default function WidgetConfig() {
     }
   });
 
-  
+
 
   const handleSubmit = (data: WidgetConfigData) => {
     saveWidget.mutate(data);
@@ -405,6 +409,7 @@ export default function WidgetConfig() {
               showPoweredBy: watchedValues.showPoweredBy,
               assistantSubtext: watchedValues.assistantSubtext,
               logoUrl: watchedValues.logoUrl,
+              headerLogoUrl: watchedValues.headerLogoUrl,
               headerBackgroundColor: watchedValues.headerBackgroundColor,
               headerTextColor: watchedValues.headerTextColor,
               enableAudio: watchedValues.enableAudio,
@@ -543,7 +548,7 @@ export default function WidgetConfig() {
                                 <Globe className="h-4 w-4 text-gray-600" />
                                 <h4 className="text-sm font-medium text-gray-900">Información del Webhook</h4>
                               </div>
-                              
+
                               <div className="space-y-2">
                                 <Label className="text-xs text-gray-600">Webhook URL del Asistente</Label>
                                 <div className="p-2 bg-white border rounded text-sm font-mono text-gray-700 break-all">
@@ -563,7 +568,7 @@ export default function WidgetConfig() {
                                 )}
                               </div>
 
-                              
+
                             </div>
                           )}
 
@@ -717,7 +722,7 @@ export default function WidgetConfig() {
                             />
                           </div>
 
-                          
+
                         </div>
                       </TabsContent>
 
@@ -769,7 +774,7 @@ export default function WidgetConfig() {
                                       </div>
                                     </div>
                                   ))}
-                                  
+
                                   {/* Custom color option */}
                                   <div
                                     className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
@@ -832,8 +837,7 @@ export default function WidgetConfig() {
                               render={({ field }) => (
                                 <FormItem>
                                   <FormLabel>Color de Fondo del Header</FormLabel>
-                                  <div className="flex items-center gap-2">
-                                    <input
+                                  <div className="flex items-center gap-2"><input
                                       type="color"
                                       value={field.value || (watchedValues.theme === 'custom' ? watchedValues.customColor : themeColors[watchedValues.theme as keyof typeof themeColors]?.primary) || '#3B82F6'}
                                       onChange={field.onChange}

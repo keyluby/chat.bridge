@@ -148,6 +148,7 @@ export const insertWidgetSchema = createInsertSchema(widgets).omit({
   showPoweredBy: z.boolean().default(true),
   assistantSubtext: z.string().default("AI Agent"),
   logoUrl: z.string().optional(),
+  headerLogoUrl: z.string().optional(),
   headerBackgroundColor: z.string().optional(),
   headerTextColor: z.string().default("#ffffff"),
   enableAudio: z.boolean().default(false),
