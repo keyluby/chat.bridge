@@ -103,7 +103,14 @@ export default function WidgetConfig() {
   // /widget/:id/configure (edit existing widget)
   const isEditMode = location.includes('/configure');
   const assistantId = params.assistantId ? parseInt(params.assistantId) : null;
-  const widgetId = isEditMode && params.id ? parseInt(params.id) : null;
+  
+  // Extract widget ID - need to handle 'widget_13' format
+  let widgetId = null;
+  if (isEditMode && params.id) {
+    const idStr = params.id.toString();
+    const numericId = idStr.replace('widget_', ''); // Remove 'widget_' prefix
+    widgetId = parseInt(numericId);
+  }
   
   console.log('Edit mode:', isEditMode, 'Widget ID:', widgetId, 'Assistant ID:', assistantId);
 

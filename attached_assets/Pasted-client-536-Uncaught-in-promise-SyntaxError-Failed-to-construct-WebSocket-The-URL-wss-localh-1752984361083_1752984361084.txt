@@ -1,0 +1,109 @@
+client:536 Uncaught (in promise) SyntaxError: Failed to construct 'WebSocket': The URL 'wss://localhost:undefined/?token=hcgeyEj0XiS0' is invalid.
+    at setupWebSocket (client:536:19)
+    at fallback (client:509:16)
+    at WebSocket.<anonymous> (client:555:7)Understand this error
+chunk-RPCDYKBN.js?v=e40674e4:21551 Download the React DevTools for a better development experience: https://reactjs.org/link/react-devtools
+widget-config.tsx:98 WidgetConfig params: Object
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:98 WidgetConfig params: Object
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:98 WidgetConfig params: Object
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:98 WidgetConfig params: Object
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:98 WidgetConfig params: Object
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:98 WidgetConfig params: Object
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+chunk-RPCDYKBN.js?v=e40674e4:521 Warning: A component is changing an uncontrolled input to be controlled. This is likely caused by the value changing from undefined to a defined value, which should not happen. Decide between using a controlled or uncontrolled input element for the lifetime of the component. More info: https://reactjs.org/link/controlled-components
+    at input
+    at _c (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/src/components/ui/input.tsx:20:11)
+    at https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-LHPXHTGV.js?v=e40674e4:43:13
+    at https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-LHPXHTGV.js?v=e40674e4:20:13
+    at https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/src/components/ui/form.tsx:130:9
+    at div
+    at div
+    at https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/src/components/ui/form.tsx:72:6
+    at Controller (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-4BFJKWC4.js?v=e40674e4:298:35)
+    at FormField (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/src/components/ui/form.tsx:33:6)
+    at div
+    at div
+    at div
+    at https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tabs.js?v=e40674e4:228:13
+    at Presence (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tabs.js?v=e40674e4:539:11)
+    at https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tabs.js?v=e40674e4:790:13
+    at _c5 (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/src/components/ui/tabs.tsx:72:12)
+    at div
+    at https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tabs.js?v=e40674e4:228:13
+    at Provider (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-UBQ2LXDH.js?v=e40674e4:22:15)
+    at https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tabs.js?v=e40674e4:667:7
+    at form
+    at FormProvider (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-4BFJKWC4.js?v=e40674e4:102:11)
+    at div
+    at _c9 (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/src/components/ui/card.tsx:114:12)
+    at div
+    at _c (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/src/components/ui/card.tsx:20:11)
+    at div
+    at div
+    at div
+    at div
+    at WidgetConfig (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/src/pages/widget-config.tsx:100:18)
+    at Route (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=e40674e4:323:16)
+    at Switch (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=e40674e4:379:17)
+    at div
+    at QueryClientProvider (https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@tanstack_react-query.js?v=e40674e4:2805:3)
+    at App
+printWarning @ chunk-RPCDYKBN.js?v=e40674e4:521Understand this error
+widget-config.tsx:98 WidgetConfig params: Object
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:98 WidgetConfig params: Object
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:98 WidgetConfig params: {0: 'widget_13', id: 'widget_13'}
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:98 WidgetConfig params: {0: 'widget_13', id: 'widget_13'}
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:255 Saving widget with data: {assistantId: 13, theme: 'blue', customColor: '#3B82F6', position: 'bottom-right', size: 'medium', …}
+queryClient.ts:15  PUT https://d7b182d4-615a-4ecd-9052-31e17490bb10-00-3uqtrkesutext.kirk.replit.dev/api/widgets/NaN 400 (Bad Request)
+apiRequest @ queryClient.ts:15
+mutationFn @ widget-config.tsx:258
+fn @ @tanstack_react-query.js?v=e40674e4:1189
+run @ @tanstack_react-query.js?v=e40674e4:494
+start @ @tanstack_react-query.js?v=e40674e4:536
+execute @ @tanstack_react-query.js?v=e40674e4:1225
+await in execute
+mutate @ @tanstack_react-query.js?v=e40674e4:2630
+(anonymous) @ @tanstack_react-query.js?v=e40674e4:3295
+handleSubmit @ widget-config.tsx:290
+(anonymous) @ chunk-4BFJKWC4.js?v=e40674e4:1465
+await in (anonymous)
+callCallback2 @ chunk-RPCDYKBN.js?v=e40674e4:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=e40674e4:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=e40674e4:3733
+invokeGuardedCallbackAndCatchFirstError @ chunk-RPCDYKBN.js?v=e40674e4:3736
+executeDispatch @ chunk-RPCDYKBN.js?v=e40674e4:7014
+processDispatchQueueItemsInOrder @ chunk-RPCDYKBN.js?v=e40674e4:7034
+processDispatchQueue @ chunk-RPCDYKBN.js?v=e40674e4:7043
+dispatchEventsForPlugins @ chunk-RPCDYKBN.js?v=e40674e4:7051
+(anonymous) @ chunk-RPCDYKBN.js?v=e40674e4:7174
+batchedUpdates$1 @ chunk-RPCDYKBN.js?v=e40674e4:18913
+batchedUpdates @ chunk-RPCDYKBN.js?v=e40674e4:3579
+dispatchEventForPluginEventSystem @ chunk-RPCDYKBN.js?v=e40674e4:7173
+dispatchEventWithEnableCapturePhaseSelectiveHydrationWithoutDiscreteEventReplay @ chunk-RPCDYKBN.js?v=e40674e4:5478
+dispatchEvent @ chunk-RPCDYKBN.js?v=e40674e4:5472
+dispatchDiscreteEvent @ chunk-RPCDYKBN.js?v=e40674e4:5449Understand this error
+widget-config.tsx:98 WidgetConfig params: {0: 'widget_13', id: 'widget_13'}
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
+widget-config.tsx:98 WidgetConfig params: {0: 'widget_13', id: 'widget_13'}
+widget-config.tsx:99 Current location: /widget/widget_13/configure
+widget-config.tsx:108 Edit mode: true Widget ID: NaN Assistant ID: null
