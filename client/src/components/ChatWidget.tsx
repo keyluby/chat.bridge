@@ -101,6 +101,84 @@ function ChatWidget({
     scrollToBottom();
   }, [messages]);
 
+  // Helper function to send messages to webhook
+  const sendMessageToWebhook = async (messageContent: string, messageType: string = 'text') => {
+    if (!assistant.id || !assistant.n8nWebhookUrl) return;
+
+    try {
+      const testPayload = {
+        message: messageContent,
+        sessionId: sessionIdRef.current,
+        timestamp: new Date().toISOString(),
+        type: isPreview ? "preview" : "conversation",
+        sender: "user",
+        messageType: messageType
+      };
+
+      const headers: HeadersInit = {
+        'Content-Type': 'application/json'
+      };
+
+      if (assistant.n8nWebhookSecret) {
+        headers['Authorization'] = `Bearer ${assistant.n8nWebhookSecret}`;
+      }
+
+      const response = await fetch(assistant.n8nWebhookUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(testPayload)
+      });
+
+      if (response.ok) {
+        const responseText = await response.text();
+        let responseData;
+
+        try {
+          responseData = JSON.parse(responseText);
+        } catch {
+          responseData = responseText;
+        }
+
+        let botMessage = '';
+        if (typeof responseData === 'string') {
+          botMessage = responseData;
+        } else if (Array.isArray(responseData) && responseData.length > 0) {
+          if (responseData[0].output) {
+            botMessage = responseData[0].output;
+          } else if (responseData[0].message) {
+            botMessage = responseData[0].message;
+          } else {
+            botMessage = JSON.stringify(responseData[0], null, 2);
+          }
+        } else if (responseData && responseData.output) {
+          botMessage = responseData.output;
+        } else if (responseData && responseData.message) {
+          botMessage = responseData.message;
+        } else {
+          botMessage = JSON.stringify(responseData, null, 2);
+        }
+
+        const botResponse: Message = {
+          id: (Date.now() + 1).toString(),
+          text: botMessage || 'Respuesta recibida del webhook',
+          sender: 'bot',
+          timestamp: new Date()
+        };
+
+        setMessages(prev => [...prev, botResponse]);
+      }
+    } catch (error) {
+      console.error('Error sending to webhook:', error);
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: 'Error al procesar tu mensaje. Por favor, inténtalo de nuevo.',
+        sender: 'bot',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, errorMessage]);
+    }
+  };
+
   const handleSendMessage = async () => {
     if (!inputValue.trim()) return;
 
@@ -116,102 +194,9 @@ function ChatWidget({
     setInputValue('');
     setIsLoading(true);
 
-    // If we have an assistant and webhook, send to webhook (both preview and live mode)
-    if (assistant.id && assistant.n8nWebhookUrl) {
-      try {
-        // Send directly to the webhook URL instead of through our API
-        const testPayload = {
-          message: messageContent,
-          sessionId: sessionIdRef.current,
-          timestamp: new Date().toISOString(),
-          type: isPreview ? "preview" : "conversation",
-          sender: "user"
-        };
-
-        const headers: HeadersInit = {
-          'Content-Type': 'application/json'
-        };
-
-        // Add webhook secret if available
-        if (assistant.n8nWebhookSecret) {
-          headers['Authorization'] = `Bearer ${assistant.n8nWebhookSecret}`;
-        }
-
-        const response = await fetch(assistant.n8nWebhookUrl, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(testPayload)
-        });
-
-        if (response.ok) {
-          // Try to parse the response from webhook
-          const responseText = await response.text();
-          let responseData;
-
-          try {
-            responseData = JSON.parse(responseText);
-          } catch {
-            responseData = responseText;
-          }
-
-          // Create bot response with webhook data
-          let botMessage = '';
-          if (typeof responseData === 'string') {
-            botMessage = responseData;
-          } else if (Array.isArray(responseData) && responseData.length > 0) {
-            // Si es un array, extraer el output del primer elemento
-            if (responseData[0].output) {
-              botMessage = responseData[0].output;
-            } else if (responseData[0].message) {
-              botMessage = responseData[0].message;
-            } else {
-              botMessage = JSON.stringify(responseData[0], null, 2);
-            }
-          } else if (responseData && responseData.output) {
-            botMessage = responseData.output;
-          } else if (responseData && responseData.message) {
-            botMessage = responseData.message;
-          } else {
-            botMessage = JSON.stringify(responseData, null, 2);
-          }
-
-          const botResponse: Message = {
-            id: (Date.now() + 1).toString(),
-            text: botMessage || 'Respuesta recibida del webhook',
-            sender: 'bot',
-            timestamp: new Date()
-          };
-
-          setMessages(prev => [...prev, botResponse]);
-          setIsLoading(false);
-        } else {
-          throw new Error(`Webhook error: ${response.status} ${response.statusText}`);
-        }
-
-      } catch (error) {
-        console.error('Error sending message:', error);
-        const errorMessage: Message = {
-          id: (Date.now() + 1).toString(),
-          text: 'Lo siento, ocurrió un error al enviar tu mensaje. Por favor, inténtalo de nuevo.',
-          sender: 'bot',
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, errorMessage]);
-        setIsLoading(false);
-      }
-    } else {
-      // Preview mode - simulate bot response
-      setTimeout(() => {
-        const botResponse: Message = {
-          id: (Date.now() + 1).toString(),
-          text: 'Gracias por tu mensaje. ¿En qué más puedo asistirte?',
-          sender: 'bot',
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, botResponse]);
-        setIsLoading(false);
-      }, 1000);
-    }
+    // Send message to webhook using helper function
+    await sendMessageToWebhook(messageContent, 'text');
+    setIsLoading(false);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -262,29 +247,87 @@ function ChatWidget({
   };
 
   const handleAudioMessage = async (audioBlob: Blob) => {
-    // Agregar mensaje de audio al chat
-    const audioMessage: Message = {
+    if (isPreview) {
+      // Preview mode - simulate response
+      const audioMessage: Message = {
+        id: Date.now().toString(),
+        text: '🎤 Mensaje de audio (Vista previa)',
+        sender: 'user',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, audioMessage]);
+
+      setTimeout(() => {
+        const botResponse: Message = {
+          id: (Date.now() + 1).toString(),
+          text: 'He recibido tu mensaje de audio. En modo real se transcribiría automáticamente.',
+          sender: 'bot',
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, botResponse]);
+      }, 1000);
+      return;
+    }
+
+    // Agregar mensaje indicando procesamiento
+    const processingMessage: Message = {
       id: Date.now().toString(),
-      text: '🎤 Mensaje de audio enviado',
+      text: '🎤 Procesando audio...',
       sender: 'user',
       timestamp: new Date()
     };
-    setMessages(prev => [...prev, audioMessage]);
+    setMessages(prev => [...prev, processingMessage]);
+    setIsLoading(true);
 
-    // Simular respuesta del bot (en una implementación real, enviarías el audio al servidor)
-    setTimeout(() => {
-      const botResponse: Message = {
+    try {
+      // Crear FormData para enviar al servidor
+      const formData = new FormData();
+      formData.append('file', audioBlob, 'audio.wav');
+
+      // Procesar audio con AI
+      const response = await fetch('/api/multimedia/process-audio', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al procesar audio');
+      }
+
+      const result = await response.json();
+      const transcribedText = result.transcription.text;
+
+      // Actualizar mensaje con transcripción
+      setMessages(prev => prev.map(msg => 
+        msg.id === processingMessage.id 
+          ? { ...msg, text: `🎤 Audio transcrito: "${transcribedText}"` }
+          : msg
+      ));
+
+      // Enviar texto transcrito al webhook como mensaje normal
+      await sendMessageToWebhook(transcribedText, 'audio_transcription');
+
+    } catch (error) {
+      console.error('Error processing audio:', error);
+      setMessages(prev => prev.map(msg => 
+        msg.id === processingMessage.id 
+          ? { ...msg, text: '🎤 Error al procesar audio' }
+          : msg
+      ));
+      
+      const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: 'He recibido tu mensaje de audio. El procesamiento de audio aún no está implementado completamente, pero tu mensaje ha sido registrado.',
+        text: 'No se pudo procesar el mensaje de audio. Por favor, inténtalo de nuevo.',
         sender: 'bot',
         timestamp: new Date()
       };
-      setMessages(prev => [...prev, botResponse]);
-    }, 1000);
+      setMessages(prev => [...prev, errorMessage]);
+    }
+    setIsLoading(false);
   };
 
-  // Función para manejar archivos
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  // Función para manejar archivos con procesamiento multimedia
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -300,27 +343,109 @@ function ChatWidget({
       return;
     }
 
-    // Agregar mensaje de archivo al chat
-    const fileMessage: Message = {
+    if (isPreview) {
+      // Preview mode - simulate response
+      const fileMessage: Message = {
+        id: Date.now().toString(),
+        text: `📎 Archivo enviado: ${file.name} (Vista previa)`,
+        sender: 'user',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, fileMessage]);
+
+      setTimeout(() => {
+        const botResponse: Message = {
+          id: (Date.now() + 1).toString(),
+          text: 'He recibido tu archivo. En modo real se analizaría automáticamente.',
+          sender: 'bot',
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, botResponse]);
+      }, 1000);
+      
+      event.target.value = '';
+      return;
+    }
+
+    // Agregar mensaje indicando procesamiento
+    const processingMessage: Message = {
       id: Date.now().toString(),
-      text: `📎 Archivo enviado: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`,
+      text: `📎 Procesando archivo: ${file.name}...`,
       sender: 'user',
       timestamp: new Date()
     };
-    setMessages(prev => [...prev, fileMessage]);
+    setMessages(prev => [...prev, processingMessage]);
+    setIsLoading(true);
 
-    // Simular respuesta del bot
-    setTimeout(() => {
-      const botResponse: Message = {
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      let endpoint = '';
+      let processedContent = '';
+
+      // Determinar endpoint según tipo de archivo
+      if (file.type.startsWith('image/')) {
+        endpoint = '/api/multimedia/process-image';
+      } else if (file.type.startsWith('audio/')) {
+        endpoint = '/api/multimedia/process-audio';
+      } else {
+        endpoint = '/api/multimedia/process-document';
+      }
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al procesar archivo');
+      }
+
+      const result = await response.json();
+
+      // Procesar resultado según tipo
+      if (file.type.startsWith('image/')) {
+        const { analysis } = result;
+        processedContent = `🖼️ Imagen analizada: "${analysis.description}". Objetos detectados: ${analysis.objects.join(', ')}`;
+        if (analysis.text) {
+          processedContent += `. Texto en imagen: "${analysis.text}"`;
+        }
+      } else if (file.type.startsWith('audio/')) {
+        const { transcription } = result;
+        processedContent = `🎵 Audio transcrito: "${transcription.text}"`;
+      } else {
+        processedContent = `📄 Documento analizado: ${result.analysis}`;
+      }
+
+      // Actualizar mensaje con resultado del análisis
+      setMessages(prev => prev.map(msg => 
+        msg.id === processingMessage.id 
+          ? { ...msg, text: processedContent }
+          : msg
+      ));
+
+      // Enviar contenido procesado al webhook
+      await sendMessageToWebhook(processedContent, 'file_analysis');
+
+    } catch (error) {
+      console.error('Error processing file:', error);
+      setMessages(prev => prev.map(msg => 
+        msg.id === processingMessage.id 
+          ? { ...msg, text: `📎 Error al procesar: ${file.name}` }
+          : msg
+      ));
+      
+      const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
-        text: 'He recibido tu archivo. El procesamiento de archivos aún no está implementado completamente, pero tu archivo ha sido registrado.',
+        text: 'No se pudo procesar el archivo. Por favor, inténtalo de nuevo.',
         sender: 'bot',
         timestamp: new Date()
       };
-      setMessages(prev => [...prev, botResponse]);
-    }, 1000);
+      setMessages(prev => [...prev, errorMessage]);
+    }
 
-    // Limpiar el input
+    setIsLoading(false);
     event.target.value = '';
   };
 

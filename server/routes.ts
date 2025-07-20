@@ -21,6 +21,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
 import express from "express";
+import { analyzeImage, transcribeAudio, analyzeDocument } from "./ai-services";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,14 +51,29 @@ const storageConfig = multer.diskStorage({
 const upload = multer({ 
   storage: storageConfig,
   limits: {
-    fileSize: 5 * 1024 * 1024 // 5MB limit
+    fileSize: 10 * 1024 * 1024 // 10MB limit for multimedia files
   },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) {
+    // Allow images, audio, and documents
+    if (file.mimetype.startsWith('image/') || 
+        file.mimetype.startsWith('audio/') ||
+        file.mimetype === 'application/pdf' ||
+        file.mimetype === 'text/plain' ||
+        file.mimetype === 'application/msword' ||
+        file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
       cb(null, true);
     } else {
-      cb(new Error('Only image files are allowed'), false);
+      cb(new Error('File type not supported'), false);
     }
+  }
+});
+
+// Memory storage for file processing (temporary)
+const memoryStorage = multer.memoryStorage();
+const uploadMemory = multer({ 
+  storage: memoryStorage,
+  limits: {
+    fileSize: 10 * 1024 * 1024 // 10MB limit
   }
 });
 
@@ -606,6 +622,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating widget:", error);
       res.status(400).json({ message: "Invalid widget configuration", error });
+    }
+  });
+
+  // Multimedia processing endpoints
+  
+  // Process image with AI analysis
+  app.post('/api/multimedia/process-image', uploadMemory.single('file'), async (req, res) => {
+    try {
+      if (!req.file || !req.file.mimetype.startsWith('image/')) {
+        return res.status(400).json({ error: 'Invalid image file' });
+      }
+
+      const analysis = await analyzeImage(req.file.buffer, req.file.mimetype);
+      
+      res.json({
+        success: true,
+        analysis,
+        originalName: req.file.originalname,
+        mimeType: req.file.mimetype,
+        size: req.file.size
+      });
+    } catch (error) {
+      console.error('Error processing image:', error);
+      res.status(500).json({ error: 'Failed to process image' });
+    }
+  });
+
+  // Process audio with transcription
+  app.post('/api/multimedia/process-audio', uploadMemory.single('file'), async (req, res) => {
+    try {
+      if (!req.file || !req.file.mimetype.startsWith('audio/')) {
+        return res.status(400).json({ error: 'Invalid audio file' });
+      }
+
+      const transcription = await transcribeAudio(req.file.buffer, req.file.originalname);
+      
+      res.json({
+        success: true,
+        transcription,
+        originalName: req.file.originalname,
+        mimeType: req.file.mimetype,
+        size: req.file.size
+      });
+    } catch (error) {
+      console.error('Error processing audio:', error);
+      res.status(500).json({ error: 'Failed to process audio' });
+    }
+  });
+
+  // Process document with content analysis
+  app.post('/api/multimedia/process-document', uploadMemory.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file provided' });
+      }
+
+      let content = '';
+      
+      if (req.file.mimetype === 'text/plain') {
+        content = req.file.buffer.toString('utf-8');
+      } else {
+        // For other document types, we'll need additional libraries
+        // For now, return the basic file info
+        return res.json({
+          success: true,
+          analysis: `Documento recibido: ${req.file.originalname}. El análisis completo de documentos PDF y Word se implementará próximamente.`,
+          originalName: req.file.originalname,
+          mimeType: req.file.mimetype,
+          size: req.file.size
+        });
+      }
+
+      const analysis = await analyzeDocument(content, req.file.originalname);
+      
+      res.json({
+        success: true,
+        analysis,
+        originalName: req.file.originalname,
+        mimeType: req.file.mimetype,
+        size: req.file.size
+      });
+    } catch (error) {
+      console.error('Error processing document:', error);
+      res.status(500).json({ error: 'Failed to process document' });
     }
   });
 
