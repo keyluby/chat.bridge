@@ -306,26 +306,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const embedCode = generateEmbedCode(widget.assistantId, data);
       const updatedWidget = await storage.updateWidget(id, {
-        configuration: {
-          ...data,
-          poweredByText: data.poweredByText,
-          brandName: data.brandName,
-          showPoweredBy: data.showPoweredBy,
-          assistantSubtext: data.assistantSubtext,
-          logoUrl: data.logoUrl,
-          headerBackgroundColor: data.headerBackgroundColor,
-          headerTextColor: data.headerTextColor,
-          enableAudio: data.enableAudio,
-          enableFileUpload: data.enableFileUpload,
-          assistantIconUrl: data.assistantIconUrl,
-          customColor: data.customColor
-        },
+        configuration: data,
         embedCode,
         theme: data.theme,
         position: data.position,
         welcomeMessage: data.welcomeMessage,
-        size: data.size,
-        isActive: data.isActive
+        size: data.size
       });
 
       res.json(updatedWidget);
