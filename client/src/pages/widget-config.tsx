@@ -473,87 +473,49 @@ export default function WidgetConfig() {
             <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
           </button>
 
-          {/* Widget expandido con tamaños apropiados */}
+          {/* Widget expandido con ChatWidget original */}
           {widgetExpanded && (
             <div 
-              className={`absolute bg-white rounded-lg shadow-xl border border-gray-200 z-20 ${
+              className={`absolute z-20 ${
                 watchedValues.position === 'bottom-right' ? 'right-0' : 'left-0'
               }`}
               style={{ 
-                width: watchedValues.size === 'small' ? '280px' : 
-                       watchedValues.size === 'large' ? '380px' : '320px',
-                height: watchedValues.size === 'small' ? '350px' : 
-                        watchedValues.size === 'large' ? '450px' : '400px',
+                width: watchedValues.size === 'small' ? '320px' : 
+                       watchedValues.size === 'large' ? '448px' : '384px',
+                height: watchedValues.size === 'small' ? '450px' : 
+                        watchedValues.size === 'large' ? '600px' : '512px',
                 bottom: '4rem'
               }}
             >
-              {/* Header del widget */}
-              <div 
-                className="p-4 text-white rounded-t-lg"
-                style={{ backgroundColor: watchedValues.headerBackgroundColor || primaryColor }}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    {watchedValues.logoUrl && (
-                      <img 
-                        src={watchedValues.logoUrl} 
-                        alt="Logo"
-                        className="w-8 h-8 rounded-full object-cover"
-                      />
-                    )}
-                    <div>
-                      <h3 className="font-semibold text-sm" style={{ color: watchedValues.headerTextColor }}>
-                        {selectedAssistant.name}
-                      </h3>
-                      <p className="text-xs opacity-90" style={{ color: watchedValues.headerTextColor }}>
-                        {watchedValues.assistantSubtext}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setWidgetExpanded(false)}
-                    className="text-white hover:bg-white/20 rounded-full p-1 transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Área de mensajes */}
-              <div className="flex-1 bg-gray-50 p-4 space-y-3 overflow-y-auto" style={{ height: 'calc(100% - 120px)' }}>
-                <div className="bg-white p-3 rounded-lg shadow-sm max-w-xs">
-                  <p className="text-sm text-gray-800">{watchedValues.welcomeMessage}</p>
-                </div>
-                <div className="bg-blue-500 text-white p-3 rounded-lg shadow-sm max-w-xs ml-auto">
-                  <p className="text-sm">¡Hola! Gracias por contactarnos.</p>
-                </div>
-              </div>
-
-              {/* Input de mensaje */}
-              <div className="p-4 border-t bg-white rounded-b-lg">
-                <div className="flex items-center gap-2">
-                  <input 
-                    type="text" 
-                    placeholder="Escribe tu mensaje..." 
-                    className="flex-1 p-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    disabled
-                  />
-                  <button
-                    className="p-2 rounded-lg text-white"
-                    style={{ backgroundColor: primaryColor }}
-                    disabled
-                  >
-                    <div className="w-4 h-4 flex items-center justify-center">→</div>
-                  </button>
-                </div>
-                {watchedValues.showPoweredBy && (
-                  <div className="text-center mt-2">
-                    <p className="text-xs text-gray-500">
-                      Powered by {watchedValues.poweredByText || 'AI Assistant'}
-                    </p>
-                  </div>
-                )}
-              </div>
+              <ChatWidget
+                assistant={{
+                  id: selectedAssistant.id,
+                  name: selectedAssistant.name,
+                  logo: selectedAssistant.logo,
+                  n8nWebhookUrl: selectedAssistant.n8nWebhookUrl,
+                  n8nWebhookSecret: selectedAssistant.n8nWebhookSecret
+                }}
+                config={{
+                  theme: watchedValues.theme,
+                  customColor: watchedValues.customColor,
+                  position: watchedValues.position,
+                  size: watchedValues.size,
+                  welcomeMessage: watchedValues.welcomeMessage,
+                  isActive: watchedValues.isActive,
+                  poweredByText: watchedValues.poweredByText,
+                  brandName: watchedValues.brandName,
+                  showPoweredBy: watchedValues.showPoweredBy,
+                  assistantSubtext: watchedValues.assistantSubtext,
+                  logoUrl: watchedValues.logoUrl,
+                  headerBackgroundColor: watchedValues.headerBackgroundColor,
+                  headerTextColor: watchedValues.headerTextColor,
+                  enableAudio: watchedValues.enableAudio,
+                  enableFileUpload: watchedValues.enableFileUpload,
+                  assistantIconUrl: watchedValues.assistantIconUrl
+                }}
+                isPreview={true}
+                onClose={() => setWidgetExpanded(false)}
+              />
             </div>
           )}
         </div>
