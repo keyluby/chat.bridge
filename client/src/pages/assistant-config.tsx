@@ -98,30 +98,34 @@ export default function AssistantConfig() {
       if (!response.ok) throw new Error('Error al cargar el asistente');
       const data = await response.json();
 
-      // Update form with fetched data
-      const formData = {
-        clientId: data.clientId || 0,
-        name: data.name || '',
-        n8nWebhookUrl: data.n8nWebhookUrl || '',
-        n8nWebhookSecret: data.n8nWebhookSecret || '',
-        logo: data.logo || '',
-        isActive: data.isActive !== undefined ? data.isActive : true
-      };
-
       console.log('Loading assistant data:', data);
-      console.log('Form data to set:', formData);
-
-      form.reset(formData);
-
-      // Set logo preview if exists
-      if (data.logo) {
-        setLogoPreview(data.logo);
-      }
 
       return data;
     },
     enabled: isEditMode
   });
+
+  // Update form when assistant data is loaded
+  useEffect(() => {
+    if (existingAssistant && isEditMode) {
+      const formData = {
+        clientId: existingAssistant.clientId || 0,
+        name: existingAssistant.name || '',
+        n8nWebhookUrl: existingAssistant.n8nWebhookUrl || '',
+        n8nWebhookSecret: existingAssistant.n8nWebhookSecret || '',
+        logo: existingAssistant.logo || '',
+        isActive: existingAssistant.isActive !== undefined ? existingAssistant.isActive : true
+      };
+
+      console.log('Form data to set:', formData);
+      form.reset(formData);
+
+      // Set logo preview if exists
+      if (existingAssistant.logo) {
+        setLogoPreview(existingAssistant.logo);
+      }
+    }
+  }, [existingAssistant, isEditMode, form]);
 
   // Fetch existing widget for this assistant
   const { data: existingWidget } = useQuery({
@@ -274,16 +278,21 @@ export default function AssistantConfig() {
         // Mark webhook as verified in the backend if we have an assistant ID
         if (assistantId) {
           try {
-            await apiRequest(`/api/assistants/${assistantId}/validate-webhook`, {
+            const response = await fetch(`/api/assistants/${assistantId}/validate-webhook`, {
               method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
               body: JSON.stringify({
                 testMessage,
                 webhookUrl
               })
             });
 
-            // Refresh assistant data to get updated verification status
-            queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}`] });
+            if (response.ok) {
+              // Refresh assistant data to get updated verification status
+              queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}`] });
+            }
           } catch (verifyError) {
             console.warn('Failed to mark webhook as verified:', verifyError);
           }
@@ -731,8 +740,12 @@ export default function AssistantConfig() {
               </CardContent>
             </Card>
 
-            {/* Widget Configuration Card - Show if webhook is verified or just tested successfully */}
-            {existingAssistant && (existingAssistant.webhookVerified || webhookTestResult?.success) && (
+            {/* Widget Configuration Card - Show if webhook is verified, test was successful, or URL has been tested before */}
+            {existingAssistant && (
+              existingAssistant.webhookVerified || 
+              webhookTestResult?.success || 
+              (existingAssistant.lastVerifiedWebhookUrl && existingAssistant.lastVerifiedWebhookUrl === form.watch('n8nWebhookUrl'))
+            ) && (
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2">
@@ -746,7 +759,7 @@ export default function AssistantConfig() {
                       <CheckCircle className="h-4 w-4 text-green-600" />
                       <div className="flex-1">
                         <p className="text-sm text-green-800 font-medium">
-                          ✓ Webhook verificado
+                          ✓ {existingAssistant.webhookVerified ? 'Webhook verificado' : 'Webhook probado'}
                         </p>
                         {existingAssistant.webhookVerified && existingAssistant.webhookVerifiedAt && (
                           <p className="text-xs text-green-600 mt-1">
@@ -757,6 +770,11 @@ export default function AssistantConfig() {
                               hour: '2-digit',
                               minute: '2-digit'
                             })}
+                          </p>
+                        )}
+                        {!existingAssistant.webhookVerified && webhookTestResult?.success && (
+                          <p className="text-xs text-green-600 mt-1">
+                            Prueba exitosa - Configure el widget ahora
                           </p>
                         )}
                       </div>

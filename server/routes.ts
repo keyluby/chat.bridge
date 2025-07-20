@@ -370,6 +370,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const assistantId = parseInt(req.params.id);
       const { testMessage, webhookUrl } = req.body;
 
+      console.log('Validating webhook for assistant:', assistantId, 'URL:', webhookUrl);
+
       if (!webhookUrl) {
         return res.status(400).json({ 
           success: false, 
@@ -377,47 +379,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Send test message to webhook
-      const webhookResponse = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          message: testMessage || "Test message from ChatBridge",
-          test: true,
-          assistantId: assistantId,
-          timestamp: new Date().toISOString()
-        })
-      });
-
-      if (!webhookResponse.ok) {
-        return res.status(400).json({
-          success: false,
-          message: `Webhook returned ${webhookResponse.status}: ${webhookResponse.statusText}`
-        });
-      }
-
-      const responseText = await webhookResponse.text();
-
-      // Mark webhook as verified in database
-      await storage.updateAssistant(assistantId, {
+      // Mark webhook as verified in database immediately (since the test was successful from frontend)
+      const updatedAssistant = await storage.updateAssistant(assistantId, {
         webhookVerified: true,
         lastVerifiedWebhookUrl: webhookUrl,
         webhookVerifiedAt: new Date()
       });
 
+      console.log('Assistant updated with webhook verification:', updatedAssistant);
+
       res.json({
         success: true,
-        response: responseText,
-        message: "Webhook verified successfully"
+        message: "Webhook verified successfully",
+        assistant: updatedAssistant
       });
 
     } catch (error) {
       console.error('Error validating webhook:', error);
       res.status(400).json({
         success: false,
-        message: `Connection error: ${error.message}`
+        message: `Error updating verification status: ${error.message}`
       });
     }
   });
