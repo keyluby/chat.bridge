@@ -423,17 +423,21 @@ export default function WidgetConfig() {
       return sizes[watchedValues.size as keyof typeof sizes] || 600;
     };
 
-    // Vista previa contenida en la tarjeta
+    // Vista previa contenida en la tarjeta con overflow controlado
     return (
       <div 
-        className="bg-gray-50 rounded-lg p-6 relative overflow-hidden border border-gray-200" 
+        className="bg-gray-50 rounded-lg relative border border-gray-200" 
         style={{ 
           minHeight: `${getMinHeight()}px`,
-          maxWidth: '100%'
+          maxWidth: '100%',
+          padding: '1.5rem',
+          paddingBottom: widgetExpanded ? 
+            (watchedValues.size === 'small' ? '400px' : 
+             watchedValues.size === 'large' ? '500px' : '450px') : '1.5rem'
         }}
       >
         {/* Simulación de página web de fondo */}
-        <div className="absolute inset-0 bg-white rounded-lg">
+        <div className="absolute inset-6 bg-white rounded-lg">
           <div className="p-4 space-y-3">
             <div className="h-4 bg-gray-200 rounded w-3/4"></div>
             <div className="h-4 bg-gray-200 rounded w-1/2"></div>
@@ -473,15 +477,14 @@ export default function WidgetConfig() {
           {widgetExpanded && (
             <div 
               className={`absolute bg-white rounded-lg shadow-xl border border-gray-200 z-20 ${
-                watchedValues.position === 'bottom-right' ? 'right-0 bottom-16' : 'left-0 bottom-16'
+                watchedValues.position === 'bottom-right' ? 'right-0' : 'left-0'
               }`}
               style={{ 
                 width: watchedValues.size === 'small' ? '280px' : 
                        watchedValues.size === 'large' ? '380px' : '320px',
                 height: watchedValues.size === 'small' ? '350px' : 
                         watchedValues.size === 'large' ? '450px' : '400px',
-                maxWidth: 'calc(100% - 3rem)',
-                maxHeight: 'calc(100% - 6rem)'
+                bottom: '4rem'
               }}
             >
               {/* Header del widget */}
