@@ -30,7 +30,6 @@ import {
   Code,
   Eye,
   MessageSquare,
-  MessageCircle,
   Smartphone,
   Tablet,
   Laptop,
@@ -410,28 +409,7 @@ export default function WidgetConfig() {
 
     // Vista previa como sitio web real
     return (
-      <div className="space-y-3">
-        {/* Control para alternar vista del widget */}
-        <div className="flex items-center justify-center">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsWidgetOpen(!isWidgetOpen)}
-            className="text-xs"
-          >
-            {isWidgetOpen ? 'Minimizar Widget' : 'Expandir Widget'}
-          </Button>
-        </div>
-
-        <div className="bg-gray-50 rounded-lg p-4 min-h-[750px] relative overflow-visible">
-          {/* Mock website content */}
-        <div className="space-y-4 mb-8">
-          <div className="h-6 bg-gray-200 rounded w-1/2"></div>
-          <div className="h-3 bg-gray-200 rounded w-3/4"></div>
-          <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-          <div className="h-3 bg-gray-200 rounded w-2/3"></div>
-        </div>
+      <div className="bg-gray-50 rounded-lg p-4 min-h-[750px] relative overflow-visible">
 
         {/* Widget flotante siempre visible */}
         <div className={`absolute ${watchedValues.position === 'bottom-right' ? 'bottom-4 right-4' : 'bottom-4 left-4'}`}>
@@ -508,7 +486,6 @@ export default function WidgetConfig() {
             </div>
           )}
         </div>
-      </div>
       </div>
     );
   };
