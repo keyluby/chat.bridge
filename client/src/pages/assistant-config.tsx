@@ -145,12 +145,15 @@ export default function AssistantConfig() {
   const saveAssistant = useMutation({
     mutationFn: async (data: AssistantFormData) => {
       const url = isEditMode ? `/api/assistants/${assistantId}` : '/api/assistants';
-      const method = isEditMode ? 'PATCH' : 'POST';
+      const method = isEditMode ? 'PUT' : 'POST';
       
-      console.log('Sending assistant data:', data);
+      console.log('Sending assistant data to URL:', url, 'with method:', method);
+      console.log('Data being sent:', data);
       
       const response = await apiRequest(method, url, data);
-      return response.json();
+      const result = await response.json();
+      console.log('Response received:', result);
+      return result;
     },
     onSuccess: (data) => {
       // Clear all cache to force refresh

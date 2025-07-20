@@ -353,8 +353,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update assistant
-  app.patch('/api/assistants/:id', async (req, res) => {
+  // Update assistant (PATCH and PUT)
+  const updateAssistantHandler = async (req, res) => {
     try {
       const assistantId = parseInt(req.params.id);
       const updates = req.body;
@@ -386,7 +386,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('Error updating assistant:', error);
       res.status(500).json({ message: 'Failed to update assistant', error: error.message });
     }
-  });
+  };
+  
+  app.patch('/api/assistants/:id', updateAssistantHandler);
+  app.put('/api/assistants/:id', updateAssistantHandler);
 
   // Validate webhook and mark as verified
   app.post('/api/assistants/:id/validate-webhook', async (req, res) => {
