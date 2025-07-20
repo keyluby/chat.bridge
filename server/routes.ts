@@ -298,6 +298,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/widgets/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      console.log('Updating widget:', id, 'with data:', req.body);
+      
       const data = widgetConfigSchema.parse(req.body);
 
       const widget = await storage.getWidget(id);
@@ -307,22 +309,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const embedCode = generateEmbedCode(widget.assistantId, data);
       const updatedWidget = await storage.updateWidget(id, {
-        configuration: {
-          ...data,
-          poweredByText: data.poweredByText,
-          brandName: data.brandName,
-          showPoweredBy: data.showPoweredBy,
-          assistantSubtext: data.assistantSubtext,
-          logoUrl: data.logoUrl,
-          headerBackgroundColor: data.headerBackgroundColor,
-          headerTextColor: data.headerTextColor,
-          enableAudio: data.enableAudio,
-          enableFileUpload: data.enableFileUpload,
-          assistantIconUrl: data.assistantIconUrl,
-          customColor: data.customColor,
-          enableMessageBuffer: data.enableMessageBuffer,
-          bufferDelaySeconds: data.bufferDelaySeconds
-        },
+        configuration: data,
         embedCode,
         theme: data.theme,
         position: data.position,
@@ -331,10 +318,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isActive: data.isActive
       });
 
+      console.log('Widget updated successfully:', updatedWidget);
       res.json(updatedWidget);
     } catch (error) {
       console.error("Error updating widget:", error);
-      res.status(400).json({ message: "Invalid widget configuration", error });
+      res.status(400).json({ message: "Invalid widget configuration", error: error.message });
     }
   });
 

@@ -170,16 +170,23 @@ export default function WidgetConfig() {
 
       console.log('Loaded widget data:', data);
 
-      // Update form with fetched data including configuration
-      const config = data.configuration || {};
+      return data;
+    },
+    enabled: isEditMode && !!widgetId
+  });
+
+  // Efecto para actualizar el formulario cuando se cargan los datos
+  useEffect(() => {
+    if (existingWidget && isEditMode) {
+      const config = existingWidget.configuration || {};
       const formData = {
-        assistantId: data.assistantId || 0,
-        theme: data.theme || config.theme || 'blue',
+        assistantId: existingWidget.assistantId || 0,
+        theme: config.theme || existingWidget.theme || 'blue',
         customColor: config.customColor || '#3B82F6',
-        position: data.position || config.position || 'bottom-right',
-        size: data.size || config.size || 'medium',
-        welcomeMessage: data.welcomeMessage || config.welcomeMessage || '¡Hola! ¿Cómo puedo ayudarte hoy?',
-        isActive: data.isActive !== undefined ? data.isActive : true,
+        position: config.position || existingWidget.position || 'bottom-right',
+        size: config.size || existingWidget.size || 'medium',
+        welcomeMessage: config.welcomeMessage || existingWidget.welcomeMessage || '¡Hola! ¿Cómo puedo ayudarte hoy?',
+        isActive: config.isActive !== undefined ? config.isActive : (existingWidget.isActive !== undefined ? existingWidget.isActive : true),
         poweredByText: config.poweredByText || 'Powered by',
         brandName: config.brandName || 'AI Assistant',
         showPoweredBy: config.showPoweredBy !== undefined ? config.showPoweredBy : true,
@@ -194,17 +201,10 @@ export default function WidgetConfig() {
         bufferDelaySeconds: config.bufferDelaySeconds || 5
       };
 
-      console.log('Form data to set:', formData);
-      
-      // Usar setTimeout para asegurar que el reset se ejecute después del render
-      setTimeout(() => {
-        form.reset(formData);
-      }, 100);
-      
-      return data;
-    },
-    enabled: isEditMode && !!widgetId
-  });
+      console.log('Updating form with loaded data:', formData);
+      form.reset(formData);
+    }
+  }, [existingWidget, isEditMode, form]);
 
   // Fetch widget by assistant if creating new
   const { data: existingWidgetByAssistant } = useQuery({
@@ -276,9 +276,21 @@ export default function WidgetConfig() {
 
       console.log('Saving widget with data:', data);
 
-      // Para editar, enviar solo la configuración
+      // Para editar, enviar toda la configuración
       if (isEditMode) {
-        const response = await apiRequest(method, url, data);
+        const response = await fetch(url, {
+          method: method,
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(data)
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Error al actualizar widget');
+        }
+        
         return response.json();
       } else {
         // Para crear, usar el formato correcto con assistantId y configuration
@@ -291,12 +303,28 @@ export default function WidgetConfig() {
           welcomeMessage: data.welcomeMessage,
           isActive: data.isActive
         };
-        const response = await apiRequest(method, url, widgetData);
+        const response = await fetch(url, {
+          method: method,
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(widgetData)
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Error al crear widget');
+        }
+        
         return response.json();
       }
     },
     onSuccess: (data) => {
-      queryClient.clear();
+      console.log('Widget saved successfully:', data);
+      
+      // Invalidar queries específicas en lugar de limpiar todo
+      queryClient.invalidateQueries({ queryKey: [`/api/widgets/${widgetId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/widget`] });
 
       toast({
         title: isEditMode ? "Widget actualizado" : "Widget creado",
@@ -313,9 +341,10 @@ export default function WidgetConfig() {
       }
     },
     onError: (error) => {
+      console.error('Error saving widget:', error);
       toast({
         title: "Error",
-        description: "No se pudo guardar el widget. Intenta nuevamente.",
+        description: error.message || "No se pudo guardar el widget. Intenta nuevamente.",
         variant: "destructive"
       });
     }
