@@ -266,22 +266,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Widget routes
-  app.post("/api/widgets", async (req, res) => {
-    try {
-      const data = insertWidgetSchema.parse(req.body);
-
-      // Generate embed code
-      const embedCode = generateEmbedCode(data.assistantId, data.configuration as WidgetConfig);
-      const widgetData = { ...data, embedCode };
-
-      const widget = await storage.createWidget(widgetData);
-      res.json(widget);
-    } catch (error) {
-      console.error('Widget creation error:', error);
-      res.status(400).json({ message: "Invalid widget data", error: error.message || error });
-    }
-  });
+  // Widget routes - endpoint moved to avoid duplication
 
   // Get widget by ID
   app.get("/api/widgets/:id", async (req, res) => {
@@ -677,42 +662,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create widget
+  // Create widget - moved to avoid duplication
   app.post("/api/widgets", async (req, res) => {
     try {
-      const data = widgetConfigSchema.parse(req.body);
-      const embedCode = generateEmbedCode(data.assistantId, data);
+      console.log('Creating widget with data:', req.body);
+      const data = insertWidgetSchema.parse(req.body);
 
-      const widget = await storage.createWidget({
-        assistantId: data.assistantId,
-        embedCode,
-        configuration: {
-          ...data,
-          poweredByText: data.poweredByText,
-          brandName: data.brandName,
-          showPoweredBy: data.showPoweredBy,
-          assistantSubtext: data.assistantSubtext,
-          logoUrl: data.logoUrl,
-          headerBackgroundColor: data.headerBackgroundColor,
-          headerTextColor: data.headerTextColor,
-          enableAudio: data.enableAudio,
-          enableFileUpload: data.enableFileUpload,
-          assistantIconUrl: data.assistantIconUrl,
-          customColor: data.customColor,
-          enableMessageBuffer: data.enableMessageBuffer,
-          bufferDelaySeconds: data.bufferDelaySeconds
-        },
-        theme: data.theme,
-        position: data.position,
-        welcomeMessage: data.welcomeMessage,
-        size: data.size,
-        isActive: data.isActive
-      });
+      // Generate embed code
+      const embedCode = generateEmbedCode(data.assistantId, data.configuration as WidgetConfig);
+      const widgetData = { ...data, embedCode };
 
+      const widget = await storage.createWidget(widgetData);
       res.json(widget);
     } catch (error) {
-      console.error("Error creating widget:", error);
-      res.status(400).json({ message: "Invalid widget configuration", error });
+      console.error('Widget creation error:', error);
+      res.status(400).json({ message: "Invalid widget data", error: error.message || error });
     }
   });
 

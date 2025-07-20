@@ -168,6 +168,8 @@ export default function WidgetConfig() {
       if (!response.ok) throw new Error('Error al cargar el widget');
       const data = await response.json();
 
+      console.log('Loaded widget data:', data);
+
       // Update form with fetched data including configuration
       const config = data.configuration || {};
       const formData = {
@@ -192,7 +194,13 @@ export default function WidgetConfig() {
         bufferDelaySeconds: config.bufferDelaySeconds || 5
       };
 
-      form.reset(formData);
+      console.log('Form data to set:', formData);
+      
+      // Usar setTimeout para asegurar que el reset se ejecute después del render
+      setTimeout(() => {
+        form.reset(formData);
+      }, 100);
+      
       return data;
     },
     enabled: isEditMode && !!widgetId
@@ -207,6 +215,8 @@ export default function WidgetConfig() {
         if (response.status === 404) return null;
         if (!response.ok) throw new Error('Error al cargar el widget');
         const data = await response.json();
+        
+        console.log('Loaded assistant widget data:', data);
         
         // Si hay un widget existente, actualizar el formulario
         if (data) {
@@ -233,7 +243,12 @@ export default function WidgetConfig() {
             bufferDelaySeconds: config.bufferDelaySeconds || 5
           };
           
-          form.reset(formData);
+          console.log('Assistant widget form data to set:', formData);
+          
+          // Usar setTimeout para asegurar que el reset se ejecute después del render
+          setTimeout(() => {
+            form.reset(formData);
+          }, 100);
         }
         
         return data;
@@ -261,9 +276,24 @@ export default function WidgetConfig() {
 
       console.log('Saving widget with data:', data);
 
-      // Enviar directamente el objeto data completo sin duplicar la configuración
-      const response = await apiRequest(method, url, data);
-      return response.json();
+      // Para editar, enviar solo la configuración
+      if (isEditMode) {
+        const response = await apiRequest(method, url, data);
+        return response.json();
+      } else {
+        // Para crear, usar el formato correcto con assistantId y configuration
+        const widgetData = {
+          assistantId: data.assistantId,
+          configuration: data,
+          theme: data.theme,
+          position: data.position,
+          size: data.size,
+          welcomeMessage: data.welcomeMessage,
+          isActive: data.isActive
+        };
+        const response = await apiRequest(method, url, widgetData);
+        return response.json();
+      }
     },
     onSuccess: (data) => {
       queryClient.clear();

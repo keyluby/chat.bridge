@@ -57,7 +57,7 @@ export default function AssistantConfig() {
   const { toast } = useToast();
   const assistantId = params.id ? parseInt(params.id) : null;
   const isEditMode = !!assistantId;
-  
+
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [showSecret, setShowSecret] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
@@ -97,7 +97,7 @@ export default function AssistantConfig() {
       const response = await fetch(`/api/assistants/${assistantId}`);
       if (!response.ok) throw new Error('Error al cargar el asistente');
       const data = await response.json();
-      
+
       // Update form with fetched data
       const formData = {
         clientId: data.clientId || 0,
@@ -107,17 +107,17 @@ export default function AssistantConfig() {
         logo: data.logo || '',
         isActive: data.isActive !== undefined ? data.isActive : true
       };
-      
+
       console.log('Loading assistant data:', data);
       console.log('Form data to set:', formData);
-      
+
       form.reset(formData);
-      
+
       // Set logo preview if exists
       if (data.logo) {
         setLogoPreview(data.logo);
       }
-      
+
       return data;
     },
     enabled: isEditMode
@@ -146,10 +146,10 @@ export default function AssistantConfig() {
     mutationFn: async (data: AssistantFormData) => {
       const url = isEditMode ? `/api/assistants/${assistantId}` : '/api/assistants';
       const method = isEditMode ? 'PUT' : 'POST';
-      
+
       console.log('Sending assistant data to URL:', url, 'with method:', method);
       console.log('Data being sent:', data);
-      
+
       const response = await apiRequest(method, url, data);
       const result = await response.json();
       console.log('Response received:', result);
@@ -158,14 +158,14 @@ export default function AssistantConfig() {
     onSuccess: (data) => {
       // Clear all cache to force refresh
       queryClient.clear();
-      
+
       toast({
         title: isEditMode ? "Asistente actualizado" : "Asistente creado",
         description: isEditMode 
           ? "Los cambios han sido guardados correctamente." 
           : "El asistente ha sido creado exitosamente."
       });
-      
+
       // Navigate to assistants page
       setLocation('/assistants');
     },
@@ -200,7 +200,7 @@ export default function AssistantConfig() {
       setLogoPreview(result);
       form.setValue('logo', result);
     };
-    
+
     reader.readAsDataURL(file);
   };
 
@@ -208,7 +208,7 @@ export default function AssistantConfig() {
   const testWebhookConnection = async () => {
     const webhookUrl = form.getValues('n8nWebhookUrl');
     const webhookSecret = form.getValues('n8nWebhookSecret');
-    
+
     if (!webhookUrl) {
       toast({
         title: "Error",
@@ -258,7 +258,7 @@ export default function AssistantConfig() {
         // Try to parse the response
         const responseText = await response.text();
         let responseData;
-        
+
         try {
           responseData = JSON.parse(responseText);
         } catch {
@@ -281,7 +281,7 @@ export default function AssistantConfig() {
                 webhookUrl
               })
             });
-            
+
             // Refresh assistant data to get updated verification status
             queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}`] });
           } catch (verifyError) {
@@ -327,7 +327,7 @@ export default function AssistantConfig() {
 
   const handleSubmit = (data: AssistantFormData) => {
     console.log('Sending assistant data:', data);
-    
+
     // Process and clean data
     const processedData = {
       ...data,
@@ -335,7 +335,7 @@ export default function AssistantConfig() {
       n8nWebhookSecret: data.n8nWebhookSecret || undefined,
       logo: data.logo || undefined
     };
-    
+
     console.log('Processed assistant data:', processedData);
     saveAssistant.mutate(processedData);
   };
@@ -359,7 +359,7 @@ export default function AssistantConfig() {
                 <ArrowLeft className="h-4 w-4" />
                 Volver
               </Button>
-              
+
               <div className="flex items-center space-x-2">
                 <Bot className="h-5 w-5 text-blue-600" />
                 <div>
@@ -368,7 +368,7 @@ export default function AssistantConfig() {
                 </div>
               </div>
             </div>
-            
+
             {selectedClient && (
               <div className="flex items-center space-x-2">
                 <Building2 className="h-4 w-4 text-gray-400" />
@@ -400,7 +400,7 @@ export default function AssistantConfig() {
                         <Building2 className="h-4 w-4 text-gray-600" />
                         <h3 className="text-sm font-medium text-gray-900">Asociación con Cliente</h3>
                       </div>
-                      
+
                       <FormField
                         control={form.control}
                         name="clientId"
@@ -447,7 +447,7 @@ export default function AssistantConfig() {
                         <Info className="h-4 w-4 text-gray-600" />
                         <h3 className="text-sm font-medium text-gray-900">Información Básica</h3>
                       </div>
-                      
+
                       <FormField
                         control={form.control}
                         name="name"
@@ -540,7 +540,7 @@ export default function AssistantConfig() {
                         <Zap className="h-4 w-4 text-gray-600" />
                         <h3 className="text-sm font-medium text-gray-900">Configuración del Webhook N8N</h3>
                       </div>
-                      
+
                       <FormField
                         control={form.control}
                         name="n8nWebhookUrl"
@@ -761,11 +761,11 @@ export default function AssistantConfig() {
                         )}
                       </div>
                     </div>
-                    
+
                     <p className="text-sm text-gray-600">
                       Configure el widget de chat que se integrará en el sitio web del cliente.
                     </p>
-                    
+
                     <div className="flex gap-3">
                       <Button
                         type="button"
