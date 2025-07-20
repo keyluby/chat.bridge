@@ -30,6 +30,7 @@ import {
   Code,
   Eye,
   MessageSquare,
+  MessageCircle,
   Smartphone,
   Tablet,
   Laptop,
@@ -225,6 +226,9 @@ export default function WidgetConfig() {
   // Watch form values for preview
   const watchedValues = form.watch();
   const selectedAssistant = assistants.find(a => a.id === watchedValues.assistantId);
+  
+  // Ref para mantener el estado del widget persistente
+  const [widgetExpanded, setWidgetExpanded] = useState(true);
 
   // Save widget mutation
   const saveWidget = useMutation({
@@ -383,6 +387,8 @@ export default function WidgetConfig() {
 
   // Widget Preview Component
   const WidgetPreview = () => {
+    // El widget siempre debe estar expandido por defecto
+    // Solo se minimiza cuando el usuario hace clic explícitamente
     const [isWidgetOpen, setIsWidgetOpen] = useState(true);
 
     if (!selectedAssistant) {
@@ -427,10 +433,10 @@ export default function WidgetConfig() {
         {/* Widget flotante siempre visible */}
         <div className={`absolute ${watchedValues.position === 'bottom-right' ? 'bottom-4 right-4' : 'bottom-4 left-4'}`}>
           <button
-            onClick={() => setIsWidgetOpen(!isWidgetOpen)}
+            onClick={() => setWidgetExpanded(!widgetExpanded)}
             className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
             style={{ backgroundColor: primaryColor }}
-            title={`${isWidgetOpen ? 'Minimizar' : 'Expandir'} chat con ${selectedAssistant.name}`}
+            title={`${widgetExpanded ? 'Minimizar' : 'Expandir'} chat con ${selectedAssistant.name}`}
           >
             {watchedValues.assistantIconUrl ? (
               <img 
@@ -445,16 +451,14 @@ export default function WidgetConfig() {
                 className="w-12 h-12 rounded-full object-cover"
               />
             ) : (
-              <div className="text-lg font-bold">
-                {selectedAssistant.name.charAt(0)}
-              </div>
+              <MessageCircle className="w-6 h-6" />
             )}
             {/* Indicador de estado en línea */}
             <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
           </button>
 
           {/* Widget expandido */}
-          {isWidgetOpen && (
+          {widgetExpanded && (
             <div 
               className={`absolute bottom-20 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 ${
                 watchedValues.position === 'bottom-right' ? 'right-0' : 'left-0'
@@ -494,7 +498,7 @@ export default function WidgetConfig() {
                   assistantIconUrl: watchedValues.assistantIconUrl
                 }}
                 isPreview={true}
-                onClose={() => setIsWidgetOpen(false)}
+                onClose={() => setWidgetExpanded(false)}
               />
             </div>
           )}
