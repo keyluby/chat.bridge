@@ -127,11 +127,24 @@ function ChatWidget({
 
   // Función para enviar el buffer completo al webhook
   const flushMessageBuffer = async (includeMultimedia: string[] = []) => {
+    if (isPreview) {
+      console.log('flushMessageBuffer llamado:', {
+        messageBuffer,
+        includeMultimedia,
+        bufferLength: messageBuffer.length,
+        multimediaLength: includeMultimedia.length
+      });
+    }
+
     if (messageBuffer.length === 0 && includeMultimedia.length === 0) return;
 
     // Combinar mensajes de texto con contenido multimedia procesado
     const allContent = [...messageBuffer, ...includeMultimedia];
     const combinedMessage = allContent.join('\n\n');
+
+    if (isPreview) {
+      console.log('Enviando mensaje combinado:', combinedMessage);
+    }
 
     // En modo preview, mostrar el buffer que se enviará
     if (isPreview && allContent.length > 1) {
@@ -155,10 +168,26 @@ function ChatWidget({
 
   // Función para agregar mensaje al buffer
   const addToMessageBuffer = (message: string) => {
+    // Debug: verificar configuración del buffer
+    if (isPreview) {
+      console.log('Buffer config:', {
+        enableMessageBuffer: config.enableMessageBuffer,
+        bufferDelaySeconds: config.bufferDelaySeconds,
+        currentBuffer: messageBuffer
+      });
+    }
+
     // Si el buffer está deshabilitado, enviar inmediatamente
     if (!config.enableMessageBuffer) {
+      if (isPreview) {
+        console.log('Buffer deshabilitado, enviando inmediatamente');
+      }
       flushMessageBuffer([message]);
       return;
+    }
+
+    if (isPreview) {
+      console.log('Agregando mensaje al buffer:', message);
     }
 
     setMessageBuffer(prev => [...prev, message]);
