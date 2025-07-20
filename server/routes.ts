@@ -322,16 +322,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const embedCode = generateEmbedCode(widget.assistantId, data);
       const updatedWidget = await storage.updateWidget(id, {
-        configuration: data,
+        configuration: {
+          ...data,
+          poweredByText: data.poweredByText,
+          brandName: data.brandName,
+          showPoweredBy: data.showPoweredBy,
+          assistantSubtext: data.assistantSubtext,
+          logoUrl: data.logoUrl,
+          headerBackgroundColor: data.headerBackgroundColor,
+          headerTextColor: data.headerTextColor,
+          enableAudio: data.enableAudio,
+          enableFileUpload: data.enableFileUpload,
+          assistantIconUrl: data.assistantIconUrl,
+          customColor: data.customColor,
+          enableMessageBuffer: data.enableMessageBuffer,
+          bufferDelaySeconds: data.bufferDelaySeconds
+        },
         embedCode,
         theme: data.theme,
         position: data.position,
         welcomeMessage: data.welcomeMessage,
-        size: data.size
+        size: data.size,
+        isActive: data.isActive
       });
 
       res.json(updatedWidget);
     } catch (error) {
+      console.error("Error updating widget:", error);
       res.status(400).json({ message: "Invalid widget configuration", error });
     }
   });

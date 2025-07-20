@@ -243,31 +243,10 @@ export default function WidgetConfig() {
       const url = isEditMode ? `/api/widgets/${widgetId}` : '/api/widgets';
       const method = isEditMode ? 'PUT' : 'POST';
 
-      const widgetData = {
-        ...data,
-        configuration: {
-          theme: data.theme,
-          customColor: data.customColor,
-          position: data.position,
-          size: data.size,
-          welcomeMessage: data.welcomeMessage,
-          isActive: data.isActive,
-          poweredByText: data.poweredByText,
-          brandName: data.brandName,
-          showPoweredBy: data.showPoweredBy,
-          assistantSubtext: data.assistantSubtext,
-          logoUrl: data.logoUrl,
-          headerBackgroundColor: data.headerBackgroundColor,
-          headerTextColor: data.headerTextColor,
-          enableAudio: data.enableAudio,
-          enableFileUpload: data.enableFileUpload,
-          assistantIconUrl: data.assistantIconUrl,
-          enableMessageBuffer: data.enableMessageBuffer,
-          bufferDelaySeconds: data.bufferDelaySeconds
-        }
-      };
+      console.log('Saving widget with data:', data);
 
-      const response = await apiRequest(method, url, widgetData);
+      // Enviar directamente el objeto data completo sin duplicar la configuración
+      const response = await apiRequest(method, url, data);
       return response.json();
     },
     onSuccess: (data) => {
