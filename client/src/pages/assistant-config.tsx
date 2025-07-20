@@ -92,7 +92,7 @@ export default function AssistantConfig() {
   });
 
   // Fetch existing assistant data if editing
-  const { data: existingAssistant, isLoading: loadingAssistant } = useQuery({
+  const { data: existingAssistant, isLoading: loadingAssistant, refetch: refetchAssistant } = useQuery({
     queryKey: [`/api/assistants/${assistantId}`],
     queryFn: async () => {
       const response = await fetch(`/api/assistants/${assistantId}`);
@@ -103,7 +103,10 @@ export default function AssistantConfig() {
 
       return data;
     },
-    enabled: isEditMode
+    enabled: isEditMode,
+    staleTime: 0, // Always refetch fresh data for assistant configuration
+    refetchOnMount: true,
+    refetchOnWindowFocus: true
   });
 
   // Update form when assistant data is loaded
@@ -134,6 +137,18 @@ export default function AssistantConfig() {
       queryClient.refetchQueries({ queryKey: [`/api/assistants/${assistantId}`] });
     }
   }, [isEditMode, assistantId, lastSavedTimestamp, queryClient]);
+
+  // Ensure fresh data on page load/refresh by refetching immediately
+  useEffect(() => {
+    if (isEditMode && assistantId) {
+      // Small delay to ensure component is fully mounted
+      const timeoutId = setTimeout(() => {
+        refetchAssistant();
+      }, 100);
+      
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isEditMode, assistantId, refetchAssistant]);
 
   // Fetch existing widget for this assistant
   const { data: existingWidget } = useQuery({
@@ -170,6 +185,11 @@ export default function AssistantConfig() {
     onSuccess: (data) => {
       // Update the cache with the new data immediately
       queryClient.setQueryData([`/api/assistants/${assistantId}`], data);
+      
+      // Force refresh to ensure UI updates with latest data
+      if (isEditMode && assistantId) {
+        refetchAssistant();
+      }
       
       // Force a timestamp update to trigger form refresh
       setLastSavedTimestamp(Date.now());
@@ -686,7 +706,7 @@ export default function AssistantConfig() {
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={() => setLocation(selectedClientId ? `/client/${selectedClientId}/settings` : '/')}
+                        onClick={() => setLocation('/')}
                       >
                         Cancelar
                       </Button>
