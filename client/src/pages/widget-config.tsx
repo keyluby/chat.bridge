@@ -384,7 +384,7 @@ export default function WidgetConfig() {
 
   // Widget Preview Component
   const WidgetPreview = () => {
-    const [isWidgetOpen, setIsWidgetOpen] = useState(false);
+    const [isWidgetOpen, setIsWidgetOpen] = useState(true);
 
     if (!selectedAssistant) {
       return (
@@ -420,7 +420,7 @@ export default function WidgetConfig() {
             onClick={() => setIsWidgetOpen(!isWidgetOpen)}
             className="text-xs"
           >
-            {isWidgetOpen ? 'Minimizar Widget' : 'Abrir Widget'}
+            {isWidgetOpen ? 'Minimizar Widget' : 'Expandir Widget'}
           </Button>
         </div>
 
@@ -439,7 +439,7 @@ export default function WidgetConfig() {
             onClick={() => setIsWidgetOpen(!isWidgetOpen)}
             className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
             style={{ backgroundColor: primaryColor }}
-            title={`${isWidgetOpen ? 'Cerrar' : 'Abrir'} chat con ${selectedAssistant.name}`}
+            title={`${isWidgetOpen ? 'Minimizar' : 'Expandir'} chat con ${selectedAssistant.name}`}
           >
             {watchedValues.assistantIconUrl ? (
               <img 
