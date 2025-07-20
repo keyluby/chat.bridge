@@ -34,6 +34,8 @@ interface WidgetConfig {
   enableAudio?: boolean;
   enableFileUpload?: boolean;
   assistantIconUrl?: string;
+  enableMessageBuffer?: boolean;
+  bufferDelaySeconds?: number;
 }
 
 interface ChatWidgetProps {
