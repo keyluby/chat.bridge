@@ -3,7 +3,6 @@ import {
   LayoutDashboard, 
   Users, 
   Bot, 
-  Grid3X3, 
   Settings,
   ChevronDown,
   Building2
@@ -44,12 +43,7 @@ export default function Sidebar({ className }: SidebarProps) {
       icon: Bot,
       active: location.startsWith("/assistant")
     },
-    {
-      title: "Widgets",
-      href: "/widgets",
-      icon: Grid3X3,
-      active: location.startsWith("/widget")
-    },
+
     {
       title: "Configuraciones",
       href: "/settings",

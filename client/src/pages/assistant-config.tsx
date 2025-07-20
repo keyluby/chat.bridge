@@ -123,6 +123,20 @@ export default function AssistantConfig() {
     enabled: isEditMode
   });
 
+  // Fetch existing widget for this assistant
+  const { data: existingWidget } = useQuery({
+    queryKey: [`/api/assistants/${assistantId}/widget`],
+    queryFn: async () => {
+      const response = await fetch(`/api/assistants/${assistantId}/widget`);
+      if (!response.ok) {
+        if (response.status === 404) return null; // No widget exists yet
+        throw new Error('Error al cargar el widget');
+      }
+      return response.json();
+    },
+    enabled: !!assistantId && isEditMode
+  });
+
   // Get client data for header display
   const selectedClientId = form.watch('clientId');
   const selectedClient = clients.find((c: any) => c.id === selectedClientId);
@@ -676,46 +690,50 @@ export default function AssistantConfig() {
               </CardContent>
             </Card>
 
-            {/* Widget Configuration Card */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Monitor className="h-4 w-4" />
-                  Widget de Chat
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <p className="text-sm text-gray-600">
-                    Configure el widget de chat que se integrará en el sitio web del cliente.
-                  </p>
-                  
-                  <div className="flex gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setLocation(`/widget/${assistantId || 'new'}`)}
-                      className="flex items-center gap-2"
-                    >
-                      <Settings className="h-4 w-4" />
-                      Configurar Widget
-                    </Button>
+            {/* Widget Configuration Card - Only show after successful webhook test */}
+            {existingAssistant && webhookTestResult?.success && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Monitor className="h-4 w-4" />
+                    Widget de Chat
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                      <CheckCircle className="h-4 w-4 text-green-600" />
+                      <p className="text-sm text-green-800">
+                        ✓ Webhook verificado. Ahora puede configurar el widget de chat.
+                      </p>
+                    </div>
                     
-                    {existingAssistant && (
+                    <p className="text-sm text-gray-600">
+                      Configure el widget de chat que se integrará en el sitio web del cliente.
+                    </p>
+                    
+                    <div className="flex gap-3">
                       <Button
                         type="button"
-                        variant="outline"
-                        onClick={() => setLocation(`/widget-builder/${existingAssistant.id}`)}
+                        variant="default"
+                        onClick={() => {
+                          // Always redirect to widget configuration, creating if necessary
+                          if (existingWidget) {
+                            setLocation(`/widget/${existingWidget.id}/configure`);
+                          } else {
+                            setLocation(`/widget/${existingAssistant.id}`);
+                          }
+                        }}
                         className="flex items-center gap-2"
                       >
-                        <Eye className="h-4 w-4" />
-                        Vista Previa
+                        <Settings className="h-4 w-4" />
+                        {existingWidget ? 'Configurar Widget' : 'Crear Widget'}
                       </Button>
-                    )}
+                    </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Help Card */}
             <Card>

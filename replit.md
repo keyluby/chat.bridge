@@ -10,6 +10,15 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Widget Configuration Workflow Restructure (July 20, 2025)
+- **Access Control**: Removed widget configuration from sidebar menu to prevent user confusion
+- **Assistant-Centric Flow**: Widget configuration now only accessible through assistant settings page
+- **Webhook Dependency**: Widget configuration option only appears after successful webhook testing
+- **Unified Configuration**: Fixed widget ID parsing issue (removed 'widget_' prefix causing NaN errors)
+- **Route Optimization**: Eliminated standalone /widgets route while preserving /widget/:id/configure for direct access
+- **Enhanced UX**: Added visual confirmation when webhook is verified before showing widget options
+- **Smart Widget Handling**: System detects existing widgets and routes to configure mode, or creates new widget if none exists
+
 ### Multimedia Processing Integration (July 20, 2025)
 - **OpenAI Integration**: Implemented complete multimedia processing using OpenAI GPT-4o for image analysis and Whisper for audio transcription
 - **Backend AI Services**: Created comprehensive AI processing endpoints (`/api/multimedia/process-image`, `/api/multimedia/process-audio`, `/api/multimedia/process-document`)
