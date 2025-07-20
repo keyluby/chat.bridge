@@ -247,38 +247,6 @@ function ChatWidget({
   };
 
   const handleAudioMessage = async (audioBlob: Blob) => {
-    if (isPreview) {
-      // Preview mode - simulate response
-      const audioMessage: Message = {
-        id: Date.now().toString(),
-        text: '🎤 Mensaje de audio (Vista previa)',
-        sender: 'user',
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, audioMessage]);
-
-      setTimeout(() => {
-        // En modo preview, simular análisis de audio para mostrar cómo funcionaría
-        const simulatedTranscription = "Transcripción simulada: Hola, este es un mensaje de audio de prueba";
-        
-        const analysisLog: Message = {
-          id: (Date.now() + 1).toString(),
-          text: `📋 Log de análisis (solo vista previa): "${simulatedTranscription}"`,
-          sender: 'bot',
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, analysisLog]);
-        
-        const botResponse: Message = {
-          id: (Date.now() + 2).toString(),
-          text: 'En modo real, la transcripción se enviaría directamente al webhook N8N sin mostrarse aquí.',
-          sender: 'bot',
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, botResponse]);
-      }, 1000);
-      return;
-    }
 
     // Agregar mensaje indicando procesamiento
     const processingMessage: Message = {
@@ -308,12 +276,29 @@ function ChatWidget({
       const result = await response.json();
       const transcribedText = result.transcription.text;
 
-      // Actualizar mensaje de procesamiento
-      setMessages(prev => prev.map(msg => 
-        msg.id === processingMessage.id 
-          ? { ...msg, text: `🎤 Audio procesado y enviado` }
-          : msg
-      ));
+      // En modo preview, mostrar log del análisis real
+      if (isPreview) {
+        setMessages(prev => prev.map(msg => 
+          msg.id === processingMessage.id 
+            ? { ...msg, text: `🎤 Audio transcrito` }
+            : msg
+        ));
+        
+        const analysisLog: Message = {
+          id: (Date.now() + 1).toString(),
+          text: `📋 Log de análisis: "${transcribedText}"`,
+          sender: 'bot',
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, analysisLog]);
+      } else {
+        // En modo real, solo confirmar procesamiento
+        setMessages(prev => prev.map(msg => 
+          msg.id === processingMessage.id 
+            ? { ...msg, text: `🎤 Audio procesado y enviado` }
+            : msg
+        ));
+      }
 
       // Enviar texto transcrito al webhook como mensaje normal
       await sendMessageToWebhook(transcribedText, 'audio_transcription');
@@ -354,47 +339,7 @@ function ChatWidget({
       return;
     }
 
-    if (isPreview) {
-      // Preview mode - simulate response
-      const fileMessage: Message = {
-        id: Date.now().toString(),
-        text: `📎 Archivo enviado: ${file.name} (Vista previa)`,
-        sender: 'user',
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, fileMessage]);
 
-      setTimeout(() => {
-        // En modo preview, simular análisis según tipo de archivo para mostrar cómo funcionaría
-        let simulatedAnalysis = "";
-        if (file.type.startsWith('image/')) {
-          simulatedAnalysis = "Imagen analizada: Una captura de pantalla de una aplicación web con un chat widget azul. Objetos detectados: botones, texto, interfaz de usuario";
-        } else if (file.type.startsWith('audio/')) {
-          simulatedAnalysis = "Audio transcrito: Hola, este es un archivo de audio de prueba";
-        } else {
-          simulatedAnalysis = "Documento analizado: Contenido de texto extraído del archivo";
-        }
-        
-        const analysisLog: Message = {
-          id: (Date.now() + 1).toString(),
-          text: `📋 Log de análisis (solo vista previa): "${simulatedAnalysis}"`,
-          sender: 'bot',
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, analysisLog]);
-        
-        const botResponse: Message = {
-          id: (Date.now() + 2).toString(),
-          text: 'En modo real, este análisis se enviaría directamente al webhook N8N sin mostrarse aquí.',
-          sender: 'bot',
-          timestamp: new Date()
-        };
-        setMessages(prev => [...prev, botResponse]);
-      }, 1500);
-      
-      event.target.value = '';
-      return;
-    }
 
     // Agregar mensaje indicando procesamiento
     const processingMessage: Message = {
@@ -447,12 +392,29 @@ function ChatWidget({
         processedContent = result.analysis;
       }
 
-      // Actualizar mensaje indicando que se procesó
-      setMessages(prev => prev.map(msg => 
-        msg.id === processingMessage.id 
-          ? { ...msg, text: `📎 Archivo procesado y enviado: ${file.name}` }
-          : msg
-      ));
+      // En modo preview, mostrar log del análisis real
+      if (isPreview) {
+        setMessages(prev => prev.map(msg => 
+          msg.id === processingMessage.id 
+            ? { ...msg, text: `📎 Archivo procesado: ${file.name}` }
+            : msg
+        ));
+        
+        const analysisLog: Message = {
+          id: (Date.now() + 1).toString(),
+          text: `📋 Log de análisis: "${processedContent}"`,
+          sender: 'bot',
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, analysisLog]);
+      } else {
+        // En modo real, solo confirmar procesamiento
+        setMessages(prev => prev.map(msg => 
+          msg.id === processingMessage.id 
+            ? { ...msg, text: `📎 Archivo procesado y enviado: ${file.name}` }
+            : msg
+        ));
+      }
 
       // Enviar contenido procesado al webhook
       await sendMessageToWebhook(processedContent, 'file_analysis');
