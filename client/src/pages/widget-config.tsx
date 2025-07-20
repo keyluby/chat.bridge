@@ -410,17 +410,31 @@ export default function WidgetConfig() {
 
     // Vista previa como sitio web real
     return (
-      <div className="bg-gray-50 rounded-lg p-6 min-h-[600px] relative overflow-hidden">
-        {/* Mock website content */}
+      <div className="space-y-3">
+        {/* Control para alternar vista del widget */}
+        <div className="flex items-center justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsWidgetOpen(!isWidgetOpen)}
+            className="text-xs"
+          >
+            {isWidgetOpen ? 'Minimizar Widget' : 'Abrir Widget'}
+          </Button>
+        </div>
+
+        <div className="bg-gray-50 rounded-lg p-4 min-h-[750px] relative overflow-visible">
+          {/* Mock website content */}
         <div className="space-y-4 mb-8">
-          <div className="h-8 bg-gray-200 rounded w-1/2"></div>
-          <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-          <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-          <div className="h-4 bg-gray-200 rounded w-2/3"></div>
+          <div className="h-6 bg-gray-200 rounded w-1/2"></div>
+          <div className="h-3 bg-gray-200 rounded w-3/4"></div>
+          <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+          <div className="h-3 bg-gray-200 rounded w-2/3"></div>
         </div>
 
         {/* Widget flotante siempre visible */}
-        <div className={`absolute ${watchedValues.position === 'bottom-right' ? 'bottom-6 right-6' : 'bottom-6 left-6'}`}>
+        <div className={`absolute ${watchedValues.position === 'bottom-right' ? 'bottom-4 right-4' : 'bottom-4 left-4'}`}>
           <button
             onClick={() => setIsWidgetOpen(!isWidgetOpen)}
             className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
@@ -451,14 +465,15 @@ export default function WidgetConfig() {
           {/* Widget expandido */}
           {isWidgetOpen && (
             <div 
-              className={`absolute bottom-20 bg-white rounded-xl shadow-2xl border border-gray-200 ${
+              className={`absolute bottom-20 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 ${
                 watchedValues.position === 'bottom-right' ? 'right-0' : 'left-0'
               }`}
               style={{ 
                 width: watchedValues.size === 'small' ? '320px' : 
                        watchedValues.size === 'large' ? '448px' : '384px',
                 height: watchedValues.size === 'small' ? '450px' : 
-                        watchedValues.size === 'large' ? '600px' : '512px'
+                        watchedValues.size === 'large' ? '600px' : '512px',
+                maxHeight: 'calc(100vh - 200px)'
               }}
             >
               <ChatWidget
@@ -493,6 +508,7 @@ export default function WidgetConfig() {
             </div>
           )}
         </div>
+      </div>
       </div>
     );
   };
@@ -1229,7 +1245,7 @@ export default function WidgetConfig() {
           {/* Preview Panel */}
           <div className="sticky top-8 self-start">
             <Card>
-              <CardContent className="p-2">
+              <CardContent className="p-1">
                 <WidgetPreview />
               </CardContent>
             </Card>
