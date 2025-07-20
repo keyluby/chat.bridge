@@ -98,6 +98,7 @@ function ChatWidget({
   
   // Sistema de Buffer de mensajes
   const [messageBuffer, setMessageBuffer] = useState<string[]>([]);
+  const messageBufferRef = useRef<string[]>([]);
   const [bufferTimeout, setBufferTimeout] = useState<NodeJS.Timeout | null>(null);
   const [bufferCountdown, setBufferCountdown] = useState<number>(0);
   const bufferDelayMs = (config.bufferDelaySeconds || 5) * 1000; // Configurado por el usuario
@@ -127,19 +128,21 @@ function ChatWidget({
 
   // Función para enviar el buffer completo al webhook
   const flushMessageBuffer = async (includeMultimedia: string[] = []) => {
+    const currentBuffer = messageBufferRef.current;
+    
     if (isPreview) {
       console.log('flushMessageBuffer llamado:', {
-        messageBuffer,
+        currentBuffer,
         includeMultimedia,
-        bufferLength: messageBuffer.length,
+        bufferLength: currentBuffer.length,
         multimediaLength: includeMultimedia.length
       });
     }
 
-    if (messageBuffer.length === 0 && includeMultimedia.length === 0) return;
+    if (currentBuffer.length === 0 && includeMultimedia.length === 0) return;
 
     // Combinar mensajes de texto con contenido multimedia procesado
-    const allContent = [...messageBuffer, ...includeMultimedia];
+    const allContent = [...currentBuffer, ...includeMultimedia];
     const combinedMessage = allContent.join('\n\n');
 
     if (isPreview) {
@@ -163,6 +166,7 @@ function ChatWidget({
 
     // Limpiar el buffer
     setMessageBuffer([]);
+    messageBufferRef.current = [];
     clearBufferTimeout();
   };
 
@@ -190,7 +194,10 @@ function ChatWidget({
       console.log('Agregando mensaje al buffer:', message);
     }
 
-    setMessageBuffer(prev => [...prev, message]);
+    // Actualizar tanto el estado como la referencia
+    const newBuffer = [...messageBufferRef.current, message];
+    setMessageBuffer(newBuffer);
+    messageBufferRef.current = newBuffer;
     
     // Cancelar timeout anterior si existe
     clearBufferTimeout();
@@ -213,7 +220,10 @@ function ChatWidget({
     const newTimeout = setTimeout(() => {
       clearInterval(countdownInterval);
       setBufferCountdown(0);
-      flushMessageBuffer();
+      // Usar la referencia para obtener el buffer actual
+      if (messageBufferRef.current.length > 0) {
+        flushMessageBuffer();
+      }
     }, bufferDelayMs);
     
     setBufferTimeout(newTimeout);
