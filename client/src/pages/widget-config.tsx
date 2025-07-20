@@ -69,7 +69,8 @@ const widgetConfigSchema = z.object({
   enableAudio: z.boolean().default(false),
   enableFileUpload: z.boolean().default(false),
   assistantIconUrl: z.string().optional(),
-  enableMessageBuffer: z.boolean().default(false)
+  enableMessageBuffer: z.boolean().default(false),
+  bufferDelaySeconds: z.number().min(3).max(30).default(5)
 });
 
 type WidgetConfigData = z.infer<typeof widgetConfigSchema>;
@@ -170,7 +171,9 @@ export default function WidgetConfig() {
         headerTextColor: config.headerTextColor || '#ffffff',
         enableAudio: config.enableAudio || false,
         enableFileUpload: config.enableFileUpload || false,
-        assistantIconUrl: config.assistantIconUrl || ''
+        assistantIconUrl: config.assistantIconUrl || '',
+        enableMessageBuffer: config.enableMessageBuffer || false,
+        bufferDelaySeconds: config.bufferDelaySeconds || 5
       };
 
       form.reset(formData);
@@ -210,7 +213,8 @@ export default function WidgetConfig() {
             enableAudio: config.enableAudio || false,
             enableFileUpload: config.enableFileUpload || false,
             assistantIconUrl: config.assistantIconUrl || '',
-            enableMessageBuffer: config.enableMessageBuffer || false
+            enableMessageBuffer: config.enableMessageBuffer || false,
+            bufferDelaySeconds: config.bufferDelaySeconds || 5
           };
           
           form.reset(formData);
@@ -258,7 +262,8 @@ export default function WidgetConfig() {
           enableAudio: data.enableAudio,
           enableFileUpload: data.enableFileUpload,
           assistantIconUrl: data.assistantIconUrl,
-          enableMessageBuffer: data.enableMessageBuffer
+          enableMessageBuffer: data.enableMessageBuffer,
+          bufferDelaySeconds: data.bufferDelaySeconds
         }
       };
 
@@ -1163,6 +1168,36 @@ export default function WidgetConfig() {
                                 </FormItem>
                               )}
                             />
+
+                            {/* Buffer delay configuration */}
+                            {watchedValues.enableMessageBuffer && (
+                              <FormField
+                                control={form.control}
+                                name="bufferDelaySeconds"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>Tiempo de espera del buffer (segundos)</FormLabel>
+                                    <div className="flex items-center gap-3">
+                                      <FormControl>
+                                        <Input
+                                          type="number"
+                                          min={3}
+                                          max={30}
+                                          value={field.value}
+                                          onChange={(e) => field.onChange(parseInt(e.target.value) || 5)}
+                                          className="w-20"
+                                        />
+                                      </FormControl>
+                                      <div className="text-xs text-gray-500 flex-1">
+                                        Los mensajes se agruparán durante este tiempo antes de enviarlos. 
+                                        Mínimo 3 segundos, máximo 30 segundos.
+                                      </div>
+                                    </div>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            )}
                           </div>
 
                           <Separator />

@@ -154,7 +154,8 @@ export const insertWidgetSchema = createInsertSchema(widgets).omit({
   enableFileUpload: z.boolean().default(false),
   assistantIconUrl: z.string().optional(),
   customColor: z.string().optional(),
-  enableMessageBuffer: z.boolean().default(false)
+  enableMessageBuffer: z.boolean().default(false),
+  bufferDelaySeconds: z.number().min(3).max(30).default(5)
 });
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
@@ -215,7 +216,8 @@ export const widgetConfigSchema = z.object({
   enableAudio: z.boolean().default(false),
   enableFileUpload: z.boolean().default(false),
   assistantIconUrl: z.string().optional(),
-  enableMessageBuffer: z.boolean().default(false)
+  enableMessageBuffer: z.boolean().default(false),
+  bufferDelaySeconds: z.number().min(3).max(30).default(5)
 });
 
 export type WebhookMessage = z.infer<typeof webhookMessageSchema>;

@@ -98,7 +98,7 @@ function ChatWidget({
   const [messageBuffer, setMessageBuffer] = useState<string[]>([]);
   const [bufferTimeout, setBufferTimeout] = useState<NodeJS.Timeout | null>(null);
   const [bufferCountdown, setBufferCountdown] = useState<number>(0);
-  const bufferDelayMs = 5000; // 5 segundos de espera configurables
+  const bufferDelayMs = (config.bufferDelaySeconds || 5) * 1000; // Configurado por el usuario
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
