@@ -130,24 +130,11 @@ function ChatWidget({
   const flushMessageBuffer = async (includeMultimedia: string[] = []) => {
     const currentBuffer = messageBufferRef.current;
     
-    if (isPreview) {
-      console.log('flushMessageBuffer llamado:', {
-        currentBuffer,
-        includeMultimedia,
-        bufferLength: currentBuffer.length,
-        multimediaLength: includeMultimedia.length
-      });
-    }
-
     if (currentBuffer.length === 0 && includeMultimedia.length === 0) return;
 
     // Combinar mensajes de texto con contenido multimedia procesado
     const allContent = [...currentBuffer, ...includeMultimedia];
     const combinedMessage = allContent.join('\n\n');
-
-    if (isPreview) {
-      console.log('Enviando mensaje combinado:', combinedMessage);
-    }
 
     // En modo preview, mostrar el buffer que se enviará
     if (isPreview && allContent.length > 1) {
@@ -172,26 +159,10 @@ function ChatWidget({
 
   // Función para agregar mensaje al buffer
   const addToMessageBuffer = (message: string) => {
-    // Debug: verificar configuración del buffer
-    if (isPreview) {
-      console.log('Buffer config:', {
-        enableMessageBuffer: config.enableMessageBuffer,
-        bufferDelaySeconds: config.bufferDelaySeconds,
-        currentBuffer: messageBuffer
-      });
-    }
-
     // Si el buffer está deshabilitado, enviar inmediatamente
     if (!config.enableMessageBuffer) {
-      if (isPreview) {
-        console.log('Buffer deshabilitado, enviando inmediatamente');
-      }
       flushMessageBuffer([message]);
       return;
-    }
-
-    if (isPreview) {
-      console.log('Agregando mensaje al buffer:', message);
     }
 
     // Actualizar tanto el estado como la referencia
@@ -427,8 +398,8 @@ function ChatWidget({
         ));
       }
 
-      // Agregar transcripción al buffer y forzar envío inmediato
-      await flushMessageBuffer([transcribedText]);
+      // Agregar transcripción al buffer (respetando configuración de buffer)
+      addToMessageBuffer(transcribedText);
 
     } catch (error) {
       console.error('Error processing audio:', error);
@@ -544,8 +515,8 @@ function ChatWidget({
         ));
       }
 
-      // Agregar análisis al buffer y forzar envío inmediato
-      await flushMessageBuffer([processedContent]);
+      // Agregar análisis al buffer (respetando configuración de buffer)
+      addToMessageBuffer(processedContent);
 
     } catch (error) {
       console.error('Error processing file:', error);
