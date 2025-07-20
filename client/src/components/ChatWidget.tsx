@@ -101,6 +101,7 @@ function ChatWidget({
   const messageBufferRef = useRef<string[]>([]);
   const [bufferTimeout, setBufferTimeout] = useState<NodeJS.Timeout | null>(null);
   const [bufferCountdown, setBufferCountdown] = useState<number>(0);
+  const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const bufferDelayMs = (config.bufferDelaySeconds || 5) * 1000; // Configurado por el usuario
 
   const scrollToBottom = () => {
@@ -118,12 +119,17 @@ function ChatWidget({
     };
   }, []);
 
-  // Función para limpiar el buffer timeout
+  // Función para limpiar el buffer timeout y countdown
   const clearBufferTimeout = () => {
     if (bufferTimeout) {
       clearTimeout(bufferTimeout);
       setBufferTimeout(null);
     }
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+    setBufferCountdown(0);
   };
 
   // Función para enviar el buffer completo al webhook
@@ -177,10 +183,13 @@ function ChatWidget({
     setBufferCountdown(Math.ceil(bufferDelayMs / 1000));
     
     // Countdown visual cada segundo
-    const countdownInterval = setInterval(() => {
+    countdownIntervalRef.current = setInterval(() => {
       setBufferCountdown(prev => {
         if (prev <= 1) {
-          clearInterval(countdownInterval);
+          if (countdownIntervalRef.current) {
+            clearInterval(countdownIntervalRef.current);
+            countdownIntervalRef.current = null;
+          }
           return 0;
         }
         return prev - 1;
@@ -189,7 +198,10 @@ function ChatWidget({
 
     // Establecer nuevo timeout para envío
     const newTimeout = setTimeout(() => {
-      clearInterval(countdownInterval);
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
       setBufferCountdown(0);
       // Usar la referencia para obtener el buffer actual
       if (messageBufferRef.current.length > 0) {

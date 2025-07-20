@@ -609,7 +609,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           enableAudio: data.enableAudio,
           enableFileUpload: data.enableFileUpload,
           assistantIconUrl: data.assistantIconUrl,
-          customColor: data.customColor
+          customColor: data.customColor,
+          enableMessageBuffer: data.enableMessageBuffer,
+          bufferDelaySeconds: data.bufferDelaySeconds
         },
         theme: data.theme,
         position: data.position,
