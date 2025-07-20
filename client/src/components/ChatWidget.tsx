@@ -6,6 +6,7 @@ interface Message {
   text: string;
   sender: 'user' | 'bot';
   timestamp: Date;
+  isLog?: boolean;
 }
 
 interface Assistant {
@@ -288,7 +289,8 @@ function ChatWidget({
           id: (Date.now() + 1).toString(),
           text: `📋 Log de análisis: "${transcribedText}"`,
           sender: 'bot',
-          timestamp: new Date()
+          timestamp: new Date(),
+          isLog: true
         };
         setMessages(prev => [...prev, analysisLog]);
       } else {
@@ -404,7 +406,8 @@ function ChatWidget({
           id: (Date.now() + 1).toString(),
           text: `📋 Log de análisis: "${processedContent}"`,
           sender: 'bot',
-          timestamp: new Date()
+          timestamp: new Date(),
+          isLog: true
         };
         setMessages(prev => [...prev, analysisLog]);
       } else {
@@ -693,7 +696,11 @@ function ChatWidget({
                         <span className="text-xs text-gray-500">{assistantSubtext}</span>
                       </div>
                     </div>
-                    <div className="text-gray-800 text-sm leading-relaxed">
+                    <div className={`leading-relaxed ${
+                      message.isLog 
+                        ? 'text-gray-500 text-xs italic' 
+                        : 'text-gray-800 text-sm'
+                    }`}>
                       {message.text}
                     </div>
                   </div>
