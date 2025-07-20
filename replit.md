@@ -18,6 +18,11 @@ Preferred communication style: Simple, everyday language.
 - **Real Mode Optimization**: In production mode, users only see confirmation messages while processed content is sent directly to webhooks
 - **File Type Detection**: Automatic routing of different file types to appropriate AI processing endpoints
 - **Error Handling**: Comprehensive error handling for multimedia processing with user-friendly feedback messages
+- **Message Buffer System**: Implemented intelligent message buffering that groups consecutive user messages before sending to webhooks
+- **Context Preservation**: Messages are buffered for 5 seconds (configurable) to capture complete conversations instead of fragmented messages
+- **Multimedia Integration**: Audio transcriptions and image analyses are automatically included in conversation context
+- **Visual Feedback**: Added buffer indicator in preview mode showing message count and countdown timer
+- **Smart Cleanup**: Temporary message buffer is automatically cleared after sending to optimize memory usage
 
 ### Widget Functionality Enhancement (July 19, 2025)
 - **Configuration Persistence Fix**: Fixed widget configuration saving to properly store all settings including audio/file upload options

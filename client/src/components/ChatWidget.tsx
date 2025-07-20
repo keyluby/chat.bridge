@@ -93,6 +93,12 @@ function ChatWidget({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sessionIdRef = useRef<string>(`session_${Math.random().toString(36).substr(2, 9)}`);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  // Sistema de Buffer de mensajes
+  const [messageBuffer, setMessageBuffer] = useState<string[]>([]);
+  const [bufferTimeout, setBufferTimeout] = useState<NodeJS.Timeout | null>(null);
+  const [bufferCountdown, setBufferCountdown] = useState<number>(0);
+  const bufferDelayMs = 5000; // 5 segundos de espera configurables
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -101,6 +107,80 @@ function ChatWidget({
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Cleanup buffer timeout on unmount
+  useEffect(() => {
+    return () => {
+      clearBufferTimeout();
+    };
+  }, []);
+
+  // Función para limpiar el buffer timeout
+  const clearBufferTimeout = () => {
+    if (bufferTimeout) {
+      clearTimeout(bufferTimeout);
+      setBufferTimeout(null);
+    }
+  };
+
+  // Función para enviar el buffer completo al webhook
+  const flushMessageBuffer = async (includeMultimedia: string[] = []) => {
+    if (messageBuffer.length === 0 && includeMultimedia.length === 0) return;
+
+    // Combinar mensajes de texto con contenido multimedia procesado
+    const allContent = [...messageBuffer, ...includeMultimedia];
+    const combinedMessage = allContent.join('\n\n');
+
+    // En modo preview, mostrar el buffer que se enviará
+    if (isPreview && allContent.length > 1) {
+      const bufferLog: Message = {
+        id: Date.now().toString(),
+        text: `📦 Buffer de mensajes enviado: ${allContent.length} elementos`,
+        sender: 'bot',
+        timestamp: new Date(),
+        isLog: true
+      };
+      setMessages(prev => [...prev, bufferLog]);
+    }
+
+    // Enviar al webhook
+    await sendMessageToWebhook(combinedMessage, 'conversation_buffer');
+
+    // Limpiar el buffer
+    setMessageBuffer([]);
+    clearBufferTimeout();
+  };
+
+  // Función para agregar mensaje al buffer
+  const addToMessageBuffer = (message: string) => {
+    setMessageBuffer(prev => [...prev, message]);
+    
+    // Cancelar timeout anterior si existe
+    clearBufferTimeout();
+
+    // Iniciar countdown visual
+    setBufferCountdown(Math.ceil(bufferDelayMs / 1000));
+    
+    // Countdown visual cada segundo
+    const countdownInterval = setInterval(() => {
+      setBufferCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(countdownInterval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    // Establecer nuevo timeout para envío
+    const newTimeout = setTimeout(() => {
+      clearInterval(countdownInterval);
+      setBufferCountdown(0);
+      flushMessageBuffer();
+    }, bufferDelayMs);
+    
+    setBufferTimeout(newTimeout);
+  };
 
   // Helper function to send messages to webhook
   const sendMessageToWebhook = async (messageContent: string, messageType: string = 'text') => {
@@ -193,11 +273,9 @@ function ChatWidget({
     setMessages(prev => [...prev, newMessage]);
     const messageContent = inputValue;
     setInputValue('');
-    setIsLoading(true);
 
-    // Send message to webhook using helper function
-    await sendMessageToWebhook(messageContent, 'text');
-    setIsLoading(false);
+    // Agregar mensaje al buffer en lugar de enviarlo inmediatamente
+    addToMessageBuffer(messageContent);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -302,8 +380,8 @@ function ChatWidget({
         ));
       }
 
-      // Enviar texto transcrito al webhook como mensaje normal
-      await sendMessageToWebhook(transcribedText, 'audio_transcription');
+      // Agregar transcripción al buffer y forzar envío inmediato
+      await flushMessageBuffer([transcribedText]);
 
     } catch (error) {
       console.error('Error processing audio:', error);
@@ -419,8 +497,8 @@ function ChatWidget({
         ));
       }
 
-      // Enviar contenido procesado al webhook
-      await sendMessageToWebhook(processedContent, 'file_analysis');
+      // Agregar análisis al buffer y forzar envío inmediato
+      await flushMessageBuffer([processedContent]);
 
     } catch (error) {
       console.error('Error processing file:', error);
@@ -756,6 +834,18 @@ function ChatWidget({
 
           <div ref={messagesEndRef} />
         </div>
+
+        {/* Buffer indicator */}
+        {messageBuffer.length > 0 && isPreview && (
+          <div className="px-4 py-2 bg-blue-50 border-t border-blue-100">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+              <span className="text-xs text-blue-600 italic">
+                {messageBuffer.length} mensaje{messageBuffer.length > 1 ? 's' : ''} en buffer, enviando en {bufferCountdown}s...
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Input area - Con opciones de archivos y audio */}
         <div className="border-t border-gray-100 p-4 bg-white">
