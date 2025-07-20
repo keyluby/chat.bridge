@@ -423,18 +423,30 @@ export default function WidgetConfig() {
       return sizes[watchedValues.size as keyof typeof sizes] || 600;
     };
 
-    // Vista previa como sitio web real
+    // Vista previa contenida en la tarjeta
     return (
       <div 
-        className="bg-gray-50 rounded-lg p-4 relative overflow-visible" 
-        style={{ minHeight: `${getMinHeight()}px` }}
+        className="bg-gray-50 rounded-lg p-6 relative overflow-hidden border border-gray-200" 
+        style={{ 
+          minHeight: `${getMinHeight()}px`,
+          maxWidth: '100%'
+        }}
       >
+        {/* Simulación de página web de fondo */}
+        <div className="absolute inset-0 bg-white rounded-lg">
+          <div className="p-4 space-y-3">
+            <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+            <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+            <div className="h-4 bg-gray-200 rounded w-2/3"></div>
+            <div className="h-20 bg-gray-100 rounded"></div>
+          </div>
+        </div>
 
-        {/* Widget flotante siempre visible */}
-        <div className={`absolute ${watchedValues.position === 'bottom-right' ? 'bottom-4 right-4' : 'bottom-4 left-4'}`}>
+        {/* Widget flotante contenido */}
+        <div className={`absolute z-10 ${watchedValues.position === 'bottom-right' ? 'bottom-6 right-6' : 'bottom-6 left-6'}`}>
           <button
             onClick={() => setWidgetExpanded(!widgetExpanded)}
-            className="w-16 h-16 rounded-full shadow-xl hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
+            className="w-14 h-14 rounded-full shadow-lg hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
             style={{ backgroundColor: primaryColor }}
             title={`${widgetExpanded ? 'Minimizar' : 'Expandir'} chat con ${selectedAssistant.name}`}
           >
@@ -442,64 +454,103 @@ export default function WidgetConfig() {
               <img 
                 src={watchedValues.assistantIconUrl} 
                 alt={selectedAssistant.name}
-                className="w-12 h-12 rounded-full object-cover"
+                className="w-10 h-10 rounded-full object-cover"
               />
             ) : watchedValues.logoUrl ? (
               <img 
                 src={watchedValues.logoUrl} 
                 alt={selectedAssistant.name}
-                className="w-12 h-12 rounded-full object-cover"
+                className="w-10 h-10 rounded-full object-cover"
               />
             ) : (
-              <MessageCircle className="w-6 h-6" />
+              <MessageCircle className="w-5 h-5" />
             )}
             {/* Indicador de estado en línea */}
-            <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
+            <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
           </button>
 
-          {/* Widget expandido */}
+          {/* Widget expandido con tamaños apropiados */}
           {widgetExpanded && (
             <div 
-              className={`absolute bottom-20 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 ${
-                watchedValues.position === 'bottom-right' ? 'right-0' : 'left-0'
+              className={`absolute bg-white rounded-lg shadow-xl border border-gray-200 z-20 ${
+                watchedValues.position === 'bottom-right' ? 'right-0 bottom-16' : 'left-0 bottom-16'
               }`}
               style={{ 
-                width: watchedValues.size === 'small' ? '320px' : 
-                       watchedValues.size === 'large' ? '448px' : '384px',
-                height: watchedValues.size === 'small' ? '450px' : 
-                        watchedValues.size === 'large' ? '600px' : '512px',
-                maxHeight: 'calc(100vh - 200px)'
+                width: watchedValues.size === 'small' ? '280px' : 
+                       watchedValues.size === 'large' ? '380px' : '320px',
+                height: watchedValues.size === 'small' ? '350px' : 
+                        watchedValues.size === 'large' ? '450px' : '400px',
+                maxWidth: 'calc(100% - 3rem)',
+                maxHeight: 'calc(100% - 6rem)'
               }}
             >
-              <ChatWidget
-                assistant={{
-                  id: selectedAssistant.id,
-                  name: selectedAssistant.name,
-                  logo: selectedAssistant.logo,
-                  n8nWebhookUrl: selectedAssistant.n8nWebhookUrl,
-                  n8nWebhookSecret: selectedAssistant.n8nWebhookSecret
-                }}
-                config={{
-                  theme: watchedValues.theme,
-                  customColor: watchedValues.customColor,
-                  position: watchedValues.position,
-                  size: watchedValues.size,
-                  welcomeMessage: watchedValues.welcomeMessage,
-                  isActive: watchedValues.isActive,
-                  poweredByText: watchedValues.poweredByText,
-                  brandName: watchedValues.brandName,
-                  showPoweredBy: watchedValues.showPoweredBy,
-                  assistantSubtext: watchedValues.assistantSubtext,
-                  logoUrl: watchedValues.logoUrl,
-                  headerBackgroundColor: watchedValues.headerBackgroundColor,
-                  headerTextColor: watchedValues.headerTextColor,
-                  enableAudio: watchedValues.enableAudio,
-                  enableFileUpload: watchedValues.enableFileUpload,
-                  assistantIconUrl: watchedValues.assistantIconUrl
-                }}
-                isPreview={true}
-                onClose={() => setWidgetExpanded(false)}
-              />
+              {/* Header del widget */}
+              <div 
+                className="p-4 text-white rounded-t-lg"
+                style={{ backgroundColor: watchedValues.headerBackgroundColor || primaryColor }}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {watchedValues.logoUrl && (
+                      <img 
+                        src={watchedValues.logoUrl} 
+                        alt="Logo"
+                        className="w-8 h-8 rounded-full object-cover"
+                      />
+                    )}
+                    <div>
+                      <h3 className="font-semibold text-sm" style={{ color: watchedValues.headerTextColor }}>
+                        {selectedAssistant.name}
+                      </h3>
+                      <p className="text-xs opacity-90" style={{ color: watchedValues.headerTextColor }}>
+                        {watchedValues.assistantSubtext}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setWidgetExpanded(false)}
+                    className="text-white hover:bg-white/20 rounded-full p-1 transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Área de mensajes */}
+              <div className="flex-1 bg-gray-50 p-4 space-y-3 overflow-y-auto" style={{ height: 'calc(100% - 120px)' }}>
+                <div className="bg-white p-3 rounded-lg shadow-sm max-w-xs">
+                  <p className="text-sm text-gray-800">{watchedValues.welcomeMessage}</p>
+                </div>
+                <div className="bg-blue-500 text-white p-3 rounded-lg shadow-sm max-w-xs ml-auto">
+                  <p className="text-sm">¡Hola! Gracias por contactarnos.</p>
+                </div>
+              </div>
+
+              {/* Input de mensaje */}
+              <div className="p-4 border-t bg-white rounded-b-lg">
+                <div className="flex items-center gap-2">
+                  <input 
+                    type="text" 
+                    placeholder="Escribe tu mensaje..." 
+                    className="flex-1 p-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    disabled
+                  />
+                  <button
+                    className="p-2 rounded-lg text-white"
+                    style={{ backgroundColor: primaryColor }}
+                    disabled
+                  >
+                    <div className="w-4 h-4 flex items-center justify-center">→</div>
+                  </button>
+                </div>
+                {watchedValues.showPoweredBy && (
+                  <div className="text-center mt-2">
+                    <p className="text-xs text-gray-500">
+                      Powered by {watchedValues.poweredByText || 'AI Assistant'}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
