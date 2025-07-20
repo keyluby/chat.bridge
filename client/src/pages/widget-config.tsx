@@ -44,7 +44,8 @@ import {
   Mic,
   Paperclip,
   Upload,
-  X
+  X,
+  Clock
 } from "lucide-react";
 
 const AGENCY_ID = 1;
@@ -67,7 +68,8 @@ const widgetConfigSchema = z.object({
   headerTextColor: z.string().default("#ffffff"),
   enableAudio: z.boolean().default(false),
   enableFileUpload: z.boolean().default(false),
-  assistantIconUrl: z.string().optional()
+  assistantIconUrl: z.string().optional(),
+  enableMessageBuffer: z.boolean().default(false)
 });
 
 type WidgetConfigData = z.infer<typeof widgetConfigSchema>;
@@ -207,7 +209,8 @@ export default function WidgetConfig() {
             headerTextColor: config.headerTextColor || '#ffffff',
             enableAudio: config.enableAudio || false,
             enableFileUpload: config.enableFileUpload || false,
-            assistantIconUrl: config.assistantIconUrl || ''
+            assistantIconUrl: config.assistantIconUrl || '',
+            enableMessageBuffer: config.enableMessageBuffer || false
           };
           
           form.reset(formData);
@@ -254,7 +257,8 @@ export default function WidgetConfig() {
           headerTextColor: data.headerTextColor,
           enableAudio: data.enableAudio,
           enableFileUpload: data.enableFileUpload,
-          assistantIconUrl: data.assistantIconUrl
+          assistantIconUrl: data.assistantIconUrl,
+          enableMessageBuffer: data.enableMessageBuffer
         }
       };
 
@@ -1124,6 +1128,41 @@ export default function WidgetConfig() {
                                 )}
                               />
                             </div>
+                          </div>
+
+                          <Separator />
+
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <MessageSquare className="h-4 w-4 text-gray-600" />
+                              <h3 className="text-sm font-medium text-gray-900">Mensajería</h3>
+                            </div>
+
+                            <FormField
+                              control={form.control}
+                              name="enableMessageBuffer"
+                              render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                  <div className="space-y-0.5">
+                                    <FormLabel className="text-sm font-medium">
+                                      Buffer de mensajes salientes
+                                    </FormLabel>
+                                    <div className="flex items-start gap-1">
+                                      <Clock className="h-3 w-3 text-gray-500 mt-0.5" />
+                                      <div className="text-xs text-gray-500">
+                                        Agrupa múltiples mensajes consecutivos antes de enviarlos
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <FormControl>
+                                    <Switch
+                                      checked={field.value}
+                                      onCheckedChange={field.onChange}
+                                    />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
                           </div>
 
                           <Separator />

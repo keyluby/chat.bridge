@@ -153,6 +153,12 @@ function ChatWidget({
 
   // Función para agregar mensaje al buffer
   const addToMessageBuffer = (message: string) => {
+    // Si el buffer está deshabilitado, enviar inmediatamente
+    if (!config.enableMessageBuffer) {
+      flushMessageBuffer([message]);
+      return;
+    }
+
     setMessageBuffer(prev => [...prev, message]);
     
     // Cancelar timeout anterior si existe
@@ -836,7 +842,7 @@ function ChatWidget({
         </div>
 
         {/* Buffer indicator */}
-        {messageBuffer.length > 0 && isPreview && (
+        {messageBuffer.length > 0 && isPreview && config.enableMessageBuffer && (
           <div className="px-4 py-2 bg-blue-50 border-t border-blue-100">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
