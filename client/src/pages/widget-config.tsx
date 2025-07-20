@@ -407,9 +407,22 @@ export default function WidgetConfig() {
       ? watchedValues.customColor 
       : themeColors[watchedValues.theme as keyof typeof themeColors] || themeColors.blue;
 
+    // Calcular altura mínima basada en el tamaño del widget
+    const getMinHeight = () => {
+      const sizes = {
+        small: 500,
+        medium: 600,
+        large: 750
+      };
+      return sizes[watchedValues.size as keyof typeof sizes] || 600;
+    };
+
     // Vista previa como sitio web real
     return (
-      <div className="bg-gray-50 rounded-lg p-4 min-h-[750px] relative overflow-visible">
+      <div 
+        className="bg-gray-50 rounded-lg p-4 relative overflow-visible" 
+        style={{ minHeight: `${getMinHeight()}px` }}
+      >
 
         {/* Widget flotante siempre visible */}
         <div className={`absolute ${watchedValues.position === 'bottom-right' ? 'bottom-4 right-4' : 'bottom-4 left-4'}`}>
