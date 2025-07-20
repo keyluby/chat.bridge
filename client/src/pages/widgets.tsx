@@ -63,7 +63,7 @@ export default function WidgetsPage() {
                 Gestiona los widgets de chat para los sitios web de tus clientes
               </p>
             </div>
-            <Link href="/widget-builder">
+            <Link href="/assistants">
               <Button className="flex items-center gap-2">
                 <Plus className="h-4 w-4" />
                 Crear Widget
@@ -171,12 +171,12 @@ export default function WidgetsPage() {
 
                     {/* Actions */}
                     <div className="flex gap-2 pt-2">
-                      <Link href={`/widget-builder/${widget.assistantId}`} className="flex-1">
+                      <Link href={`/widget/${widget.id}/configure`} className="flex-1">
                         <Button variant="outline" className="w-full bg-white bg-opacity-80 hover:bg-opacity-100">
                           Ver Configuración
                         </Button>
                       </Link>
-                      <Link href={`/widget-builder/${widget.assistantId}/embed`} className="flex-1">
+                      <Link href={`/widget/${widget.id}/configure`} className="flex-1">
                         <Button className="w-full bg-purple-600 hover:bg-purple-700 text-white">
                           Obtener Código
                         </Button>
@@ -188,7 +188,7 @@ export default function WidgetsPage() {
             ))}
 
             {/* Add Widget Card */}
-            <Link href="/widget-builder">
+            <Link href="/assistants">
               <Card className="cursor-pointer hover:shadow-lg transition-shadow duration-200 border-dashed border-2 border-gray-300 hover:border-purple-400">
                 <CardContent className="flex flex-col items-center justify-center h-full py-12">
                   <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mb-4">
@@ -211,7 +211,7 @@ export default function WidgetsPage() {
               </div>
               <h3 className="text-lg font-medium text-gray-900 mb-2">No hay widgets creados</h3>
               <p className="text-gray-600 mb-6">Crea tu primer widget para conectar con sitios web</p>
-              <Link href="/widget-builder">
+              <Link href="/assistants">
                 <Button className="flex items-center gap-2">
                   <Plus className="h-4 w-4" />
                   Crear Primer Widget
