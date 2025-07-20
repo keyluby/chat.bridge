@@ -94,9 +94,18 @@ export default function WidgetConfig() {
   const params = useParams();
   const [location, setLocation] = useLocation();
   const { toast } = useToast();
+  
+  console.log('WidgetConfig params:', params);
+  console.log('Current location:', location);
+  
+  // Handle different route patterns:
+  // /widget/:assistantId (new widget creation)
+  // /widget/:id/configure (edit existing widget)
+  const isEditMode = location.includes('/configure');
   const assistantId = params.assistantId ? parseInt(params.assistantId) : null;
-  const isEditMode = !!params.id;
-  const widgetId = params.id ? parseInt(params.id) : null;
+  const widgetId = isEditMode && params.id ? parseInt(params.id) : null;
+  
+  console.log('Edit mode:', isEditMode, 'Widget ID:', widgetId, 'Assistant ID:', assistantId);
 
   const [activeTab, setActiveTab] = useState("general");
   const [copiedCode, setCopiedCode] = useState(false);
