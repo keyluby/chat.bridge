@@ -520,7 +520,9 @@ export default function WidgetConfig() {
                   headerTextColor: watchedValues.headerTextColor,
                   enableAudio: watchedValues.enableAudio,
                   enableFileUpload: watchedValues.enableFileUpload,
-                  assistantIconUrl: watchedValues.assistantIconUrl
+                  assistantIconUrl: watchedValues.assistantIconUrl,
+                  enableMessageBuffer: watchedValues.enableMessageBuffer,
+                  bufferDelaySeconds: watchedValues.bufferDelaySeconds
                 }}
                 isPreview={true}
                 onClose={() => setWidgetExpanded(false)}
