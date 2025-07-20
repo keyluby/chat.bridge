@@ -262,8 +262,10 @@ export default function WidgetConfig() {
       return response.json();
     },
     onSuccess: (data) => {
-      queryClient.clear();
-
+      // Invalidate specific queries instead of clearing all
+      queryClient.invalidateQueries({ queryKey: [`/api/widgets/${widgetId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/assistants/${watchedValues.assistantId}/widget`] });
+      
       toast({
         title: isEditMode ? "Widget actualizado" : "Widget creado",
         description: isEditMode 
@@ -271,12 +273,8 @@ export default function WidgetConfig() {
           : "El widget ha sido creado exitosamente."
       });
 
-      // Navigate back to assistant configuration
-      if (selectedAssistant) {
-        setLocation(`/assistant/${selectedAssistant.id}/configure`);
-      } else {
-        setLocation('/assistants');
-      }
+      // Don't navigate away immediately, let user see the changes
+      console.log('Widget saved successfully:', data);
     },
     onError: (error) => {
       toast({
@@ -290,6 +288,7 @@ export default function WidgetConfig() {
   
 
   const handleSubmit = (data: WidgetConfigData) => {
+    console.log('Submitting widget data:', data);
     saveWidget.mutate(data);
   };
 
@@ -426,8 +425,8 @@ export default function WidgetConfig() {
     // Vista previa como sitio web real
     return (
       <div 
-        className="bg-gray-50 rounded-lg p-4 relative overflow-hidden" 
-        style={{ height: '600px', maxHeight: '600px' }}
+        className="bg-gray-50 rounded-lg p-8 relative overflow-visible" 
+        style={{ height: '800px', minHeight: '800px', width: '100%' }}
       >
         {/* Mock website content */}
         <div className="space-y-4 mb-8">
@@ -555,9 +554,9 @@ export default function WidgetConfig() {
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
           {/* Configuration Panel */}
-          <div>
+          <div className="xl:col-span-2">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -1228,6 +1227,18 @@ export default function WidgetConfig() {
                       >
                         Cancelar
                       </Button>
+                      {isEditMode && (
+                        <Button 
+                          type="button"
+                          variant="outline"
+                          disabled={saveWidget.isPending}
+                          className="flex items-center gap-2"
+                          onClick={() => handleSubmit(form.getValues())}
+                        >
+                          <Save className="h-4 w-4" />
+                          {saveWidget.isPending ? 'Guardando...' : 'Guardar Cambios'}
+                        </Button>
+                      )}
                       <Button 
                         type="submit"
                         disabled={saveWidget.isPending}
@@ -1244,9 +1255,15 @@ export default function WidgetConfig() {
           </div>
 
           {/* Preview Panel */}
-          <div className="sticky top-8 self-start max-h-[calc(100vh-100px)] overflow-hidden">
-            <Card>
-              <CardContent className="p-1">
+          <div className="sticky top-8 self-start">
+            <Card className="w-full min-w-[600px]">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Monitor className="h-5 w-5" />
+                  Vista Previa del Widget
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6">
                 <WidgetPreview />
               </CardContent>
             </Card>
