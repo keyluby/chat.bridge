@@ -258,9 +258,20 @@ function ChatWidget({
       setMessages(prev => [...prev, audioMessage]);
 
       setTimeout(() => {
-        const botResponse: Message = {
+        // En modo preview, simular análisis de audio para mostrar cómo funcionaría
+        const simulatedTranscription = "Transcripción simulada: Hola, este es un mensaje de audio de prueba";
+        
+        const analysisLog: Message = {
           id: (Date.now() + 1).toString(),
-          text: 'He recibido tu mensaje de audio. En modo real se transcribiría automáticamente.',
+          text: `📋 Log de análisis (solo vista previa): "${simulatedTranscription}"`,
+          sender: 'bot',
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, analysisLog]);
+        
+        const botResponse: Message = {
+          id: (Date.now() + 2).toString(),
+          text: 'En modo real, la transcripción se enviaría directamente al webhook N8N sin mostrarse aquí.',
           sender: 'bot',
           timestamp: new Date()
         };
@@ -297,10 +308,10 @@ function ChatWidget({
       const result = await response.json();
       const transcribedText = result.transcription.text;
 
-      // Actualizar mensaje con transcripción
+      // Actualizar mensaje de procesamiento
       setMessages(prev => prev.map(msg => 
         msg.id === processingMessage.id 
-          ? { ...msg, text: `🎤 Audio transcrito: "${transcribedText}"` }
+          ? { ...msg, text: `🎤 Audio procesado y enviado` }
           : msg
       ));
 
@@ -354,14 +365,32 @@ function ChatWidget({
       setMessages(prev => [...prev, fileMessage]);
 
       setTimeout(() => {
-        const botResponse: Message = {
+        // En modo preview, simular análisis según tipo de archivo para mostrar cómo funcionaría
+        let simulatedAnalysis = "";
+        if (file.type.startsWith('image/')) {
+          simulatedAnalysis = "Imagen analizada: Una captura de pantalla de una aplicación web con un chat widget azul. Objetos detectados: botones, texto, interfaz de usuario";
+        } else if (file.type.startsWith('audio/')) {
+          simulatedAnalysis = "Audio transcrito: Hola, este es un archivo de audio de prueba";
+        } else {
+          simulatedAnalysis = "Documento analizado: Contenido de texto extraído del archivo";
+        }
+        
+        const analysisLog: Message = {
           id: (Date.now() + 1).toString(),
-          text: 'He recibido tu archivo. En modo real se analizaría automáticamente.',
+          text: `📋 Log de análisis (solo vista previa): "${simulatedAnalysis}"`,
+          sender: 'bot',
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, analysisLog]);
+        
+        const botResponse: Message = {
+          id: (Date.now() + 2).toString(),
+          text: 'En modo real, este análisis se enviaría directamente al webhook N8N sin mostrarse aquí.',
           sender: 'bot',
           timestamp: new Date()
         };
         setMessages(prev => [...prev, botResponse]);
-      }, 1000);
+      }, 1500);
       
       event.target.value = '';
       return;
@@ -407,21 +436,21 @@ function ChatWidget({
       // Procesar resultado según tipo
       if (file.type.startsWith('image/')) {
         const { analysis } = result;
-        processedContent = `🖼️ Imagen analizada: "${analysis.description}". Objetos detectados: ${analysis.objects.join(', ')}`;
+        processedContent = `Imagen analizada: "${analysis.description}". Objetos detectados: ${analysis.objects.join(', ')}`;
         if (analysis.text) {
           processedContent += `. Texto en imagen: "${analysis.text}"`;
         }
       } else if (file.type.startsWith('audio/')) {
         const { transcription } = result;
-        processedContent = `🎵 Audio transcrito: "${transcription.text}"`;
+        processedContent = transcription.text;
       } else {
-        processedContent = `📄 Documento analizado: ${result.analysis}`;
+        processedContent = result.analysis;
       }
 
-      // Actualizar mensaje con resultado del análisis
+      // Actualizar mensaje indicando que se procesó
       setMessages(prev => prev.map(msg => 
         msg.id === processingMessage.id 
-          ? { ...msg, text: processedContent }
+          ? { ...msg, text: `📎 Archivo procesado y enviado: ${file.name}` }
           : msg
       ));
 
