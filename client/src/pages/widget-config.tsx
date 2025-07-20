@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertWidgetSchema } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
+import { MessageCircle } from "lucide-react";
 import { 
   Bot, 
   Save, 
@@ -30,7 +31,6 @@ import {
   Code,
   Eye,
   MessageSquare,
-  MessageCircle,
   Smartphone,
   Tablet,
   Laptop,
