@@ -389,7 +389,7 @@ export default function WidgetConfig() {
   const WidgetPreview = () => {
     // El widget siempre debe estar expandido por defecto
     // Solo se minimiza cuando el usuario hace clic explícitamente
-    const [isWidgetOpen, setIsWidgetOpen] = useState(true);
+    const [widgetExpanded, setWidgetExpanded] = useState(true);
 
     if (!selectedAssistant) {
       return (
@@ -426,9 +426,16 @@ export default function WidgetConfig() {
     // Vista previa como sitio web real
     return (
       <div 
-        className="bg-gray-50 rounded-lg p-4 relative overflow-visible" 
-        style={{ minHeight: `${getMinHeight()}px` }}
+        className="bg-gray-50 rounded-lg p-4 relative overflow-hidden" 
+        style={{ height: '600px', maxHeight: '600px' }}
       >
+        {/* Mock website content */}
+        <div className="space-y-4 mb-8">
+          <div className="h-6 bg-gray-200 rounded w-1/2"></div>
+          <div className="h-3 bg-gray-200 rounded w-3/4"></div>
+          <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+          <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+        </div>
 
         {/* Widget flotante siempre visible */}
         <div className={`absolute ${watchedValues.position === 'bottom-right' ? 'bottom-4 right-4' : 'bottom-4 left-4'}`}>
@@ -468,7 +475,7 @@ export default function WidgetConfig() {
                        watchedValues.size === 'large' ? '448px' : '384px',
                 height: watchedValues.size === 'small' ? '450px' : 
                         watchedValues.size === 'large' ? '600px' : '512px',
-                maxHeight: 'calc(100vh - 200px)'
+                maxHeight: '500px'
               }}
             >
               <ChatWidget
@@ -1237,7 +1244,7 @@ export default function WidgetConfig() {
           </div>
 
           {/* Preview Panel */}
-          <div className="sticky top-8 self-start">
+          <div className="sticky top-8 self-start max-h-[calc(100vh-100px)] overflow-hidden">
             <Card>
               <CardContent className="p-1">
                 <WidgetPreview />
