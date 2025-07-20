@@ -62,6 +62,7 @@ export default function AssistantConfig() {
   const [showSecret, setShowSecret] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
   const [testMessage, setTestMessage] = useState("Hola, este es un mensaje de prueba desde ChatBridge");
+  const [lastSavedTimestamp, setLastSavedTimestamp] = useState<number>(0);
   const [webhookTestResult, setWebhookTestResult] = useState<{
     success: boolean | null;
     response: string | null;
@@ -127,6 +128,13 @@ export default function AssistantConfig() {
     }
   }, [existingAssistant, isEditMode, form]);
 
+  // Force refresh assistant data after successful save
+  useEffect(() => {
+    if (isEditMode && assistantId && lastSavedTimestamp > 0) {
+      queryClient.refetchQueries({ queryKey: [`/api/assistants/${assistantId}`] });
+    }
+  }, [isEditMode, assistantId, lastSavedTimestamp, queryClient]);
+
   // Fetch existing widget for this assistant
   const { data: existingWidget } = useQuery({
     queryKey: [`/api/assistants/${assistantId}/widget`],
@@ -160,9 +168,12 @@ export default function AssistantConfig() {
       return result;
     },
     onSuccess: (data) => {
-      // Clear all cache to force refresh
-      queryClient.clear();
-
+      // Update the cache with the new data immediately
+      queryClient.setQueryData([`/api/assistants/${assistantId}`], data);
+      
+      // Force a timestamp update to trigger form refresh
+      setLastSavedTimestamp(Date.now());
+      
       toast({
         title: isEditMode ? "Asistente actualizado" : "Asistente creado",
         description: isEditMode 
@@ -170,8 +181,10 @@ export default function AssistantConfig() {
           : "El asistente ha sido creado exitosamente."
       });
 
-      // Navigate to assistants page
-      setLocation('/assistants');
+      // Don't navigate away in edit mode, keep user on the same page
+      if (!isEditMode) {
+        setLocation('/assistants');
+      }
     },
     onError: (error) => {
       console.error('Error saving assistant:', error);
