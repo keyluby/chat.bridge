@@ -268,9 +268,27 @@ export default function AssistantConfig() {
           error: null
         });
 
+        // Mark webhook as verified in the backend if we have an assistant ID
+        if (assistantId) {
+          try {
+            await apiRequest(`/api/assistants/${assistantId}/validate-webhook`, {
+              method: 'POST',
+              body: JSON.stringify({
+                testMessage,
+                webhookUrl
+              })
+            });
+            
+            // Refresh assistant data to get updated verification status
+            queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}`] });
+          } catch (verifyError) {
+            console.warn('Failed to mark webhook as verified:', verifyError);
+          }
+        }
+
         toast({
-          title: "Prueba exitosa",
-          description: "El webhook respondió correctamente.",
+          title: "Webhook verificado",
+          description: "El webhook respondió correctamente y ha sido marcado como verificado.",
         });
       } else {
         const errorText = await response.text();
@@ -686,12 +704,32 @@ export default function AssistantConfig() {
                       <span className="text-sm font-medium">{selectedClient.name}</span>
                     </div>
                   )}
+                  {existingAssistant && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-600">Webhook:</span>
+                      {existingAssistant.webhookVerified && 
+                       existingAssistant.lastVerifiedWebhookUrl === form.watch('n8nWebhookUrl') ? (
+                        <Badge variant="default" className="bg-green-600">
+                          Verificado
+                        </Badge>
+                      ) : existingAssistant.webhookVerified && 
+                              existingAssistant.lastVerifiedWebhookUrl !== form.watch('n8nWebhookUrl') ? (
+                        <Badge variant="secondary" className="bg-yellow-600 text-white">
+                          Requiere verificación
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">
+                          No verificado
+                        </Badge>
+                      )}
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
 
-            {/* Widget Configuration Card - Only show after successful webhook test */}
-            {existingAssistant && webhookTestResult?.success && (
+            {/* Widget Configuration Card - Show if webhook is verified or just tested successfully */}
+            {existingAssistant && (existingAssistant.webhookVerified || webhookTestResult?.success) && (
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2">
@@ -703,9 +741,22 @@ export default function AssistantConfig() {
                   <div className="space-y-4">
                     <div className="flex items-center gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
                       <CheckCircle className="h-4 w-4 text-green-600" />
-                      <p className="text-sm text-green-800">
-                        ✓ Webhook verificado. Ahora puede configurar el widget de chat.
-                      </p>
+                      <div className="flex-1">
+                        <p className="text-sm text-green-800 font-medium">
+                          ✓ Webhook verificado
+                        </p>
+                        {existingAssistant.webhookVerified && existingAssistant.webhookVerifiedAt && (
+                          <p className="text-xs text-green-600 mt-1">
+                            Verificado el {new Date(existingAssistant.webhookVerifiedAt).toLocaleDateString('es-ES', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     
                     <p className="text-sm text-gray-600">

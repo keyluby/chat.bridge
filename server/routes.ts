@@ -362,6 +362,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('Updating assistant:', assistantId, 'with data:', updates);
       console.log('Updates clientId type:', typeof updates.clientId);
 
+      // Check if webhook URL has changed - if so, reset verification
+      if (updates.n8nWebhookUrl) {
+        const existingAssistant = await storage.getAssistant(assistantId);
+        if (existingAssistant && existingAssistant.n8nWebhookUrl !== updates.n8nWebhookUrl) {
+          // URL changed - reset verification status
+          updates.webhookVerified = false;
+          updates.lastVerifiedWebhookUrl = null;
+          updates.webhookVerifiedAt = null;
+        }
+      }
+
       // Validate the update data using a partial schema
       const updateSchema = insertAssistantSchema.partial().omit({ createdAt: true });
       const validatedUpdates = updateSchema.parse(updates);
@@ -374,6 +385,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error updating assistant:', error);
       res.status(500).json({ message: 'Failed to update assistant', error: error.message });
+    }
+  });
+
+  // Validate webhook and mark as verified
+  app.post('/api/assistants/:id/validate-webhook', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.id);
+      const { testMessage, webhookUrl } = req.body;
+
+      if (!webhookUrl) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "Webhook URL is required" 
+        });
+      }
+
+      // Send test message to webhook
+      const webhookResponse = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: testMessage || "Test message from ChatBridge",
+          test: true,
+          assistantId: assistantId,
+          timestamp: new Date().toISOString()
+        })
+      });
+
+      if (!webhookResponse.ok) {
+        return res.status(400).json({
+          success: false,
+          message: `Webhook returned ${webhookResponse.status}: ${webhookResponse.statusText}`
+        });
+      }
+
+      const responseText = await webhookResponse.text();
+
+      // Mark webhook as verified in database
+      await storage.updateAssistant(assistantId, {
+        webhookVerified: true,
+        lastVerifiedWebhookUrl: webhookUrl,
+        webhookVerifiedAt: new Date()
+      });
+
+      res.json({
+        success: true,
+        response: responseText,
+        message: "Webhook verified successfully"
+      });
+
+    } catch (error) {
+      console.error('Error validating webhook:', error);
+      res.status(400).json({
+        success: false,
+        message: `Connection error: ${error.message}`
+      });
     }
   });
 
