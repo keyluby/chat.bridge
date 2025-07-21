@@ -63,7 +63,7 @@ const upload = multer({
         file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
       cb(null, true);
     } else {
-      cb(new Error('File type not supported'), false);
+      cb(new Error('File type not supported'));
     }
   }
 });
@@ -205,7 +205,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(assistant);
     } catch (error) {
       console.error('Error creating assistant:', error);
-      res.status(400).json({ message: "Invalid assistant data", error: error.message });
+      res.status(400).json({ message: "Invalid assistant data", error: error instanceof Error ? error.message : error });
     }
   });
 
@@ -341,11 +341,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         welcomeMessage: data.welcomeMessage,
         size: data.size,
         isActive: data.isActive,
-        enableMessageBuffer: data.enableMessageBuffer || false,
-        bufferDelaySeconds: data.bufferDelaySeconds || 5,
-        enableHumanizedResponses: data.enableHumanizedResponses || false,
-        responseDelaySeconds: data.responseDelaySeconds || 2,
-        maxResponseMessages: data.maxResponseMessages || 4
+        enableMessageBuffer: data.enableMessageBuffer ?? false,
+        bufferDelaySeconds: data.bufferDelaySeconds ?? 5,
+        enableHumanizedResponses: data.enableHumanizedResponses ?? false,
+        responseDelaySeconds: data.responseDelaySeconds ?? 2,
+        maxResponseMessages: data.maxResponseMessages ?? 4
       };
 
       console.log('Updating widget with complete data:', updateData);
@@ -355,12 +355,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(updatedWidget);
     } catch (error) {
       console.error("Error updating widget:", error);
-      res.status(400).json({ message: "Invalid widget configuration", error: error.message });
+      res.status(400).json({ message: "Invalid widget configuration", error: error instanceof Error ? error.message : error });
     }
   });
 
   // Update assistant (PATCH and PUT)
-  const updateAssistantHandler = async (req, res) => {
+  const updateAssistantHandler = async (req: any, res: any) => {
     try {
       const assistantId = parseInt(req.params.id);
       const updates = req.body;
@@ -373,9 +373,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const existingAssistant = await storage.getAssistant(assistantId);
         if (existingAssistant && existingAssistant.n8nWebhookUrl !== updates.n8nWebhookUrl) {
           // URL changed - reset verification status
-          updates.webhookVerified = false;
-          updates.lastVerifiedWebhookUrl = null;
-          updates.webhookVerifiedAt = null;
+          (updates as any).webhookVerified = false;
+          (updates as any).lastVerifiedWebhookUrl = null;
+          (updates as any).webhookVerifiedAt = null;
         }
       }
 
@@ -390,7 +390,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(assistant);
     } catch (error) {
       console.error('Error updating assistant:', error);
-      res.status(500).json({ message: 'Failed to update assistant', error: error.message });
+      res.status(500).json({ message: 'Failed to update assistant', error: error instanceof Error ? error.message : error });
     }
   };
   
@@ -443,7 +443,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('Error validating webhook:', error);
       res.status(400).json({
         success: false,
-        message: `Error updating verification status: ${error.message}`
+        message: `Error updating verification status: ${error instanceof Error ? error.message : error}`
       });
     }
   });
@@ -592,7 +592,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (conversationId) {
         // Find conversation by ID - method needs to be implemented in storage
         const allConversations = await storage.getAllConversations();
-        conversation = allConversations.find(c => c.id === conversationId);
+        conversation = allConversations.find((c: any) => c.id === conversationId);
       } else {
         conversation = await storage.getConversationBySessionId(assistantId, sessionId);
       }
@@ -689,19 +689,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const widgetData = { 
         ...data, 
         embedCode,
+        theme: (data.theme ?? 'blue') as 'blue' | 'green' | 'orange' | 'purple' | 'custom',
         // Ensure all humanized response fields are included
-        enableMessageBuffer: data.enableMessageBuffer || false,
-        bufferDelaySeconds: data.bufferDelaySeconds || 5,
-        enableHumanizedResponses: data.enableHumanizedResponses || false,
-        responseDelaySeconds: data.responseDelaySeconds || 2,
-        maxResponseMessages: data.maxResponseMessages || 4
+        enableMessageBuffer: data.enableMessageBuffer ?? false,
+        bufferDelaySeconds: data.bufferDelaySeconds ?? 5,
+        enableHumanizedResponses: data.enableHumanizedResponses ?? false,
+        responseDelaySeconds: data.responseDelaySeconds ?? 2,
+        maxResponseMessages: data.maxResponseMessages ?? 4
       };
 
       const widget = await storage.createWidget(widgetData);
       res.json(widget);
     } catch (error) {
       console.error('Widget creation error:', error);
-      res.status(400).json({ message: "Invalid widget data", error: error.message || error });
+      res.status(400).json({ message: "Invalid widget data", error: error instanceof Error ? error.message : error });
     }
   });
 

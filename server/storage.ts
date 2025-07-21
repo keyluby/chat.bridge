@@ -32,7 +32,7 @@ interface IStorage {
   createWidget(widget: InsertWidget & { embedCode: string }): Promise<Widget>;
   getWidget(id: number): Promise<Widget | undefined>;
   getWidgetByAssistant(assistantId: number): Promise<Widget | undefined>;
-  updateWidget(id: number, updates: Partial<Widget>): Promise<Widget>;
+  updateWidget(id: number, updates: Partial<Widget>): Promise<Widget | null>;
 
   // Conversation methods
   createConversation(conversation: InsertConversation): Promise<Conversation>;
@@ -43,6 +43,7 @@ interface IStorage {
   // Message methods
   createMessage(message: InsertMessage): Promise<Message>;
   getMessagesByConversation(conversationId: number): Promise<Message[]>;
+  getAllConversations(): Promise<Conversation[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -391,6 +392,13 @@ export class DatabaseStorage implements IStorage {
       .from(messages)
       .where(eq(messages.conversationId, conversationId))
       .orderBy(messages.timestamp);
+  }
+
+  async getAllConversations(): Promise<Conversation[]> {
+    return await db
+      .select()
+      .from(conversations)
+      .orderBy(desc(conversations.startedAt));
   }
 
 
