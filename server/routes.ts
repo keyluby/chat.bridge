@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
+import { n8nService } from "./n8nService";
 import { db } from "./db";
 import { 
   agencies, clients, assistants, widgets, conversations, messages,
@@ -515,6 +516,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error deleting assistant:', error);
       res.status(500).json({ message: 'Failed to delete assistant' });
+    }
+  });
+
+  // Sync real conversations from N8N
+  app.post("/api/assistants/:id/sync-n8n-conversations", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.id);
+      
+      // Get the assistant to retrieve webhook URL
+      const assistant = await db.select().from(assistants).where(eq(assistants.id, assistantId)).limit(1);
+      if (!assistant.length) {
+        return res.status(404).json({ error: "Assistant not found" });
+      }
+
+      const webhookUrl = assistant[0].n8nWebhookUrl;
+      if (!webhookUrl) {
+        return res.status(400).json({ error: "No N8N webhook URL configured for this assistant" });
+      }
+
+      console.log(`Starting N8N conversation sync for assistant ${assistantId} with webhook: ${webhookUrl}`);
+      
+      // Sync conversations from N8N
+      const syncedCount = await n8nService.syncConversationsToDatabase(assistantId, webhookUrl);
+      
+      res.json({ 
+        success: true, 
+        message: `Successfully synced ${syncedCount} conversations from N8N`,
+        syncedConversations: syncedCount
+      });
+    } catch (error) {
+      console.error("Error syncing N8N conversations:", error);
+      res.status(500).json({ 
+        error: "Failed to sync conversations from N8N",
+        details: error instanceof Error ? error.message : String(error)
+      });
     }
   });
 

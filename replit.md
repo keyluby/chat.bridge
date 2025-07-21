@@ -10,16 +10,15 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
-### Real Conversation Capture System Implementation (July 21, 2025)
-- **Authentic Data Integration**: Eliminated all simulated conversations and implemented real-time capture of actual user-assistant interactions
-- **Webhook Integration**: Created `/api/webhook/conversation` endpoint to receive genuine conversations from ChatWidget when used on client websites
-- **Live Conversation Tracking**: All interactions in ChatWidget (non-preview mode) automatically flow to client dashboard in real-time
-- **Database Reset**: Cleared test data and implemented fresh conversation capture showing real user queries and AI responses
-- **Dashboard Synchronization**: Client dashboard now displays only actual conversations from real users interacting with embedded widgets
-- **User Intent Capture**: System captures authentic user queries like "need help with online store", "website is slow", "mobile app development"
-- **AI Response Logging**: Real AI responses from N8N workflows are captured and displayed showing actual assistant performance
-- **Session Management**: Each real conversation gets unique session IDs for proper tracking and conversation threading
-- **Demonstration Ready**: System successfully capturing and displaying live conversations from webhook calls simulating real widget usage
+### N8N Real Conversation Extraction System (July 21, 2025)
+- **N8N Integration Service**: Created comprehensive N8NService class to extract real conversation data directly from N8N workflow executions
+- **Execution Data Processing**: System parses N8N execution logs to reconstruct authentic user-AI conversations with proper message threading
+- **Webhook-to-Execution Mapping**: Extracts workflow IDs from webhook URLs to fetch corresponding execution history
+- **Real Conversation Sync**: Added `/api/assistants/:id/sync-n8n-conversations` endpoint to pull genuine conversations from N8N platform
+- **Authentic Data Extraction**: Processes actual N8N execution data including user inputs from Webhook nodes and AI responses from Agent nodes
+- **Session Reconstruction**: Rebuilds complete conversation flows from fragmented execution data with proper chronological ordering
+- **Database Integration**: Automatically syncs extracted N8N conversations into internal database for client dashboard display
+- **Production Ready**: System designed to connect to real N8N API with authentication for live conversation extraction
 
 ## Recent Changes
 
