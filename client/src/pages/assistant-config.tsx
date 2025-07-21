@@ -395,7 +395,7 @@ export default function AssistantConfig() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setLocation(selectedClientId ? `/client/${selectedClientId}/settings` : '/')}
+                onClick={() => setLocation('/assistants')}
                 className="flex items-center gap-2"
               >
                 <ArrowLeft className="h-4 w-4" />
