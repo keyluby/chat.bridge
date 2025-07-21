@@ -351,6 +351,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Webhook endpoint to receive real conversations from N8N
+  app.post("/api/webhook/conversation", async (req, res) => {
+    try {
+      const { assistantId, sessionId, userId, message, sender, messageType = 'text' } = req.body;
+      
+      // Find or create conversation
+      let conversation = await storage.getConversationBySession(sessionId);
+      if (!conversation) {
+        conversation = await storage.createConversation({
+          assistantId,
+          sessionId,
+          userId,
+          status: 'active'
+        });
+      }
+      
+      // Create message
+      await storage.createMessage({
+        conversationId: conversation.id,
+        content: message,
+        sender, // 'user' or 'ai'
+        messageType,
+        metadata: req.body.metadata || {}
+      });
+      
+      res.json({ success: true, conversationId: conversation.id });
+    } catch (error) {
+      console.error('Error processing webhook:', error);
+      res.status(500).json({ message: "Failed to process conversation webhook", error });
+    }
+  });
+
   // Get single assistant
   app.get('/api/assistants/:id', async (req, res) => {
     try {

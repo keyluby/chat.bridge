@@ -34,6 +34,9 @@ interface IStorage {
   getConversationsByClient(clientId: number): Promise<any[]>;
   getConversationWithMessages(conversationId: number): Promise<any | null>;
   updateConversation(conversationId: number, updates: any): Promise<any>;
+  getConversationBySession(sessionId: string): Promise<any | null>;
+  createConversation(conversation: any): Promise<any>;
+  createMessage(message: any): Promise<any>;
 
   // Widget methods
   createWidget(widget: InsertWidget & { embedCode: string }): Promise<Widget>;
@@ -420,6 +423,45 @@ export class DatabaseStorage implements IStorage {
       .returning();
     
     return updatedConversations[0];
+  }
+
+  async getConversationBySession(sessionId: string): Promise<any | null> {
+    const result = await db
+      .select()
+      .from(conversations)
+      .where(eq(conversations.sessionId, sessionId))
+      .limit(1);
+    
+    return result[0] || null;
+  }
+
+  async createConversation(conversation: any): Promise<any> {
+    const [newConversation] = await db
+      .insert(conversations)
+      .values({
+        assistantId: conversation.assistantId,
+        sessionId: conversation.sessionId,
+        userId: conversation.userId,
+        status: conversation.status || 'active'
+      })
+      .returning();
+    
+    return newConversation;
+  }
+
+  async createMessage(message: any): Promise<any> {
+    const [newMessage] = await db
+      .insert(messages)
+      .values({
+        conversationId: message.conversationId,
+        content: message.content,
+        sender: message.sender,
+        messageType: message.messageType || 'text',
+        metadata: message.metadata ? JSON.stringify(message.metadata) : undefined
+      })
+      .returning();
+    
+    return newMessage;
   }
 
   // Widget methods
