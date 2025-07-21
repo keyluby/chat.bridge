@@ -34,7 +34,7 @@ export default function AssistantsPage() {
       return response.json();
     },
     staleTime: 0,
-    cacheTime: 0
+    gcTime: 0
   });
 
   // Toggle assistant status mutation
@@ -144,7 +144,7 @@ export default function AssistantsPage() {
                   <div>
                     <p className="text-sm text-gray-600">Asistentes Activos</p>
                     <p className="text-2xl font-bold text-gray-900">
-                      {assistants.filter(a => a.isActive).length}
+                      {assistants.filter((a: any) => a.isActive).length}
                     </p>
                   </div>
                 </div>
@@ -160,7 +160,7 @@ export default function AssistantsPage() {
                   <div>
                     <p className="text-sm text-gray-600">Clientes Conectados</p>
                     <p className="text-2xl font-bold text-gray-900">
-                      {clients.filter(c => c.assistants.length > 0).length}
+                      {assistants.filter((a: any) => a.clientId).length}
                     </p>
                   </div>
                 </div>
@@ -170,7 +170,7 @@ export default function AssistantsPage() {
 
           {/* Assistants Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {assistants.map((assistant) => (
+            {assistants.map((assistant: any) => (
               <Card key={assistant.id} className="hover:shadow-lg transition-shadow duration-200 bg-gradient-to-br from-green-50 to-blue-50 border border-gray-200 rounded-2xl">
                 <CardContent className="p-6">
                   <div className="space-y-4">
