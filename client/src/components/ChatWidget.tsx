@@ -95,6 +95,7 @@ function ChatWidget({
   ]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sessionIdRef = useRef<string>(`session_${Math.random().toString(36).substr(2, 9)}`);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -317,12 +318,21 @@ function ChatWidget({
       if (response.ok) {
         const data = await response.json();
         const { messages } = data;
+        const delayMs = (config.responseDelaySeconds || 2) * 1000;
         
-        // Send each message with a delay
+        // Send each message with a delay and typing indicator
         for (let i = 0; i < messages.length; i++) {
-          const delay = i * (config.responseDelaySeconds || 2) * 1000;
+          // Show typing indicator before each message (except the first one)
+          if (i > 0) {
+            setTimeout(() => {
+              setIsTyping(true);
+            }, (i - 1) * delayMs + 500); // Show typing slightly before the delay ends
+          }
           
+          // Send the actual message
           setTimeout(() => {
+            setIsTyping(false); // Hide typing indicator
+            
             const botResponse: Message = {
               id: `${Date.now()}_${i}`,
               text: messages[i],
@@ -336,7 +346,7 @@ function ChatWidget({
             if (isPreview) {
               console.log(`Humanized message ${i + 1}/${messages.length}:`, messages[i]);
             }
-          }, delay);
+          }, i * delayMs);
         }
       } else {
         throw new Error('Failed to split response');
@@ -345,6 +355,7 @@ function ChatWidget({
       console.error('Error sending humanized response:', error);
       
       // Fallback: send original message
+      setIsTyping(false);
       const botResponse: Message = {
         id: (Date.now() + 1).toString(),
         text: botMessage || 'Respuesta recibida del webhook',
@@ -922,6 +933,40 @@ function ChatWidget({
                     <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
                   </div>
                   <span>Escribiendo...</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Typing indicator for humanized responses */}
+          {isTyping && (
+            <div className="flex items-start gap-3">
+              <div 
+                className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-medium flex-shrink-0"
+                style={{ 
+                  backgroundColor: config.assistantIconUrl ? 'transparent' : primaryColor,
+                  backgroundImage: config.assistantIconUrl ? `url(${config.assistantIconUrl})` : 'none',
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center'
+                }}
+              >
+                {!config.assistantIconUrl && assistantName.charAt(0)}
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-medium text-gray-900 text-sm">{assistantName}</span>
+                  <div className="flex items-center gap-1">
+                    <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                    <span className="text-xs text-gray-500">{assistantSubtext}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 text-gray-500 text-sm">
+                  <div className="flex gap-1">
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                  </div>
+                  <span>escribiendo...</span>
                 </div>
               </div>
             </div>
