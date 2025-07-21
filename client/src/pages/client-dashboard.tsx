@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { useEffect } from "react";
 import { useLocation } from "wouter";
-import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw, Bot } from "lucide-react";
+import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw, Bot, ChevronDown, ChevronRight, User } from "lucide-react";
 import { useState } from "react";
 import ClientSidebar from "@/components/ClientSidebar";
 import { Button } from "@/components/ui/button";
@@ -68,6 +68,34 @@ export default function ClientDashboard() {
 
   // Show sync status
   const [isSyncing, setIsSyncing] = useState(false);
+  
+  // State for expanded conversations
+  const [expandedConversations, setExpandedConversations] = useState<Set<string>>(new Set());
+
+  // Toggle conversation expansion
+  const toggleConversation = (conversationId: string) => {
+    const newExpanded = new Set(expandedConversations);
+    if (newExpanded.has(conversationId)) {
+      newExpanded.delete(conversationId);
+    } else {
+      newExpanded.add(conversationId);
+    }
+    setExpandedConversations(newExpanded);
+  };
+
+  // Helper function to format message content
+  const formatMessageContent = (content: string) => {
+    if (!content) return 'Sin contenido';
+    
+    // Split by line breaks and filter empty lines
+    const lines = content.split('\n').filter(line => line.trim());
+    
+    return lines.map((line, index) => (
+      <div key={index} className="mb-1">
+        {line.trim()}
+      </div>
+    ));
+  };
 
   const syncN8NConversations = async () => {
     if (isSyncing) return; // Prevent multiple syncs
@@ -362,34 +390,100 @@ export default function ClientDashboard() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {conversations.slice(0, 10).map((conversation: any) => (
-                    <div 
-                      key={conversation.id} 
-                      className="p-4 border border-gray-200 rounded-lg hover:shadow-sm transition-shadow"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{conversation.assistantName}</span>
-                          <span className={`px-2 py-1 text-xs rounded-full ${
-                            conversation.status === 'active' 
-                              ? 'bg-green-100 text-green-800'
-                              : 'bg-gray-100 text-gray-600'
-                          }`}>
-                            {conversation.status}
-                          </span>
+                  {conversations.slice(0, 10).map((conversation: any) => {
+                    const isExpanded = expandedConversations.has(conversation.id);
+                    return (
+                      <div 
+                        key={conversation.id} 
+                        className="border border-gray-200 rounded-lg hover:shadow-sm transition-shadow"
+                      >
+                        {/* Conversation Header */}
+                        <div 
+                          className="p-4 cursor-pointer"
+                          onClick={() => toggleConversation(conversation.id)}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              {isExpanded ? 
+                                <ChevronDown className="h-4 w-4 text-gray-400" /> : 
+                                <ChevronRight className="h-4 w-4 text-gray-400" />
+                              }
+                              <span className="font-medium">{conversation.assistantName}</span>
+                              <span className={`px-2 py-1 text-xs rounded-full ${
+                                conversation.status === 'active' 
+                                  ? 'bg-green-100 text-green-800'
+                                  : 'bg-gray-100 text-gray-600'
+                              }`}>
+                                {conversation.status}
+                              </span>
+                            </div>
+                            <span className="text-sm text-gray-500">
+                              {conversation.messageCount} mensajes
+                            </span>
+                          </div>
+                          <p className="text-sm text-gray-600">
+                            Sesión: {conversation.sessionId}
+                          </p>
+                          <p className="text-xs text-gray-400">
+                            {new Date(conversation.startedAt).toLocaleString()}
+                          </p>
                         </div>
-                        <span className="text-sm text-gray-500">
-                          {conversation.messageCount} mensajes
-                        </span>
+
+                        {/* Expanded Messages */}
+                        {isExpanded && (
+                          <div className="border-t border-gray-100 bg-gray-50 p-4 max-h-96 overflow-y-auto">
+                            <div className="space-y-3">
+                              {conversation.messages && conversation.messages.length > 0 ? (
+                                conversation.messages.map((message: any, index: number) => (
+                                  <div 
+                                    key={index}
+                                    className={`flex gap-3 ${
+                                      message.sender === 'user' ? 'justify-end' : 'justify-start'
+                                    }`}
+                                  >
+                                    {message.sender === 'ai' && (
+                                      <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                                        <Bot className="h-4 w-4 text-blue-600" />
+                                      </div>
+                                    )}
+                                    
+                                    <div className={`max-w-md p-3 rounded-lg ${
+                                      message.sender === 'user' 
+                                        ? 'bg-blue-500 text-white' 
+                                        : 'bg-white text-gray-800 border border-gray-200'
+                                    }`}>
+                                      <div className="text-sm">
+                                        {formatMessageContent(message.content)}
+                                      </div>
+                                      {message.timestamp && (
+                                        <div className={`text-xs mt-1 ${
+                                          message.sender === 'user' 
+                                            ? 'text-blue-100' 
+                                            : 'text-gray-500'
+                                        }`}>
+                                          {new Date(message.timestamp).toLocaleTimeString()}
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    {message.sender === 'user' && (
+                                      <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                                        <User className="h-4 w-4 text-gray-600" />
+                                      </div>
+                                    )}
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="text-center text-gray-500 py-4">
+                                  No hay mensajes en esta conversación
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <p className="text-sm text-gray-600">
-                        Sesión: {conversation.sessionId}
-                      </p>
-                      <p className="text-xs text-gray-400">
-                        {new Date(conversation.startedAt).toLocaleString()}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                   
                   {conversations.length > 10 && (
                     <div className="text-center pt-4">
