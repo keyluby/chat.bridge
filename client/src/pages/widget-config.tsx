@@ -143,7 +143,10 @@ export default function WidgetConfig() {
       enableFileUpload: false,
       assistantIconUrl: "",
       enableMessageBuffer: false,
-      bufferDelaySeconds: 5
+      bufferDelaySeconds: 5,
+      enableHumanizedResponses: false,
+      responseDelaySeconds: 2,
+      maxResponseMessages: 4
     }
   });
 
@@ -219,7 +222,10 @@ export default function WidgetConfig() {
         enableFileUpload: config.enableFileUpload || false,
         assistantIconUrl: config.assistantIconUrl || '',
         enableMessageBuffer: config.enableMessageBuffer || false,
-        bufferDelaySeconds: config.bufferDelaySeconds || 5
+        bufferDelaySeconds: config.bufferDelaySeconds || 5,
+        enableHumanizedResponses: config.enableHumanizedResponses || false,
+        responseDelaySeconds: config.responseDelaySeconds || 2,
+        maxResponseMessages: config.maxResponseMessages || 4
       };
 
       console.log('Updating form with loaded data:', formData);
