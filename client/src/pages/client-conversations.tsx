@@ -46,11 +46,15 @@ export default function ClientConversations() {
     enabled: !!client?.agencyId
   });
 
-  // Fetch conversations
-  const { data: conversations, isLoading: conversationsLoading } = useQuery({
+  // Fetch conversations with messages
+  const { data: conversationsData, isLoading: conversationsLoading } = useQuery({
     queryKey: ['/api/clients', clientId, 'conversations'],
-    enabled: !!clientId
+    enabled: !!clientId,
+    refetchInterval: 5000 // Real-time updates
   });
+
+  // Fetch detailed conversation data with messages
+  const conversations = conversationsData || [];
 
   if (!clientSession) {
     return null; // Will redirect
@@ -193,7 +197,18 @@ export default function ClientConversations() {
                       selectedConversation?.id === conversation.id ? 'bg-blue-50 border-r-2' : ''
                     }`}
                     style={selectedConversation?.id === conversation.id ? { borderRightColor: primaryColor } : {}}
-                    onClick={() => setSelectedConversation(conversation)}
+                    onClick={async () => {
+                      try {
+                        const response = await fetch(`/api/conversations/${conversation.id}`);
+                        if (response.ok) {
+                          const fullConversation = await response.json();
+                          setSelectedConversation(fullConversation);
+                        }
+                      } catch (error) {
+                        console.error('Error fetching conversation details:', error);
+                        setSelectedConversation(conversation);
+                      }
+                    }}
                   >
                     <div className="flex items-start justify-between mb-2">
                       <div className="flex items-center gap-2">
@@ -218,7 +233,10 @@ export default function ClientConversations() {
                     </div>
                     
                     <p className="text-sm text-gray-600 mb-2">
-                      {getLastMessage(conversation.messages)}
+                      {conversation.messages && conversation.messages.length > 0 
+                        ? conversation.messages[conversation.messages.length - 1]?.content || 'Sin mensajes'
+                        : 'Sin mensajes'
+                      }
                     </p>
                     
                     <div className="flex items-center justify-between text-xs text-gray-500">
@@ -271,7 +289,7 @@ export default function ClientConversations() {
                 {selectedConversation.messages && selectedConversation.messages.length > 0 ? (
                   selectedConversation.messages.map((message: any, index: number) => (
                     <div
-                      key={index}
+                      key={message.id || index}
                       className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                     >
                       <div
