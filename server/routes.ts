@@ -940,14 +940,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/clients/:clientId/sync-n8n-conversations", async (req, res) => {
     try {
       const clientId = parseInt(req.params.clientId);
+      console.log(`🔄 Starting N8N sync for client ${clientId}`);
       
       // Get client and agency for N8N credentials
       const client = await storage.getClient(clientId);
       if (!client) {
+        console.log(`❌ Client ${clientId} not found`);
         return res.status(404).json({ error: "Client not found" });
       }
 
       const agency = await storage.getAgency(client.agencyId);
+      console.log(`📋 Agency: ${agency?.name}, N8N configured: ${agency?.n8nApiKey ? 'Yes' : 'No'}`);
       
       // Get all assistants for this client
       const clientAssistants = await db
@@ -955,35 +958,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .from(assistants)
         .where(eq(assistants.clientId, clientId));
 
+      console.log(`🤖 Found ${clientAssistants.length} assistants for client`);
+
       if (clientAssistants.length === 0) {
         return res.json({ success: true, message: "No assistants found for this client", syncedConversations: 0 });
       }
 
       let totalSynced = 0;
+      let processedAssistants = 0;
 
       // Sync conversations for each assistant with N8N webhook
       for (const assistant of clientAssistants) {
+        console.log(`\n📡 Processing assistant: ${assistant.name}`);
+        console.log(`   Webhook URL: ${assistant.n8nWebhookUrl || 'Not configured'}`);
+        
         if (assistant.n8nWebhookUrl) {
-          console.log(`Syncing conversations for assistant ${assistant.name} with webhook: ${assistant.n8nWebhookUrl}`);
-          
           // Extract workflow ID from webhook URL
           const workflowId = extractWorkflowIdFromWebhook(assistant.n8nWebhookUrl);
+          console.log(`   Workflow ID: ${workflowId}`);
+          
           if (workflowId) {
-            // Initialize N8N service with agency-specific credentials
-            const n8nServiceInstance = new N8NService(agency?.n8nApiKey, agency?.n8nBaseUrl);
-            const syncedCount = await n8nServiceInstance.syncConversationsToDatabase(workflowId, assistant.id);
-            totalSynced += syncedCount;
+            try {
+              // Initialize N8N service with agency-specific credentials
+              const n8nServiceInstance = new N8NService(agency?.n8nApiKey, agency?.n8nBaseUrl);
+              const syncedCount = await n8nServiceInstance.syncConversationsToDatabase(workflowId, assistant.id);
+              totalSynced += syncedCount;
+              processedAssistants++;
+              console.log(`   ✅ Synced ${syncedCount} conversations for ${assistant.name}`);
+            } catch (assistantError) {
+              console.error(`   ❌ Error syncing assistant ${assistant.name}:`, assistantError);
+            }
+          } else {
+            console.log(`   ⚠️ Could not extract workflow ID from webhook URL`);
           }
+        } else {
+          console.log(`   ⚠️ No N8N webhook configured for ${assistant.name}`);
         }
       }
       
+      console.log(`\n🎉 Sync complete! Processed ${processedAssistants}/${clientAssistants.length} assistants, synced ${totalSynced} conversations`);
+      
       res.json({ 
         success: true, 
-        message: `Successfully synced ${totalSynced} conversations from N8N`,
-        syncedConversations: totalSynced
+        message: `Processed ${processedAssistants} assistants and synced ${totalSynced} conversations from N8N`,
+        syncedConversations: totalSynced,
+        processedAssistants,
+        totalAssistants: clientAssistants.length
       });
     } catch (error) {
-      console.error("Error syncing N8N conversations for client:", error);
+      console.error("❌ Error syncing N8N conversations for client:", error);
       res.status(500).json({ 
         error: "Failed to sync conversations from N8N",
         details: error instanceof Error ? error.message : String(error)

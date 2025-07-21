@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { useEffect } from "react";
 import { useLocation } from "wouter";
-import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw } from "lucide-react";
+import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw, Bot } from "lucide-react";
+import { useState } from "react";
 import ClientSidebar from "@/components/ClientSidebar";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast"
@@ -44,7 +45,7 @@ export default function ClientDashboard() {
     enabled: !!clientId
   });
 
-  const { data: conversations = [], refetch: refetchConversations } = useQuery({
+  const { data: conversations = [], refetch: refetchConversations, isLoading: conversationsLoading } = useQuery({
     queryKey: ['/api/clients', clientId, 'conversations'],
     queryFn: async () => {
       const response = await fetch(`/api/clients/${clientId}/conversations`);
@@ -54,11 +55,27 @@ export default function ClientDashboard() {
       return response.json();
     },
     enabled: !!clientId,
-    refetchInterval: 5000 // Refetch every 5 seconds
+    refetchInterval: 10000 // Refetch every 10 seconds
   });
 
+  // Auto-sync N8N conversations when component mounts
+  useEffect(() => {
+    if (clientId && assistants?.length > 0) {
+      // Auto sync conversations when the dashboard loads
+      syncN8NConversations();
+    }
+  }, [clientId, assistants]);
+
+  // Show sync status
+  const [isSyncing, setIsSyncing] = useState(false);
+
   const syncN8NConversations = async () => {
+    if (isSyncing) return; // Prevent multiple syncs
+    
+    setIsSyncing(true);
     try {
+      console.log('🔄 Starting N8N conversation sync for client:', clientId);
+      
       const response = await fetch(`/api/clients/${clientId}/sync-n8n-conversations`, {
         method: 'POST',
         headers: {
@@ -67,24 +84,32 @@ export default function ClientDashboard() {
       });
 
       const result = await response.json();
+      console.log('✅ Sync result:', result);
 
       if (result.success) {
         toast({
-          title: "Conversaciones sincronizadas",
-          description: result.message,
+          title: "✅ Conversaciones sincronizadas",
+          description: `${result.syncedConversations} conversaciones encontradas desde N8N`,
         });
-        // Refresh conversations after sync
-        refetchConversations();
+        // Force refresh conversations after sync
+        await refetchConversations();
       } else {
-        throw new Error(result.error || 'Error al sincronizar conversaciones');
+        console.error('❌ Sync failed:', result);
+        toast({
+          title: "⚠️ Sincronización completada",
+          description: result.error || 'Revisa que tus asistentes tengan webhooks de N8N configurados',
+          variant: "destructive",
+        });
       }
     } catch (error) {
-      console.error('Error syncing N8N conversations:', error);
+      console.error('❌ Error syncing N8N conversations:', error);
       toast({
-        title: "Error",
-        description: "No se pudieron sincronizar las conversaciones de N8N",
+        title: "❌ Error de conexión",
+        description: "No se pudo conectar con el servicio de N8N. Verifica la configuración.",
         variant: "destructive",
       });
+    } finally {
+      setIsSyncing(false);
     }
   };
 
@@ -183,9 +208,13 @@ export default function ClientDashboard() {
                   Gestiona las conversaciones y rendimiento de tus asistentes IA
                 </p>
               </div>
-              <Button onClick={syncN8NConversations} className="flex items-center gap-2">
-                <RefreshCw className="h-4 w-4" />
-                Sincronizar N8N
+              <Button 
+                onClick={syncN8NConversations} 
+                disabled={isSyncing}
+                className="flex items-center gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                {isSyncing ? 'Sincronizando...' : 'Sincronizar N8N'}
               </Button>
             </div>
 
@@ -295,6 +324,82 @@ export default function ClientDashboard() {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Real Conversations from N8N */}
+            <div className="bg-white rounded-xl border border-gray-100 p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-bold" style={{ color: textColor }}>
+                  Conversaciones Reales ({conversations.length})
+                </h2>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-gray-500">
+                    {conversationsLoading ? 'Cargando...' : `Última actualización: ${new Date().toLocaleTimeString()}`}
+                  </span>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    onClick={syncN8NConversations}
+                    disabled={isSyncing}
+                  >
+                    <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin' : ''}`} />
+                  </Button>
+                </div>
+              </div>
+              
+              {conversations.length === 0 ? (
+                <div className="text-center py-8">
+                  <MessageCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">
+                    No hay conversaciones
+                  </h3>
+                  <p className="text-gray-500 mb-4">
+                    Las conversaciones aparecerán aquí cuando los usuarios interactúen con tus asistentes.
+                  </p>
+                  <Button onClick={syncN8NConversations} disabled={isSyncing}>
+                    {isSyncing ? 'Sincronizando...' : 'Buscar Conversaciones'}
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {conversations.slice(0, 10).map((conversation: any) => (
+                    <div 
+                      key={conversation.id} 
+                      className="p-4 border border-gray-200 rounded-lg hover:shadow-sm transition-shadow"
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{conversation.assistantName}</span>
+                          <span className={`px-2 py-1 text-xs rounded-full ${
+                            conversation.status === 'active' 
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-gray-100 text-gray-600'
+                          }`}>
+                            {conversation.status}
+                          </span>
+                        </div>
+                        <span className="text-sm text-gray-500">
+                          {conversation.messageCount} mensajes
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-600">
+                        Sesión: {conversation.sessionId}
+                      </p>
+                      <p className="text-xs text-gray-400">
+                        {new Date(conversation.startedAt).toLocaleString()}
+                      </p>
+                    </div>
+                  ))}
+                  
+                  {conversations.length > 10 && (
+                    <div className="text-center pt-4">
+                      <p className="text-sm text-gray-500">
+                        Mostrando 10 de {conversations.length} conversaciones
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Assistants Performance */}
