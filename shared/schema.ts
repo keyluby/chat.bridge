@@ -51,6 +51,13 @@ export const widgets = pgTable("widgets", {
   welcomeMessage: text("welcome_message").default("Hi! How can I help you today?").notNull(),
   size: varchar("size", { length: 50 }).default("medium").notNull(),
   isActive: boolean("is_active").default(true).notNull(),
+  // Message buffer settings
+  enableMessageBuffer: boolean("enable_message_buffer").default(false).notNull(),
+  bufferDelaySeconds: integer("buffer_delay_seconds").default(5).notNull(),
+  // Humanized responses settings
+  enableHumanizedResponses: boolean("enable_humanized_responses").default(false).notNull(),
+  responseDelaySeconds: integer("response_delay_seconds").default(2).notNull(),
+  maxResponseMessages: integer("max_response_messages").default(4).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -158,7 +165,10 @@ export const insertWidgetSchema = createInsertSchema(widgets).omit({
   assistantIconUrl: z.string().optional(),
   customColor: z.string().optional(),
   enableMessageBuffer: z.boolean().default(false),
-  bufferDelaySeconds: z.number().min(3).max(30).default(5)
+  bufferDelaySeconds: z.number().min(3).max(30).default(5),
+  enableHumanizedResponses: z.boolean().default(false),
+  responseDelaySeconds: z.number().min(1).max(10).default(2),
+  maxResponseMessages: z.number().min(1).max(6).default(4)
 });
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
@@ -220,7 +230,10 @@ export const widgetConfigSchema = z.object({
   enableFileUpload: z.boolean().default(false),
   assistantIconUrl: z.string().optional(),
   enableMessageBuffer: z.boolean().default(false),
-  bufferDelaySeconds: z.number().min(3).max(30).default(5)
+  bufferDelaySeconds: z.number().min(3).max(30).default(5),
+  enableHumanizedResponses: z.boolean().default(false),
+  responseDelaySeconds: z.number().min(1).max(10).default(2),
+  maxResponseMessages: z.number().min(1).max(6).default(4)
 });
 
 export type WebhookMessage = z.infer<typeof webhookMessageSchema>;

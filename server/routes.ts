@@ -21,7 +21,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
 import express from "express";
-import { analyzeImage, transcribeAudio, analyzeDocument } from "./ai-services";
+import { analyzeImage, transcribeAudio, analyzeDocument, splitResponseIntoHumanMessages } from "./ai-services";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -569,7 +569,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let conversation;
       if (conversationId) {
-        conversation = await storage.getConversation(conversationId);
+        // Find conversation by ID - method needs to be implemented in storage
+        const allConversations = await storage.getAllConversations();
+        conversation = allConversations.find(c => c.id === conversationId);
       } else {
         conversation = await storage.getConversationBySessionId(assistantId, sessionId);
       }
@@ -757,6 +759,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Split response into humanized messages endpoint
+  app.post('/api/multimedia/split-response', async (req, res) => {
+    try {
+      const { response, maxMessages } = req.body;
+      
+      if (!response || typeof response !== 'string') {
+        return res.status(400).json({ message: 'Response is required' });
+      }
+
+      const result = await splitResponseIntoHumanMessages(response, maxMessages || 4);
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error splitting response:", error);
+      res.status(500).json({ 
+        message: "Error al dividir la respuesta",
+        error: error instanceof Error ? error.message : "Error desconocido"
+      });
+    }
+  });
+
   // Widget image upload endpoint
   app.post('/api/widgets/upload-image', upload.single('image'), (req, res) => {
     try {
@@ -813,7 +836,9 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     purple: '#9C27B0'
   };
 
-  const primaryColor = config.primaryColor || themeColors[config.theme] || themeColors.blue;
+  const primaryColor = (config as any).customColor || 
+    (config.theme !== 'custom' ? themeColors[config.theme as keyof typeof themeColors] : undefined) || 
+    themeColors.blue;
 
   return `
 <style>

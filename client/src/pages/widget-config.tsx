@@ -45,7 +45,8 @@ import {
   Paperclip,
   Upload,
   X,
-  Clock
+  Clock,
+  Users
 } from "lucide-react";
 
 const AGENCY_ID = 1;
@@ -70,7 +71,10 @@ const widgetConfigSchema = z.object({
   enableFileUpload: z.boolean().default(false),
   assistantIconUrl: z.string().optional(),
   enableMessageBuffer: z.boolean().default(false),
-  bufferDelaySeconds: z.number().min(3).max(30).default(5)
+  bufferDelaySeconds: z.number().min(3).max(30).default(5),
+  enableHumanizedResponses: z.boolean().default(false),
+  responseDelaySeconds: z.number().min(1).max(10).default(2),
+  maxResponseMessages: z.number().min(1).max(6).default(4)
 });
 
 type WidgetConfigData = z.infer<typeof widgetConfigSchema>;
@@ -257,7 +261,10 @@ export default function WidgetConfig() {
             enableFileUpload: config.enableFileUpload || false,
             assistantIconUrl: config.assistantIconUrl || '',
             enableMessageBuffer: config.enableMessageBuffer || false,
-            bufferDelaySeconds: config.bufferDelaySeconds || 5
+            bufferDelaySeconds: config.bufferDelaySeconds || 5,
+            enableHumanizedResponses: config.enableHumanizedResponses || false,
+            responseDelaySeconds: config.responseDelaySeconds || 2,
+            maxResponseMessages: config.maxResponseMessages || 4
           };
           
           console.log('Assistant widget form data to set:', formData);
@@ -593,7 +600,10 @@ export default function WidgetConfig() {
                   enableFileUpload: watchedValues.enableFileUpload,
                   assistantIconUrl: watchedValues.assistantIconUrl,
                   enableMessageBuffer: watchedValues.enableMessageBuffer,
-                  bufferDelaySeconds: watchedValues.bufferDelaySeconds
+                  bufferDelaySeconds: watchedValues.bufferDelaySeconds,
+                  enableHumanizedResponses: watchedValues.enableHumanizedResponses,
+                  responseDelaySeconds: watchedValues.responseDelaySeconds,
+                  maxResponseMessages: watchedValues.maxResponseMessages
                 }}
                 isPreview={true}
                 onClose={() => setWidgetExpanded(false)}
@@ -1309,6 +1319,101 @@ export default function WidgetConfig() {
                                   </FormItem>
                                 )}
                               />
+                            )}
+                          </div>
+
+                          <Separator />
+
+                          {/* Humanized Responses Section */}
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <MessageSquare className="h-4 w-4 text-gray-600" />
+                              <h3 className="text-sm font-medium text-gray-900">Respuestas Humanizadas</h3>
+                            </div>
+
+                            <FormField
+                              control={form.control}
+                              name="enableHumanizedResponses"
+                              render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                  <div className="space-y-0.5">
+                                    <FormLabel className="text-sm font-medium">
+                                      Respuestas humanizadas
+                                    </FormLabel>
+                                    <div className="flex items-start gap-1">
+                                      <Users className="h-3 w-3 text-gray-500 mt-0.5" />
+                                      <div className="text-xs text-gray-500">
+                                        Divide las respuestas largas en múltiples mensajes para simular conversación humana
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <FormControl>
+                                    <Switch
+                                      checked={field.value}
+                                      onCheckedChange={field.onChange}
+                                    />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+
+                            {/* Response delay configuration */}
+                            {watchedValues.enableHumanizedResponses && (
+                              <>
+                                <FormField
+                                  control={form.control}
+                                  name="responseDelaySeconds"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Intervalo entre mensajes (segundos)</FormLabel>
+                                      <div className="flex items-center gap-3">
+                                        <FormControl>
+                                          <Input
+                                            type="number"
+                                            min={1}
+                                            max={10}
+                                            value={field.value}
+                                            onChange={(e) => field.onChange(parseInt(e.target.value) || 2)}
+                                            className="w-20"
+                                          />
+                                        </FormControl>
+                                        <div className="text-xs text-gray-500 flex-1">
+                                          Tiempo de espera entre cada mensaje para simular escritura humana.
+                                          Mínimo 1 segundo, máximo 10 segundos.
+                                        </div>
+                                      </div>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+
+                                <FormField
+                                  control={form.control}
+                                  name="maxResponseMessages"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Máximo de mensajes por respuesta</FormLabel>
+                                      <div className="flex items-center gap-3">
+                                        <FormControl>
+                                          <Input
+                                            type="number"
+                                            min={1}
+                                            max={6}
+                                            value={field.value}
+                                            onChange={(e) => field.onChange(parseInt(e.target.value) || 4)}
+                                            className="w-20"
+                                          />
+                                        </FormControl>
+                                        <div className="text-xs text-gray-500 flex-1">
+                                          Número máximo de mensajes en que se puede dividir una respuesta.
+                                          Mínimo 1, máximo 6 mensajes.
+                                        </div>
+                                      </div>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              </>
                             )}
                           </div>
 

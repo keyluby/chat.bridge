@@ -104,8 +104,8 @@ export async function transcribeAudio(audioBuffer: Buffer, originalName: string)
     
     return {
       text: transcription.text,
-      duration: transcription.duration || undefined,
-      language: transcription.language || undefined
+      duration: 0, // Duration not available in current API response
+      language: 'auto-detected', // Language detection automatic
     };
   } catch (error) {
     console.error('Error transcribing audio:', error);
@@ -145,5 +145,66 @@ Proporciona un resumen que incluya:
   } catch (error) {
     console.error('Error analyzing document:', error);
     throw new Error('Failed to analyze document');
+  }
+}
+
+export interface HumanizedResponse {
+  messages: string[];
+  totalMessages: number;
+}
+
+/**
+ * Split a long AI response into multiple shorter, more human-like messages
+ */
+export async function splitResponseIntoHumanMessages(
+  response: string, 
+  maxMessages: number = 4
+): Promise<HumanizedResponse> {
+  try {
+    const response_completion = await openai.chat.completions.create({
+      model: "gpt-4o", // the newest OpenAI model is "gpt-4o"
+      messages: [
+        {
+          role: "system",
+          content: `Eres un experto en comunicación humana. Tu tarea es dividir respuestas largas de IA en mensajes más cortos y naturales, como lo haría una persona real en una conversación de chat.
+
+Reglas importantes:
+1. Divide la respuesta en máximo ${maxMessages} mensajes
+2. Cada mensaje debe ser una oración o pensamiento completo
+3. Mantén el orden lógico y flujo natural
+4. Los mensajes deben sonar como una conversación humana real
+5. Si la respuesta es corta (1-2 oraciones), devuelve solo 1 mensaje
+6. Conserva todo el contenido original, no omitas información
+
+Responde SOLO con un JSON en este formato:
+{
+  "messages": ["mensaje 1", "mensaje 2", "mensaje 3"],
+  "totalMessages": 3
+}`
+        },
+        {
+          role: "user",
+          content: `Divide esta respuesta en mensajes más humanos y naturales:
+
+"${response}"`
+        }
+      ],
+      max_tokens: 800,
+      response_format: { type: "json_object" },
+    });
+
+    const result = JSON.parse(response_completion.choices[0].message.content || '{}');
+    
+    return {
+      messages: result.messages || [response], // Fallback to original if parsing fails
+      totalMessages: result.totalMessages || 1
+    };
+  } catch (error) {
+    console.error('Error splitting response into human messages:', error);
+    // Fallback: return original message as single message
+    return {
+      messages: [response],
+      totalMessages: 1
+    };
   }
 }

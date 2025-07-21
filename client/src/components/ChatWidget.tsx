@@ -36,6 +36,9 @@ interface WidgetConfig {
   assistantIconUrl?: string;
   enableMessageBuffer?: boolean;
   bufferDelaySeconds?: number;
+  enableHumanizedResponses?: boolean;
+  responseDelaySeconds?: number;
+  maxResponseMessages?: number;
 }
 
 interface ChatWidgetProps {
@@ -269,14 +272,20 @@ function ChatWidget({
           botMessage = JSON.stringify(responseData, null, 2);
         }
 
-        const botResponse: Message = {
-          id: (Date.now() + 1).toString(),
-          text: botMessage || 'Respuesta recibida del webhook',
-          sender: 'bot',
-          timestamp: new Date()
-        };
-
-        setMessages(prev => [...prev, botResponse]);
+        // Check if humanized responses are enabled and the message is long enough to split
+        if (config.enableHumanizedResponses && botMessage && botMessage.length > 100) {
+          // Send the message to be split into humanized responses
+          sendHumanizedResponse(botMessage);
+        } else {
+          // Send as single message
+          const botResponse: Message = {
+            id: (Date.now() + 1).toString(),
+            text: botMessage || 'Respuesta recibida del webhook',
+            sender: 'bot',
+            timestamp: new Date()
+          };
+          setMessages(prev => [...prev, botResponse]);
+        }
       }
     } catch (error) {
       console.error('Error sending to webhook:', error);
@@ -287,6 +296,62 @@ function ChatWidget({
         timestamp: new Date()
       };
       setMessages(prev => [...prev, errorMessage]);
+    }
+  };
+
+  // Function to send humanized responses (split into multiple messages with delays)
+  const sendHumanizedResponse = async (botMessage: string) => {
+    try {
+      // Call the API to split the message into multiple parts
+      const response = await fetch('/api/multimedia/split-response', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          response: botMessage,
+          maxMessages: config.maxResponseMessages || 4
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const { messages } = data;
+        
+        // Send each message with a delay
+        for (let i = 0; i < messages.length; i++) {
+          const delay = i * (config.responseDelaySeconds || 2) * 1000;
+          
+          setTimeout(() => {
+            const botResponse: Message = {
+              id: `${Date.now()}_${i}`,
+              text: messages[i],
+              sender: 'bot',
+              timestamp: new Date()
+            };
+            
+            setMessages(prev => [...prev, botResponse]);
+            
+            // Add preview log if enabled
+            if (isPreview) {
+              console.log(`Humanized message ${i + 1}/${messages.length}:`, messages[i]);
+            }
+          }, delay);
+        }
+      } else {
+        throw new Error('Failed to split response');
+      }
+    } catch (error) {
+      console.error('Error sending humanized response:', error);
+      
+      // Fallback: send original message
+      const botResponse: Message = {
+        id: (Date.now() + 1).toString(),
+        text: botMessage || 'Respuesta recibida del webhook',
+        sender: 'bot',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, botResponse]);
     }
   };
 
