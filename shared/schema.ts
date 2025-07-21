@@ -29,7 +29,7 @@ export const clients = pgTable("clients", {
 
 export const assistants = pgTable("assistants", {
   id: serial("id").primaryKey(),
-  clientId: integer("client_id").references(() => clients.id).notNull(),
+  clientId: integer("client_id").references(() => clients.id),
   name: varchar("name", { length: 255 }).notNull(),
   n8nWebhookUrl: text("n8n_webhook_url"),
   n8nWebhookSecret: varchar("n8n_webhook_secret", { length: 255 }),
