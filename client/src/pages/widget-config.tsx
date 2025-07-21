@@ -1493,7 +1493,7 @@ export default function WidgetConfig() {
 
                       {/* Code Tab */}
                       <TabsContent value="codigo" className="space-y-4">
-                        <div className="space-y-4">
+                        <div className="space-y-6">
                           <div className="flex items-center gap-2">
                             <Code className="h-4 w-4 text-gray-600" />
                             <h3 className="text-sm font-medium text-gray-900">Código para Insertar</h3>
@@ -1518,6 +1518,71 @@ export default function WidgetConfig() {
                             <p className="text-xs text-gray-500">
                               Copie y pegue este código en su sitio web antes de la etiqueta &lt;/body&gt;
                             </p>
+                          </div>
+
+                          <Separator />
+
+                          {/* Public Link Section */}
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-2">
+                              <Globe className="h-4 w-4 text-blue-600" />
+                              <Label className="text-sm font-medium text-gray-900">Enlace Público del Widget</Label>
+                            </div>
+                            <p className="text-sm text-gray-600">
+                              Comparte este enlace para que otros puedan probar el widget directamente
+                            </p>
+                            <div className="relative">
+                              <Input
+                                value={`${window.location.origin}/widget-demo/${selectedAssistant?.id || 'preview'}`}
+                                readOnly
+                                className="pr-20 bg-gray-50 font-mono text-sm"
+                              />
+                              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex gap-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    const url = `${window.location.origin}/widget-demo/${selectedAssistant?.id || 'preview'}`;
+                                    copyToClipboard(url);
+                                    toast({
+                                      title: "Enlace copiado",
+                                      description: "El enlace público ha sido copiado al portapapeles."
+                                    });
+                                  }}
+                                  className="h-7 w-7 p-0"
+                                >
+                                  {copiedCode ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    const url = `${window.location.origin}/widget-demo/${selectedAssistant?.id || 'preview'}`;
+                                    window.open(url, '_blank');
+                                  }}
+                                  className="h-7 w-7 p-0"
+                                  title="Abrir en nueva ventana"
+                                >
+                                  <MessageCircle className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </div>
+                            <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
+                              <div className="flex items-start gap-2">
+                                <Info className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                                <div className="text-sm text-blue-800">
+                                  <p className="font-medium">Características del enlace público:</p>
+                                  <ul className="mt-1 space-y-1 text-xs">
+                                    <li>• Permite probar el widget sin instalación</li>
+                                    <li>• Ideal para demostrar funcionalidad a clientes</li>
+                                    <li>• Se actualiza automáticamente con los cambios de configuración</li>
+                                    <li>• Funciona con todas las funcionalidades del widget</li>
+                                  </ul>
+                                </div>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </TabsContent>
