@@ -320,15 +320,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const embedCode = generateEmbedCode(widget.assistantId, data);
-      const updatedWidget = await storage.updateWidget(id, {
-        configuration: data,
+      
+      // Prepare update data with all fields from the schema
+      const updateData = {
+        configuration: JSON.stringify(data),
         embedCode,
         theme: data.theme,
         position: data.position,
         welcomeMessage: data.welcomeMessage,
         size: data.size,
-        isActive: data.isActive
-      });
+        isActive: data.isActive,
+        enableMessageBuffer: data.enableMessageBuffer || false,
+        bufferDelaySeconds: data.bufferDelaySeconds || 5,
+        enableHumanizedResponses: data.enableHumanizedResponses || false,
+        responseDelaySeconds: data.responseDelaySeconds || 2,
+        maxResponseMessages: data.maxResponseMessages || 4
+      };
+
+      console.log('Updating widget with complete data:', updateData);
+      const updatedWidget = await storage.updateWidget(id, updateData);
 
       console.log('Widget updated successfully:', updatedWidget);
       res.json(updatedWidget);
@@ -664,8 +674,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const data = insertWidgetSchema.parse(req.body);
 
       // Generate embed code
-      const embedCode = generateEmbedCode(data.assistantId, data.configuration as WidgetConfig);
-      const widgetData = { ...data, embedCode };
+      const embedCode = generateEmbedCode(data.assistantId, data);
+      const widgetData = { 
+        ...data, 
+        embedCode,
+        // Ensure all humanized response fields are included
+        enableMessageBuffer: data.enableMessageBuffer || false,
+        bufferDelaySeconds: data.bufferDelaySeconds || 5,
+        enableHumanizedResponses: data.enableHumanizedResponses || false,
+        responseDelaySeconds: data.responseDelaySeconds || 2,
+        maxResponseMessages: data.maxResponseMessages || 4
+      };
 
       const widget = await storage.createWidget(widgetData);
       res.json(widget);

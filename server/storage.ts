@@ -249,9 +249,31 @@ export class DatabaseStorage implements IStorage {
 
   // Widget methods
   async createWidget(widget: InsertWidget & { embedCode: string }): Promise<Widget> {
+    console.log('Creating widget in storage:', widget);
+
+    // Extraer campos específicos de configuration si están presentes
+    const configData = widget.configuration as any;
+    const insertData = {
+      ...widget,
+      configuration: widget.configuration ? JSON.stringify(widget.configuration) : undefined
+    };
+
+    // Si hay datos de configuración, extraer los campos específicos para las columnas de la base de datos
+    if (configData) {
+      if (configData.enableHumanizedResponses !== undefined) {
+        insertData.enableHumanizedResponses = configData.enableHumanizedResponses;
+      }
+      if (configData.responseDelaySeconds !== undefined) {
+        insertData.responseDelaySeconds = configData.responseDelaySeconds;
+      }
+      if (configData.maxResponseMessages !== undefined) {
+        insertData.maxResponseMessages = configData.maxResponseMessages;
+      }
+    }
+
     const [newWidget] = await db
       .insert(widgets)
-      .values(widget)
+      .values(insertData)
       .returning();
     return newWidget;
   }
@@ -269,13 +291,16 @@ export class DatabaseStorage implements IStorage {
     return widget || undefined;
   }
 
-  async updateWidget(id: number, updates: Partial<Widget>): Promise<Widget> {
-    const [updatedWidget] = await db
+  async updateWidget(id: number, updates: Partial<Widget>): Promise<Widget | null> {
+    console.log('Updating widget in storage:', id, updates);
+
+    const [updated] = await db
       .update(widgets)
       .set(updates)
       .where(eq(widgets.id, id))
       .returning();
-    return updatedWidget;
+
+    return updated || null;
   }
 
   // Conversation methods
@@ -337,68 +362,7 @@ export class DatabaseStorage implements IStorage {
       .orderBy(messages.timestamp);
   }
 
-  async createWidget(data: InsertWidget): Promise<Widget> {
-    console.log('Creating widget in storage:', data);
 
-    // Extraer campos específicos de configuration si están presentes
-    const configData = data.configuration as any;
-    const insertData = {
-      ...data,
-      configuration: data.configuration ? JSON.stringify(data.configuration) : undefined
-    };
-
-    // Si hay datos de configuración, extraer los campos específicos para las columnas de la base de datos
-    if (configData) {
-      if (configData.enableHumanizedResponses !== undefined) {
-        insertData.enableHumanizedResponses = configData.enableHumanizedResponses;
-      }
-      if (configData.responseDelaySeconds !== undefined) {
-        insertData.responseDelaySeconds = configData.responseDelaySeconds;
-      }
-      if (configData.maxResponseMessages !== undefined) {
-        insertData.maxResponseMessages = configData.maxResponseMessages;
-      }
-    }
-
-    const [widget] = await db
-      .insert(widgets)
-      .values(insertData)
-      .returning();
-
-    return widget;
-  }
-
-  async updateWidget(id: number, updates: Partial<InsertWidget>): Promise<Widget | null> {
-    console.log('Updating widget in storage:', id, updates);
-
-    // Extraer campos específicos de configuration si están presentes
-    const configData = updates.configuration as any;
-    const updateData = {
-      ...updates,
-      configuration: updates.configuration ? JSON.stringify(updates.configuration) : undefined
-    };
-
-    // Si hay datos de configuración, extraer los campos específicos para las columnas de la base de datos
-    if (configData) {
-      if (configData.enableHumanizedResponses !== undefined) {
-        updateData.enableHumanizedResponses = configData.enableHumanizedResponses;
-      }
-      if (configData.responseDelaySeconds !== undefined) {
-        updateData.responseDelaySeconds = configData.responseDelaySeconds;
-      }
-      if (configData.maxResponseMessages !== undefined) {
-        updateData.maxResponseMessages = configData.maxResponseMessages;
-      }
-    }
-
-    const [updated] = await db
-      .update(widgets)
-      .set(updateData)
-      .where(eq(widgets.id, id))
-      .returning();
-
-    return updated || null;
-  }
 }
 
 export const storage = new DatabaseStorage();
