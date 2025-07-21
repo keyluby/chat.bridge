@@ -28,6 +28,12 @@ interface IStorage {
   updateAssistant(id: number, updates: Partial<Assistant>): Promise<Assistant>;
   deleteAssistant(id: number): Promise<void>;
   getAssistantsByClient(clientId: number): Promise<Assistant[]>;
+  getAssistantsByAgency(agencyId: number): Promise<any[]>;
+  
+  // Conversation methods
+  getConversationsByClient(clientId: number): Promise<any[]>;
+  getConversationWithMessages(conversationId: number): Promise<any | null>;
+  updateConversation(conversationId: number, updates: any): Promise<any>;
 
   // Widget methods
   createWidget(widget: InsertWidget & { embedCode: string }): Promise<Widget>;
@@ -267,13 +273,13 @@ export class DatabaseStorage implements IStorage {
     console.log('Getting assistants for agency', agencyId);
     
     // Get all clients for this agency
-    const agencyClients = await this.db.select()
+    const agencyClients = await db.select()
       .from(clients)
       .where(eq(clients.agencyId, agencyId));
     
     console.log('Agency clients:', agencyClients);
     
-    const clientIds = agencyClients.map(client => client.id);
+    const clientIds = agencyClients.map((client: any) => client.id);
     console.log('Client IDs:', clientIds);
     
     if (clientIds.length === 0) {
@@ -281,7 +287,7 @@ export class DatabaseStorage implements IStorage {
     }
     
     // Get all assistants for these clients with client names
-    const agencyAssistants = await this.db
+    const agencyAssistants = await db
       .select({
         id: assistants.id,
         clientId: assistants.clientId,
@@ -302,8 +308,8 @@ export class DatabaseStorage implements IStorage {
     
     // Get conversation counts for each assistant
     const assistantsWithCounts = await Promise.all(
-      agencyAssistants.map(async (assistant) => {
-        const conversationCount = await this.db
+      agencyAssistants.map(async (assistant: any) => {
+        const conversationCount = await db
           .select({ count: sql<number>`count(*)` })
           .from(conversations)
           .where(eq(conversations.assistantId, assistant.id));
@@ -322,7 +328,7 @@ export class DatabaseStorage implements IStorage {
 
   async getConversationsByClient(clientId: number): Promise<any[]> {
     // Get all assistants for this client
-    const clientAssistants = await this.db.select()
+    const clientAssistants = await db.select()
       .from(assistants)
       .where(eq(assistants.clientId, clientId));
     
@@ -330,10 +336,10 @@ export class DatabaseStorage implements IStorage {
       return [];
     }
     
-    const assistantIds = clientAssistants.map(a => a.id);
+    const assistantIds = clientAssistants.map((a: any) => a.id);
     
     // Get conversations with assistant names and message counts
-    const conversationsData = await this.db
+    const conversationsData = await db
       .select({
         id: conversations.id,
         sessionId: conversations.sessionId,
@@ -351,8 +357,8 @@ export class DatabaseStorage implements IStorage {
     
     // Get message counts for each conversation
     const conversationsWithMessages = await Promise.all(
-      conversationsData.map(async (conv) => {
-        const messageCount = await this.db
+      conversationsData.map(async (conv: any) => {
+        const messageCount = await db
           .select({ count: sql<number>`count(*)` })
           .from(messages)
           .where(eq(messages.conversationId, conv.id));
@@ -369,7 +375,7 @@ export class DatabaseStorage implements IStorage {
 
   async getConversationWithMessages(conversationId: number): Promise<any | null> {
     // Get conversation details
-    const conversationData = await this.db
+    const conversationData = await db
       .select({
         id: conversations.id,
         sessionId: conversations.sessionId,
@@ -390,7 +396,7 @@ export class DatabaseStorage implements IStorage {
     }
     
     // Get messages for this conversation
-    const conversationMessages = await this.db
+    const conversationMessages = await db
       .select()
       .from(messages)
       .where(eq(messages.conversationId, conversationId))
@@ -403,7 +409,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateConversation(conversationId: number, updates: any): Promise<any> {
-    const updatedConversations = await this.db
+    const updatedConversations = await db
       .update(conversations)
       .set({
         status: updates.status,
