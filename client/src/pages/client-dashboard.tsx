@@ -5,7 +5,7 @@ import { useLocation } from "wouter";
 import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw } from "lucide-react";
 import ClientSidebar from "@/components/ClientSidebar";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/use-toast"
+import { toast } from "@/hooks/use-toast"
 
 export default function ClientDashboard() {
   const [clientSession] = useSessionStorage("clientSession", null);
