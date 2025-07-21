@@ -5,7 +5,7 @@ import {
   type InsertConversation, type InsertMessage 
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, count } from "drizzle-orm";
+import { eq, and, desc, count, or, inArray, isNull } from "drizzle-orm";
 
 interface IStorage {
   // Agency methods
@@ -248,23 +248,34 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAssistantsByAgency(agencyId: number): Promise<Assistant[]> {
-    return await db
-      .select({
-        id: assistants.id,
-        clientId: assistants.clientId,
-        name: assistants.name,
-        n8nWebhookUrl: assistants.n8nWebhookUrl,
-        n8nWebhookSecret: assistants.n8nWebhookSecret,
-        logo: assistants.logo,
-        isActive: assistants.isActive,
-        webhookVerified: assistants.webhookVerified,
-        lastVerifiedWebhookUrl: assistants.lastVerifiedWebhookUrl,
-        webhookVerifiedAt: assistants.webhookVerifiedAt,
-        createdAt: assistants.createdAt
-      })
-      .from(assistants)
-      .leftJoin(clients, eq(assistants.clientId, clients.id))
+    console.log(`Getting assistants for agency ${agencyId}`);
+    
+    // Get all assistants that belong to clients of this agency OR have no client assigned
+    // First get client IDs for this agency
+    const agencyClients = await db
+      .select({ id: clients.id })
+      .from(clients)
       .where(eq(clients.agencyId, agencyId));
+    
+    console.log('Agency clients:', agencyClients);
+    const clientIds = agencyClients.map(c => c.id);
+    console.log('Client IDs:', clientIds);
+    
+    // Get assistants that either belong to agency clients OR have no client assigned
+    const result = await db
+      .select()
+      .from(assistants)
+      .where(
+        clientIds.length > 0 
+          ? or(
+              inArray(assistants.clientId, clientIds),
+              isNull(assistants.clientId)
+            )
+          : isNull(assistants.clientId)
+      );
+      
+    console.log('Found assistants:', result);
+    return result;
   }
 
   // Widget methods
