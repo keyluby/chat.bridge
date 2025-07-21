@@ -137,9 +137,18 @@ export default function WidgetConfig() {
       headerTextColor: "#ffffff",
       enableAudio: false,
       enableFileUpload: false,
-      assistantIconUrl: ""
+      assistantIconUrl: "",
+      enableMessageBuffer: false,
+      bufferDelaySeconds: 5
     }
   });
+
+  // Efecto para establecer el assistantId cuando se viene desde configuración
+  useEffect(() => {
+    if (assistantId && !isEditMode) {
+      form.setValue('assistantId', assistantId);
+    }
+  }, [assistantId, isEditMode, form]);
 
   // Fetch assistants for selection
   const { data: clients = [] } = useQuery({
@@ -596,8 +605,17 @@ export default function WidgetConfig() {
     );
   };
 
-  const pageTitle = isEditMode ? "Configurar Widget" : "Crear Widget";
-  const pageDescription = isEditMode ? "Modifique la configuración del widget de chat" : "Configure un nuevo widget de chat para su asistente";
+  const pageTitle = isEditMode 
+    ? "Configurar Widget" 
+    : assistantId 
+      ? `Crear Widget - ${selectedAssistant?.name || 'Asistente'}` 
+      : "Crear Widget";
+  
+  const pageDescription = isEditMode 
+    ? "Modifique la configuración del widget de chat" 
+    : assistantId 
+      ? `Configure el widget de chat para el asistente ${selectedAssistant?.name || ''}`
+      : "Configure un nuevo widget de chat para su asistente";
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -672,42 +690,66 @@ export default function WidgetConfig() {
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Asistente</FormLabel>
-                                <Select 
-                                  onValueChange={(value) => field.onChange(parseInt(value))}
-                                  value={field.value ? field.value.toString() : ''}
-                                >
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Seleccione un asistente" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {assistants.length === 0 ? (
-                                      <SelectItem value="" disabled>
-                                        No hay asistentes disponibles
-                                      </SelectItem>
-                                    ) : (
-                                      assistants.map((assistant) => (
-                                        <SelectItem key={`assistant-${assistant.id}`} value={assistant.id.toString()}>
-                                          <div className="flex items-center justify-between w-full">
-                                            <div className="flex items-center gap-2">
-                                              {assistant.logo && (
-                                                <img 
-                                                  src={assistant.logo} 
-                                                  alt={assistant.name} 
-                                                  className="w-4 h-4 rounded object-cover"
-                                                />
-                                              )}
-                                              <span>{assistant.name}</span>
-                                              <span className="text-xs text-gray-500">({assistant.clientName})</span>
-                                            </div>
-                                            <div className={`w-2 h-2 rounded-full ${assistant.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
-                                          </div>
+                                {/* Si viene desde la configuración de un asistente específico, mostrar info fija */}
+                                {assistantId && !isEditMode ? (
+                                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <div className="flex items-center justify-between">
+                                      <div className="flex items-center gap-2">
+                                        {selectedAssistant?.logo && (
+                                          <img 
+                                            src={selectedAssistant.logo} 
+                                            alt={selectedAssistant.name} 
+                                            className="w-6 h-6 rounded object-cover"
+                                          />
+                                        )}
+                                        <div>
+                                          <span className="font-medium text-blue-900">{selectedAssistant?.name}</span>
+                                          <span className="text-sm text-blue-700 ml-2">({selectedAssistant?.clientName})</span>
+                                        </div>
+                                      </div>
+                                      <div className={`w-2 h-2 rounded-full ${selectedAssistant?.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
+                                    </div>
+                                    <p className="text-xs text-blue-600 mt-1">Widget configurado para este asistente</p>
+                                  </div>
+                                ) : (
+                                  // Selector normal para otros casos
+                                  <Select 
+                                    onValueChange={(value) => field.onChange(parseInt(value))}
+                                    value={field.value ? field.value.toString() : ''}
+                                  >
+                                    <FormControl>
+                                      <SelectTrigger>
+                                        <SelectValue placeholder="Seleccione un asistente" />
+                                      </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                      {assistants.length === 0 ? (
+                                        <SelectItem value="" disabled>
+                                          No hay asistentes disponibles
                                         </SelectItem>
-                                      ))
-                                    )}
-                                  </SelectContent>
-                                </Select>
+                                      ) : (
+                                        assistants.map((assistant) => (
+                                          <SelectItem key={`assistant-${assistant.id}`} value={assistant.id.toString()}>
+                                            <div className="flex items-center justify-between w-full">
+                                              <div className="flex items-center gap-2">
+                                                {assistant.logo && (
+                                                  <img 
+                                                    src={assistant.logo} 
+                                                    alt={assistant.name} 
+                                                    className="w-4 h-4 rounded object-cover"
+                                                  />
+                                                )}
+                                                <span>{assistant.name}</span>
+                                                <span className="text-xs text-gray-500">({assistant.clientName})</span>
+                                              </div>
+                                              <div className={`w-2 h-2 rounded-full ${assistant.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
+                                            </div>
+                                          </SelectItem>
+                                        ))
+                                      )}
+                                    </SelectContent>
+                                  </Select>
+                                )}
                                 {selectedAssistant && !selectedAssistant.n8nWebhookUrl && (
                                   <Alert className="mt-2">
                                     <AlertDescription className="text-sm">
