@@ -350,17 +350,20 @@ export class DatabaseStorage implements IStorage {
       .where(inArray(conversations.assistantId, assistantIds))
       .orderBy(desc(conversations.startedAt));
 
-    // Get message counts for each conversation
+    // Get message counts and actual messages for each conversation
     const conversationsWithMessages = await Promise.all(
       conversationsData.map(async (conv: any) => {
-        const messageCount = await db
-          .select({ count: sql<number>`count(*)` })
+        // Get actual messages for this conversation
+        const conversationMessages = await db
+          .select()
           .from(messages)
-          .where(eq(messages.conversationId, conv.id));
+          .where(eq(messages.conversationId, conv.id))
+          .orderBy(asc(messages.timestamp));
 
         return {
           ...conv,
-          messageCount: messageCount[0]?.count || 0
+          messageCount: conversationMessages.length,
+          messages: conversationMessages
         };
       })
     );
