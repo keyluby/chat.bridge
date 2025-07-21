@@ -25,6 +25,9 @@ const agencyConfigSchema = z.object({
   customDomain: z.string().optional(),
   contactEmail: z.string().email("Email inválido").optional().or(z.literal("")),
   contactPhone: z.string().optional(),
+  // N8N Configuration
+  n8nApiKey: z.string().optional(),
+  n8nBaseUrl: z.string().optional(),
   // Branding colors
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Color hexadecimal válido requerido"),
   secondaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Color hexadecimal válido requerido"),
@@ -50,6 +53,8 @@ export default function AgencySettings() {
       customDomain: "",
       contactEmail: "",
       contactPhone: "",
+      n8nApiKey: "",
+      n8nBaseUrl: "https://n8n.replyhub.io",
       primaryColor: "#2563eb",
       secondaryColor: "#64748b", 
       accentColor: "#059669",
@@ -75,6 +80,8 @@ export default function AgencySettings() {
         customDomain: data.customDomain || '',
         contactEmail: data.contactEmail || '',
         contactPhone: data.contactPhone || '',
+        n8nApiKey: data.n8nApiKey || '',
+        n8nBaseUrl: data.n8nBaseUrl || 'https://n8n.replyhub.io',
         primaryColor: data.primaryColor || '#2563eb',
         secondaryColor: data.secondaryColor || '#64748b',
         accentColor: data.accentColor || '#059669',
@@ -200,18 +207,22 @@ export default function AgencySettings() {
         <div className="flex-1 overflow-auto p-6">
           <div className="max-w-4xl mx-auto">
             <Tabs defaultValue="profile" className="space-y-6">
-              <TabsList className="grid w-full grid-cols-4">
+              <TabsList className="grid w-full grid-cols-5">
                 <TabsTrigger value="profile" className="flex items-center gap-2">
                   <Building className="h-4 w-4" />
-                  Perfil de Agencia
+                  Perfil
+                </TabsTrigger>
+                <TabsTrigger value="n8n" className="flex items-center gap-2">
+                  <Globe className="h-4 w-4" />
+                  N8N API
                 </TabsTrigger>
                 <TabsTrigger value="branding" className="flex items-center gap-2">
                   <Palette className="h-4 w-4" />
-                  Marca y Colores
+                  Colores
                 </TabsTrigger>
                 <TabsTrigger value="domain" className="flex items-center gap-2">
                   <Globe className="h-4 w-4" />
-                  Dominio Personalizado
+                  Dominio
                 </TabsTrigger>
                 <TabsTrigger value="notifications" className="flex items-center gap-2">
                   <Mail className="h-4 w-4" />

@@ -537,8 +537,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`Starting N8N conversation sync for assistant ${assistantId} with webhook: ${webhookUrl}`);
       
-      // Sync conversations from N8N
-      const syncedCount = await n8nService.syncConversationsToDatabase(assistantId, webhookUrl);
+      // Get client and agency for N8N credentials
+      const client = assistant[0].clientId ? await storage.getClient(assistant[0].clientId) : null;
+      const agency = client ? await storage.getAgency(client.agencyId) : null;
+      
+      // Extract workflow ID from webhook URL
+      const workflowId = extractWorkflowIdFromWebhook(webhookUrl);
+      if (!workflowId) {
+        return res.status(400).json({ error: 'Could not extract workflow ID from webhook URL' });
+      }
+
+      // Initialize N8N service with agency-specific credentials
+      const n8nServiceInstance = new N8NService(agency?.n8nApiKey, agency?.n8nBaseUrl);
+      const syncedCount = await n8nServiceInstance.syncConversationsToDatabase(workflowId, assistantId);
       
       res.json({ 
         success: true, 

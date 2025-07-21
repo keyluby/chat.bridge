@@ -41,13 +41,15 @@ class N8NService {
   private baseUrl: string;
   private apiKey?: string;
 
-  constructor() {
-    this.baseUrl = process.env.N8N_BASE_URL?.replace(/\/$/, '') || 'https://n8n.replyhub.io';
-    this.apiKey = process.env.N8N_API_KEY;
+  constructor(agencyApiKey?: string, agencyBaseUrl?: string) {
+    // Use agency-specific credentials if provided, otherwise use environment defaults
+    this.baseUrl = agencyBaseUrl?.replace(/\/$/, '') || process.env.N8N_BASE_URL?.replace(/\/$/, '') || 'https://n8n.replyhub.io';
+    this.apiKey = agencyApiKey || process.env.N8N_API_KEY;
     
     console.log(`🔧 N8N Service initialized:`);
     console.log(`   Base URL: ${this.baseUrl}`);
     console.log(`   API Key: ${this.apiKey ? 'Configured ✅' : 'Missing ❌'}`);
+    console.log(`   Source: ${agencyApiKey ? 'Agency-specific' : 'Environment default'}`);
   }
 
   /**
@@ -92,22 +94,51 @@ class N8NService {
 
           if (response.ok) {
             const data = await response.json();
+            console.log(`📋 Raw API response:`, JSON.stringify(data, null, 2));
+            
             const executions = data.data || data.executions || data;
             
-            if (Array.isArray(executions) && executions.length > 0) {
+            if (Array.isArray(executions)) {
               console.log(`🎉 SUCCESS! Connected to real N8N API`);
-              console.log(`✅ Fetched ${executions.length} real executions from your N8N instance`);
-              return executions;
+              console.log(`✅ Found ${executions.length} executions for workflow ${workflowId}`);
+              
+              if (executions.length > 0) {
+                // Log first execution details for debugging
+                console.log(`📊 Sample execution:`, JSON.stringify(executions[0], null, 2));
+                return executions;
+              } else {
+                console.log(`⚠️ No executions found - this could mean the workflow hasn't been triggered yet`);
+                return [];
+              }
             } else {
-              console.log(`⚠️ No executions found for workflow ${workflowId}`);
+              console.log(`⚠️ Unexpected response format:`, typeof executions);
+              return [];
             }
           } else {
             const errorText = await response.text().catch(() => 'No response body');
             console.log(`❌ ${endpoint}: ${response.status} ${response.statusText}`);
+            console.log(`📋 Error details:`, errorText.substring(0, 500));
           }
         } catch (error) {
           console.log(`❌ Error connecting to ${endpoint}:`, error.message);
         }
+      }
+
+      // Si no se pudo conectar, intentar obtener la lista de workflows primero
+      console.log(`🔍 No executions found, let's try to get workflow info first...`);
+      
+      try {
+        const workflowResponse = await fetch(`${this.baseUrl}/api/v1/workflows`, {
+          method: 'GET',
+          headers
+        });
+        
+        if (workflowResponse.ok) {
+          const workflows = await workflowResponse.json();
+          console.log(`📋 Available workflows:`, JSON.stringify(workflows, null, 2));
+        }
+      } catch (error) {
+        console.log(`❌ Could not fetch workflows:`, error.message);
       }
 
       // Si no se pudo conectar a ningún endpoint
