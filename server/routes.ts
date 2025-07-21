@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { n8nService } from "./n8nService";
+import { n8nService, N8NService } from "./n8nService";
 import { db } from "./db";
 import { 
   agencies, clients, assistants, widgets, conversations, messages,
@@ -32,6 +32,24 @@ import { analyzeImage, transcribeAudio, analyzeDocument, splitResponseIntoHumanM
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Helper function to extract workflow ID from webhook URL
+function extractWorkflowIdFromWebhook(webhookUrl: string): string | null {
+  try {
+    const url = new URL(webhookUrl);
+    const pathParts = url.pathname.split('/');
+    const webhookIndex = pathParts.findIndex(part => part === 'webhook');
+    
+    if (webhookIndex !== -1 && pathParts[webhookIndex + 1]) {
+      return pathParts[webhookIndex + 1];
+    }
+    
+    return null;
+  } catch (error) {
+    console.error('Error extracting workflow ID from webhook URL:', error);
+    return null;
+  }
+}
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(__dirname, '../uploads');
@@ -915,6 +933,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching client conversations:', error);
       res.status(500).json({ message: "Failed to fetch conversations", error });
+    }
+  });
+
+  // Sync N8N conversations for client dashboard
+  app.post("/api/clients/:clientId/sync-n8n-conversations", async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      
+      // Get client and agency for N8N credentials
+      const client = await storage.getClient(clientId);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      const agency = await storage.getAgency(client.agencyId);
+      
+      // Get all assistants for this client
+      const clientAssistants = await db
+        .select()
+        .from(assistants)
+        .where(eq(assistants.clientId, clientId));
+
+      if (clientAssistants.length === 0) {
+        return res.json({ success: true, message: "No assistants found for this client", syncedConversations: 0 });
+      }
+
+      let totalSynced = 0;
+
+      // Sync conversations for each assistant with N8N webhook
+      for (const assistant of clientAssistants) {
+        if (assistant.n8nWebhookUrl) {
+          console.log(`Syncing conversations for assistant ${assistant.name} with webhook: ${assistant.n8nWebhookUrl}`);
+          
+          // Extract workflow ID from webhook URL
+          const workflowId = extractWorkflowIdFromWebhook(assistant.n8nWebhookUrl);
+          if (workflowId) {
+            // Initialize N8N service with agency-specific credentials
+            const n8nServiceInstance = new N8NService(agency?.n8nApiKey, agency?.n8nBaseUrl);
+            const syncedCount = await n8nServiceInstance.syncConversationsToDatabase(workflowId, assistant.id);
+            totalSynced += syncedCount;
+          }
+        }
+      }
+      
+      res.json({ 
+        success: true, 
+        message: `Successfully synced ${totalSynced} conversations from N8N`,
+        syncedConversations: totalSynced
+      });
+    } catch (error) {
+      console.error("Error syncing N8N conversations for client:", error);
+      res.status(500).json({ 
+        error: "Failed to sync conversations from N8N",
+        details: error instanceof Error ? error.message : String(error)
+      });
     }
   });
 

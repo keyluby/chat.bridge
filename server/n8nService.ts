@@ -405,12 +405,17 @@ class N8NService {
   /**
    * Sincroniza las conversaciones auténticas de N8N con la base de datos
    */
-  async syncConversationsToDatabase(assistantId: number, webhookUrl: string): Promise<number> {
+  async syncConversationsToDatabase(workflowId: string, assistantId: number): Promise<number> {
     try {
       console.log('🔄 Starting N8N conversation sync...');
       
-      // Obtener conversaciones auténticas de N8N
-      const n8nConversations = await this.getConversationHistory(webhookUrl);
+      // Obtener las ejecuciones del workflow
+      const executions = await this.getWorkflowExecutions(workflowId);
+      console.log('Found executions:', executions.length);
+
+      // Extraer conversaciones de las ejecuciones
+      const n8nConversations = this.extractConversationsFromExecutions(executions);
+      console.log('Extracted conversations:', n8nConversations.length);
       
       if (n8nConversations.length === 0) {
         console.log('No conversations found in N8N executions');
@@ -457,21 +462,36 @@ class N8NService {
         // Insert authentic messages from N8N execution data
         for (const message of n8nConv.messages) {
           try {
-            await db.insert(messages).values({
-              conversationId,
-              content: message.message,
-              sender: message.sender,
-              messageType: message.type,
-              metadata: JSON.stringify({ 
-                source: 'n8n_execution_sync',
-                timestamp: message.timestamp,
-                authentic_n8n_data: true,
-                execution_extracted: true
-              })
-            });
-            
-            totalMessages++;
-            console.log(`   💬 ${message.sender.toUpperCase()}: "${message.message.substring(0, 80)}..."`);
+            // Check if message already exists to avoid duplicates
+            const existingMessage = await db
+              .select()
+              .from(messages)
+              .where(
+                and(
+                  eq(messages.conversationId, conversationId),
+                  eq(messages.content, message.message),
+                  eq(messages.sender, message.sender)
+                )
+              )
+              .limit(1);
+
+            if (existingMessage.length === 0) {
+              await db.insert(messages).values({
+                conversationId,
+                content: message.message,
+                sender: message.sender,
+                messageType: message.type,
+                metadata: JSON.stringify({ 
+                  source: 'n8n_execution_sync',
+                  timestamp: message.timestamp,
+                  authentic_n8n_data: true,
+                  execution_extracted: true
+                })
+              });
+              
+              totalMessages++;
+              console.log(`   💬 ${message.sender.toUpperCase()}: "${message.message.substring(0, 80)}..."`);
+            }
           } catch (msgError) {
             console.error('Error inserting message:', msgError);
           }
@@ -493,3 +513,4 @@ class N8NService {
 }
 
 export const n8nService = new N8NService();
+export { N8NService };

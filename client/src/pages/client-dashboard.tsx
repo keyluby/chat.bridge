@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { useEffect } from "react";
 import { useLocation } from "wouter";
-import { BarChart3, MessageCircle, Bot, TrendingUp, Users, Clock } from "lucide-react";
+import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw } from "lucide-react";
 import ClientSidebar from "@/components/ClientSidebar";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/use-toast"
 
 export default function ClientDashboard() {
   const [clientSession] = useSessionStorage("clientSession", null);
@@ -41,6 +43,50 @@ export default function ClientDashboard() {
     queryKey: ['/api/clients', clientId, 'assistants'],
     enabled: !!clientId
   });
+
+  const { data: conversations = [], refetch: refetchConversations } = useQuery({
+    queryKey: ['/api/clients', clientId, 'conversations'],
+    queryFn: async () => {
+      const response = await fetch(`/api/clients/${clientId}/conversations`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch conversations');
+      }
+      return response.json();
+    },
+    enabled: !!clientId,
+    refetchInterval: 5000 // Refetch every 5 seconds
+  });
+
+  const syncN8NConversations = async () => {
+    try {
+      const response = await fetch(`/api/clients/${clientId}/sync-n8n-conversations`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        toast({
+          title: "Conversaciones sincronizadas",
+          description: result.message,
+        });
+        // Refresh conversations after sync
+        refetchConversations();
+      } else {
+        throw new Error(result.error || 'Error al sincronizar conversaciones');
+      }
+    } catch (error) {
+      console.error('Error syncing N8N conversations:', error);
+      toast({
+        title: "Error",
+        description: "No se pudieron sincronizar las conversaciones de N8N",
+        variant: "destructive",
+      });
+    }
+  };
 
   if (!clientSession) {
     return null; // Will redirect
@@ -96,7 +142,7 @@ export default function ClientDashboard() {
   return (
     <div className="flex h-screen" style={{ backgroundColor }}>
       <ClientSidebar agency={agency} client={client} />
-      
+
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Header */}
         <div className="bg-white shadow-sm border-b border-gray-200">
@@ -130,7 +176,19 @@ export default function ClientDashboard() {
         {/* Content */}
         <div className="flex-1 overflow-auto p-6">
           <div className="max-w-7xl mx-auto space-y-6">
-            
+            <div className="flex items-center justify-between mb-8">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+                <p className="text-muted-foreground">
+                  Gestiona las conversaciones y rendimiento de tus asistentes IA
+                </p>
+              </div>
+              <Button onClick={syncN8NConversations} className="flex items-center gap-2">
+                <RefreshCw className="h-4 w-4" />
+                Sincronizar N8N
+              </Button>
+            </div>
+
             {/* Quick Stats */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {statsCards.map((stat, index) => {
@@ -163,7 +221,7 @@ export default function ClientDashboard() {
 
             {/* Charts Section */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              
+
               {/* Messages Chart */}
               <div className="bg-white p-6 rounded-xl border border-gray-100">
                 <div className="flex items-center justify-between mb-4">
@@ -175,7 +233,7 @@ export default function ClientDashboard() {
                 <p className="text-sm text-gray-600 mb-6">
                   La cantidad de mensajes de texto enviados por los usuarios a tu asistente
                 </p>
-                
+
                 {/* Mock Chart Area */}
                 <div className="h-48 border-2 border-dashed border-gray-200 rounded-lg flex items-center justify-center">
                   <div className="text-center">
@@ -188,7 +246,7 @@ export default function ClientDashboard() {
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex justify-between items-center mt-4 text-sm">
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-full" style={{ backgroundColor: primaryColor }}></div>
@@ -212,7 +270,7 @@ export default function ClientDashboard() {
                 <p className="text-sm text-gray-600 mb-6">
                   La cantidad de conversaciones/usuarios que ha tenido tu asistente
                 </p>
-                
+
                 {/* Mock Chart Area */}
                 <div className="h-48 border-2 border-dashed border-gray-200 rounded-lg flex items-center justify-center">
                   <div className="text-center">
@@ -225,7 +283,7 @@ export default function ClientDashboard() {
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex justify-between items-center mt-4 text-sm">
                   <div className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-full" style={{ backgroundColor: accentColor }}></div>
@@ -279,7 +337,7 @@ export default function ClientDashboard() {
                           </span>
                         </div>
                       </div>
-                      
+
                       <div className="space-y-2 text-sm">
                         <div className="flex justify-between">
                           <span className="text-gray-600">Conversaciones:</span>
