@@ -29,7 +29,7 @@ interface IStorage {
   deleteAssistant(id: number): Promise<void>;
   getAssistantsByClient(clientId: number): Promise<Assistant[]>;
   getAssistantsByAgency(agencyId: number): Promise<any[]>;
-  
+
   // Conversation methods
   getConversationsByClient(clientId: number): Promise<any[]>;
   getConversationWithMessages(conversationId: number): Promise<any | null>;
@@ -77,11 +77,11 @@ export class DatabaseStorage implements IStorage {
       .set(updates)
       .where(eq(agencies.id, id))
       .returning();
-    
+
     if (!updatedAgency) {
       throw new Error("Agency not found");
     }
-    
+
     return updatedAgency;
   }
 
@@ -274,41 +274,33 @@ export class DatabaseStorage implements IStorage {
 
   async getAssistantsByAgency(agencyId: number): Promise<any[]> {
     console.log('Getting assistants for agency', agencyId);
-    
+
     // Get all clients for this agency
-    const agencyClients = await db.select()
+    const agencyClients = await db
+      .select()
       .from(clients)
       .where(eq(clients.agencyId, agencyId));
-    
+
     console.log('Agency clients:', agencyClients);
-    
-    const clientIds = agencyClients.map((client: any) => client.id);
+
+    const clientIds = agencyClients.map(client => client.id);
     console.log('Client IDs:', clientIds);
-    
-    if (clientIds.length === 0) {
-      return [];
-    }
-    
-    // Get all assistants for these clients with client names
+
+    // Get all assistants for these clients OR assistants without client assignment
     const agencyAssistants = await db
-      .select({
-        id: assistants.id,
-        clientId: assistants.clientId,
-        name: assistants.name,
-        n8nWebhookUrl: assistants.n8nWebhookUrl,
-        n8nWebhookSecret: assistants.n8nWebhookSecret,
-        logo: assistants.logo,
-        isActive: assistants.isActive,
-        webhookVerified: assistants.webhookVerified,
-        lastVerifiedWebhookUrl: assistants.lastVerifiedWebhookUrl,
-        webhookVerifiedAt: assistants.webhookVerifiedAt,
-        createdAt: assistants.createdAt,
-        clientName: clients.name
-      })
+      .select()
       .from(assistants)
-      .leftJoin(clients, eq(assistants.clientId, clients.id))
-      .where(inArray(assistants.clientId, clientIds));
-    
+      .where(
+        clientIds.length > 0 
+          ? or(
+              inArray(assistants.clientId, clientIds),
+              isNull(assistants.clientId)
+            )
+          : isNull(assistants.clientId)
+      );
+
+    console.log('Found assistants:', agencyAssistants);
+
     // Get conversation counts for each assistant
     const assistantsWithCounts = await Promise.all(
       agencyAssistants.map(async (assistant: any) => {
@@ -316,16 +308,16 @@ export class DatabaseStorage implements IStorage {
           .select({ count: sql<number>`count(*)` })
           .from(conversations)
           .where(eq(conversations.assistantId, assistant.id));
-        
+
         return {
           ...assistant,
           conversationCount: conversationCount[0]?.count || 0
         };
       })
     );
-    
+
     console.log('Found assistants with details:', assistantsWithCounts);
-    
+
     return assistantsWithCounts;
   }
 
@@ -334,13 +326,13 @@ export class DatabaseStorage implements IStorage {
     const clientAssistants = await db.select()
       .from(assistants)
       .where(eq(assistants.clientId, clientId));
-    
+
     if (clientAssistants.length === 0) {
       return [];
     }
-    
+
     const assistantIds = clientAssistants.map((a: any) => a.id);
-    
+
     // Get conversations with assistant names and message counts
     const conversationsData = await db
       .select({
@@ -357,7 +349,7 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(assistants, eq(conversations.assistantId, assistants.id))
       .where(inArray(conversations.assistantId, assistantIds))
       .orderBy(desc(conversations.startedAt));
-    
+
     // Get message counts for each conversation
     const conversationsWithMessages = await Promise.all(
       conversationsData.map(async (conv: any) => {
@@ -365,14 +357,14 @@ export class DatabaseStorage implements IStorage {
           .select({ count: sql<number>`count(*)` })
           .from(messages)
           .where(eq(messages.conversationId, conv.id));
-        
+
         return {
           ...conv,
           messageCount: messageCount[0]?.count || 0
         };
       })
     );
-    
+
     return conversationsWithMessages;
   }
 
@@ -393,18 +385,18 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(assistants, eq(conversations.assistantId, assistants.id))
       .where(eq(conversations.id, conversationId))
       .limit(1);
-    
+
     if (conversationData.length === 0) {
       return null;
     }
-    
+
     // Get messages for this conversation
     const conversationMessages = await db
       .select()
       .from(messages)
       .where(eq(messages.conversationId, conversationId))
       .orderBy(asc(messages.timestamp));
-    
+
     return {
       ...conversationData[0],
       messages: conversationMessages
@@ -421,7 +413,7 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(conversations.id, conversationId))
       .returning();
-    
+
     return updatedConversations[0];
   }
 
@@ -431,7 +423,7 @@ export class DatabaseStorage implements IStorage {
       .from(conversations)
       .where(eq(conversations.sessionId, sessionId))
       .limit(1);
-    
+
     return result[0] || null;
   }
 
@@ -445,7 +437,7 @@ export class DatabaseStorage implements IStorage {
         status: conversation.status || 'active'
       })
       .returning();
-    
+
     return newConversation;
   }
 
@@ -460,7 +452,7 @@ export class DatabaseStorage implements IStorage {
         metadata: message.metadata ? JSON.stringify(message.metadata) : undefined
       })
       .returning();
-    
+
     return newMessage;
   }
 
