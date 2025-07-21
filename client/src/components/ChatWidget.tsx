@@ -73,6 +73,14 @@ function ChatWidget({
   const welcomeMessage = config.welcomeMessage;
   const assistantSubtext = config.assistantSubtext || 'AI Agent';
 
+  // Log de configuración completa para depuración
+  console.log('🔧 Widget config loaded:', {
+    enableHumanizedResponses: config.enableHumanizedResponses,
+    responseDelaySeconds: config.responseDelaySeconds,
+    maxResponseMessages: config.maxResponseMessages,
+    fullConfig: config
+  });
+
   // Size configurations
   const sizeConfigs = {
     small: { width: '320px', height: '450px' },
@@ -309,12 +317,19 @@ function ChatWidget({
         }
         
         console.log('🤖 Final bot message:', botMessage);
+        console.log('🔧 Config check:', {
+          enableHumanizedResponses: config.enableHumanizedResponses,
+          messageLength: botMessage.length,
+          shouldUseHumanized: config.enableHumanizedResponses && botMessage && botMessage.length > 100
+        });
 
         // Check if humanized responses are enabled and the message is long enough to split
         if (config.enableHumanizedResponses && botMessage && botMessage.length > 100) {
+          console.log('✨ Using humanized responses');
           // Send the message to be split into humanized responses
           sendHumanizedResponse(botMessage);
         } else {
+          console.log('📝 Using single message response');
           // Enviar respuesta del AI al sistema interno (solo conversaciones reales)
           if (!isPreview && botMessage) {
             await fetch('/api/webhook/conversation', {
@@ -366,6 +381,7 @@ function ChatWidget({
 
   // Function to send humanized responses (split into multiple messages with delays)
   const sendHumanizedResponse = async (botMessage: string) => {
+    console.log('🤖 Starting humanized response process for:', botMessage);
     try {
       // Call the API to split the message into multiple parts
       const response = await fetch('/api/multimedia/split-response', {
