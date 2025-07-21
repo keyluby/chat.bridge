@@ -241,6 +241,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete client
+  app.delete('/api/clients/:id', async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.id);
+      await storage.deleteClient(clientId);
+      res.json({ success: true, message: 'Client deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting client:', error);
+      res.status(500).json({ message: 'Failed to delete client' });
+    }
+  });
+
   app.get("/api/clients/:clientId/assistants", async (req, res) => {
     try {
       const clientId = parseInt(req.params.clientId);
@@ -363,6 +375,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   app.patch('/api/assistants/:id', updateAssistantHandler);
   app.put('/api/assistants/:id', updateAssistantHandler);
+
+  // Delete assistant
+  app.delete('/api/assistants/:id', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.id);
+      await storage.deleteAssistant(assistantId);
+      res.json({ success: true, message: 'Assistant deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting assistant:', error);
+      res.status(500).json({ message: 'Failed to delete assistant' });
+    }
+  });
 
   // Validate webhook and mark as verified
   app.post('/api/assistants/:id/validate-webhook', async (req, res) => {

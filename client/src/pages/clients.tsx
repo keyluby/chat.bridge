@@ -1,14 +1,28 @@
-import { useQuery } from "@tanstack/react-query";
-import { Plus, Users, Mail, Globe } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Plus, Users, Mail, Globe, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
 import Sidebar from "@/components/layout/sidebar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 
 const AGENCY_ID = 1; // Mock agency ID
 
 export default function ClientsPage() {
+  const { toast } = useToast();
   // Fetch clients
   const { data: clients = [], isLoading } = useQuery({
     queryKey: ['/api/agencies', AGENCY_ID, 'clients'],
@@ -19,6 +33,28 @@ export default function ClientsPage() {
     },
     staleTime: 0,
     cacheTime: 0
+  });
+
+  // Delete client mutation
+  const deleteClientMutation = useMutation({
+    mutationFn: async (clientId: number) => {
+      const response = await apiRequest('DELETE', `/api/clients/${clientId}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
+      toast({
+        title: "Cliente eliminado",
+        description: "El cliente y todos sus datos han sido eliminados correctamente."
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo eliminar el cliente.",
+        variant: "destructive"
+      });
+    }
   });
 
   if (isLoading) {
@@ -177,6 +213,35 @@ export default function ClientsPage() {
                           Configurar
                         </Button>
                       </Link>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="bg-white bg-opacity-80 hover:bg-red-50 hover:text-red-600 hover:border-red-200"
+                            disabled={deleteClientMutation.isPending}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>¿Eliminar cliente?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Esta acción eliminará permanentemente el cliente "{client.name}" y todos sus asistentes, conversaciones y datos asociados. Esta acción no se puede deshacer.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => deleteClientMutation.mutate(client.id)}
+                              className="bg-red-600 hover:bg-red-700"
+                            >
+                              Eliminar
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </div>
                   </div>
                 </CardContent>

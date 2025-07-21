@@ -17,6 +17,7 @@ interface IStorage {
   getClient(id: number): Promise<Client | undefined>;
   createClient(client: InsertClient): Promise<Client>;
   updateClient(id: number, updates: Partial<Client>): Promise<Client>;
+  deleteClient(id: number): Promise<void>;
   getClientsByAgency(agencyId: number): Promise<Client[]>;
   getClientStats(clientId: number): Promise<any>;
 
@@ -24,6 +25,7 @@ interface IStorage {
   getAssistant(id: number): Promise<Assistant | undefined>;
   createAssistant(assistant: InsertAssistant): Promise<Assistant>;
   updateAssistant(id: number, updates: Partial<Assistant>): Promise<Assistant>;
+  deleteAssistant(id: number): Promise<void>;
   getAssistantsByClient(clientId: number): Promise<Assistant[]>;
 
   // Widget methods
@@ -131,6 +133,45 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async deleteClient(id: number): Promise<void> {
+    try {
+      // First, get all assistants for this client
+      const clientAssistants = await db
+        .select()
+        .from(assistants)
+        .where(eq(assistants.clientId, id));
+
+      // Delete all related data for each assistant
+      for (const assistant of clientAssistants) {
+        // Delete widgets
+        await db.delete(widgets).where(eq(widgets.assistantId, assistant.id));
+        
+        // Get conversations for this assistant
+        const assistantConversations = await db
+          .select()
+          .from(conversations)
+          .where(eq(conversations.assistantId, assistant.id));
+
+        // Delete messages for each conversation
+        for (const conversation of assistantConversations) {
+          await db.delete(messages).where(eq(messages.conversationId, conversation.id));
+        }
+
+        // Delete conversations
+        await db.delete(conversations).where(eq(conversations.assistantId, assistant.id));
+      }
+
+      // Delete all assistants for this client
+      await db.delete(assistants).where(eq(assistants.clientId, id));
+
+      // Finally, delete the client
+      await db.delete(clients).where(eq(clients.id, id));
+    } catch (error) {
+      console.error('Error deleting client:', error);
+      throw error;
+    }
+  }
+
   async getClientStats(clientId: number): Promise<any> {
     // Mock stats for now
     return {
@@ -162,6 +203,33 @@ export class DatabaseStorage implements IStorage {
       .where(eq(assistants.id, id))
       .returning();
     return updatedAssistant;
+  }
+
+  async deleteAssistant(id: number): Promise<void> {
+    try {
+      // Delete widgets for this assistant
+      await db.delete(widgets).where(eq(widgets.assistantId, id));
+      
+      // Get conversations for this assistant
+      const assistantConversations = await db
+        .select()
+        .from(conversations)
+        .where(eq(conversations.assistantId, id));
+
+      // Delete messages for each conversation
+      for (const conversation of assistantConversations) {
+        await db.delete(messages).where(eq(messages.conversationId, conversation.id));
+      }
+
+      // Delete conversations
+      await db.delete(conversations).where(eq(conversations.assistantId, id));
+
+      // Finally, delete the assistant
+      await db.delete(assistants).where(eq(assistants.id, id));
+    } catch (error) {
+      console.error('Error deleting assistant:', error);
+      throw error;
+    }
   }
 
   async getAssistantsByClient(clientId: number): Promise<Assistant[]> {

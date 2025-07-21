@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Bot, Users, Zap, Globe } from "lucide-react";
+import { Plus, Bot, Users, Zap, Globe, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,17 @@ import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import Sidebar from "@/components/layout/sidebar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const AGENCY_ID = 1; // Mock agency ID
 
@@ -43,6 +54,28 @@ export default function AssistantsPage() {
       toast({
         title: "Error",
         description: "No se pudo actualizar el estado del asistente.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Delete assistant mutation
+  const deleteAssistantMutation = useMutation({
+    mutationFn: async (assistantId: number) => {
+      const response = await apiRequest('DELETE', `/api/assistants/${assistantId}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
+      toast({
+        title: "Asistente eliminado",
+        description: "El asistente y todos sus datos han sido eliminados correctamente."
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo eliminar el asistente.",
         variant: "destructive"
       });
     }
@@ -227,6 +260,35 @@ export default function AssistantsPage() {
                           Configurar
                         </Button>
                       </Link>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="bg-white bg-opacity-80 hover:bg-red-50 hover:text-red-600 hover:border-red-200"
+                            disabled={deleteAssistantMutation.isPending}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>¿Eliminar asistente?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Esta acción eliminará permanentemente el asistente "{assistant.name}" y todas sus conversaciones, widgets y datos asociados. Esta acción no se puede deshacer.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => deleteAssistantMutation.mutate(assistant.id)}
+                              className="bg-red-600 hover:bg-red-700"
+                            >
+                              Eliminar
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </div>
                   </div>
                 </CardContent>
