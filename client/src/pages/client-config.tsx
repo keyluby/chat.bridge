@@ -3,7 +3,7 @@ import { useParams, useLocation, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { ArrowLeft, Eye, EyeOff, Copy, Save, Plus, Settings, Users, Globe, Mail, Phone, Building, User, AlertCircle, Upload, Info, Key } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Copy, Save, Plus, Settings, Users, Globe, Mail, Phone, Building, User, AlertCircle, Upload, Info, Key, Bot, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -121,6 +121,17 @@ export default function ClientConfig() {
     enabled: isEditMode
   });
 
+  // Fetch all assistants for association management
+  const { data: allAssistants = [] } = useQuery({
+    queryKey: ['/api/agencies', AGENCY_ID, 'assistants'],
+    queryFn: async () => {
+      const response = await fetch(`/api/agencies/${AGENCY_ID}/assistants`);
+      if (!response.ok) throw new Error('Error al cargar todos los asistentes');
+      return response.json();
+    },
+    enabled: isEditMode
+  });
+
   // Create/Update client mutation
   const saveClient = useMutation({
     mutationFn: async (data: any) => {
@@ -148,6 +159,52 @@ export default function ClientConfig() {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Error desconocido",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Associate assistant with client mutation
+  const associateAssistant = useMutation({
+    mutationFn: async (assistantId: number) => {
+      return apiRequest("PATCH", `/api/assistants/${assistantId}`, { clientId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'assistants'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'assistants'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies'] });
+      toast({
+        title: "Asistente asociado",
+        description: "El asistente ha sido asociado al cliente correctamente."
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo asociar el asistente al cliente.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Disassociate assistant from client mutation
+  const disassociateAssistant = useMutation({
+    mutationFn: async (assistantId: number) => {
+      return apiRequest("PATCH", `/api/assistants/${assistantId}`, { clientId: null });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'assistants'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'assistants'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies'] });
+      toast({
+        title: "Asistente desasociado",
+        description: "El asistente ha sido desasociado del cliente correctamente."
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo desasociar el asistente del cliente.",
         variant: "destructive"
       });
     }
@@ -484,6 +541,121 @@ export default function ClientConfig() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Gestión de Asistentes - Solo para modo edición */}
+            {isEditMode && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Bot className="h-5 w-5" />
+                    Asistentes Asociados
+                  </CardTitle>
+                  <p className="text-sm text-gray-500">
+                    Gestiona qué asistentes de IA están asociados a este cliente
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {/* Asistentes actualmente asociados */}
+                  <div>
+                    <h4 className="font-medium text-gray-900 mb-3">Asistentes del Cliente</h4>
+                    {assistants.length > 0 ? (
+                      <div className="grid gap-3">
+                        {assistants.map((assistant: any) => (
+                          <div key={assistant.id} className="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-lg">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center">
+                                {assistant.logo ? (
+                                  <img 
+                                    src={assistant.logo} 
+                                    alt={assistant.name} 
+                                    className="w-full h-full object-cover rounded-full"
+                                  />
+                                ) : (
+                                  <Bot className="h-5 w-5 text-white" />
+                                )}
+                              </div>
+                              <div>
+                                <p className="font-medium text-gray-900">{assistant.name}</p>
+                                <p className="text-sm text-gray-600">
+                                  {assistant.isActive ? 'Activo' : 'Inactivo'}
+                                </p>
+                              </div>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => disassociateAssistant.mutate(assistant.id)}
+                              disabled={disassociateAssistant.isPending}
+                              className="text-red-600 border-red-300 hover:bg-red-50"
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 text-gray-500">
+                        <Bot className="h-12 w-12 mx-auto mb-2 text-gray-300" />
+                        <p>No hay asistentes asociados a este cliente</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Asistentes disponibles para asociar */}
+                  <div>
+                    <h4 className="font-medium text-gray-900 mb-3">Asistentes Disponibles</h4>
+                    {allAssistants.filter((assistant: any) => !assistant.clientId || assistant.clientId === null).length > 0 ? (
+                      <div className="grid gap-3">
+                        {allAssistants
+                          .filter((assistant: any) => !assistant.clientId || assistant.clientId === null)
+                          .map((assistant: any) => (
+                            <div key={assistant.id} className="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-gray-400 rounded-full flex items-center justify-center">
+                                  {assistant.logo ? (
+                                    <img 
+                                      src={assistant.logo} 
+                                      alt={assistant.name} 
+                                      className="w-full h-full object-cover rounded-full"
+                                    />
+                                  ) : (
+                                    <Bot className="h-5 w-5 text-white" />
+                                  )}
+                                </div>
+                                <div>
+                                  <p className="font-medium text-gray-900">{assistant.name}</p>
+                                  <p className="text-sm text-gray-600">Sin asociar</p>
+                                </div>
+                              </div>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => associateAssistant.mutate(assistant.id)}
+                                disabled={associateAssistant.isPending}
+                                className="text-green-600 border-green-300 hover:bg-green-50"
+                              >
+                                <Plus className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-4 text-gray-500">
+                        <p className="text-sm">No hay asistentes disponibles para asociar</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <Alert className="bg-blue-50 border-blue-200">
+                    <Info className="h-4 w-4" />
+                    <AlertDescription className="text-blue-800">
+                      <strong>Información:</strong> Los asistentes asociados a este cliente podrán recibir mensajes 
+                      de los widgets configurados para este cliente. Puedes asociar o desasociar asistentes en cualquier momento.
+                    </AlertDescription>
+                  </Alert>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Acceso al Dashboard */}
             <Card>

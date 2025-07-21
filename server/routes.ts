@@ -263,6 +263,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all assistants for an agency
+  app.get("/api/agencies/:agencyId/assistants", async (req, res) => {
+    try {
+      const agencyId = parseInt(req.params.agencyId);
+      const assistants = await storage.getAssistantsByAgency(agencyId);
+      res.json(assistants);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch agency assistants", error });
+    }
+  });
+
   // Get single assistant
   app.get('/api/assistants/:id', async (req, res) => {
     try {

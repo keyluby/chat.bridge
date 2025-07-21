@@ -41,7 +41,7 @@ const AGENCY_ID = 1;
 
 // Form validation schema
 const assistantFormSchema = insertAssistantSchema.extend({
-  clientId: z.number().min(1, "Debe seleccionar un cliente"),
+  clientId: z.number().optional(), // Client association is managed from client configuration
   name: z.string().min(1, "El nombre es requerido"),
   n8nWebhookUrl: z.string().min(1, "La URL del webhook es requerida").url("Debe ser una URL válida"),
   n8nWebhookSecret: z.string().optional().or(z.literal("")),
@@ -72,7 +72,6 @@ export default function AssistantConfig() {
   const form = useForm<AssistantFormData>({
     resolver: zodResolver(assistantFormSchema),
     defaultValues: {
-      clientId: 0,
       name: "",
       n8nWebhookUrl: "",
       n8nWebhookSecret: "",
@@ -113,7 +112,7 @@ export default function AssistantConfig() {
   useEffect(() => {
     if (existingAssistant && isEditMode) {
       const formData = {
-        clientId: existingAssistant.clientId || 0,
+        clientId: existingAssistant.clientId || undefined,
         name: existingAssistant.name || '',
         n8nWebhookUrl: existingAssistant.n8nWebhookUrl || '',
         n8nWebhookSecret: existingAssistant.n8nWebhookSecret || '',
@@ -373,7 +372,7 @@ export default function AssistantConfig() {
     // Process and clean data
     const processedData = {
       ...data,
-      clientId: Number(data.clientId),
+      clientId: data.clientId ? Number(data.clientId) : undefined,
       n8nWebhookSecret: data.n8nWebhookSecret || undefined,
       logo: data.logo || undefined
     };
@@ -436,49 +435,51 @@ export default function AssistantConfig() {
               <CardContent>
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
-                    {/* Client Selection */}
+                    {/* Client Information - Read Only */}
                     <div className="space-y-4">
                       <div className="flex items-center gap-2">
                         <Building2 className="h-4 w-4 text-gray-600" />
-                        <h3 className="text-sm font-medium text-gray-900">Asociación con Cliente</h3>
+                        <h3 className="text-sm font-medium text-gray-900">Cliente Asociado</h3>
                       </div>
 
-                      <FormField
-                        control={form.control}
-                        name="clientId"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Cliente</FormLabel>
-                            <Select 
-                              onValueChange={(value) => field.onChange(parseInt(value))}
-                              value={field.value ? field.value.toString() : ''}
-                            >
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Seleccione un cliente" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {clients.map((client: any) => (
-                                  <SelectItem key={client.id} value={client.id.toString()}>
-                                    <div className="flex items-center gap-2">
-                                      {client.logo && (
-                                        <img 
-                                          src={client.logo} 
-                                          alt={client.name} 
-                                          className="w-4 h-4 rounded object-cover"
-                                        />
-                                      )}
-                                      {client.name}
-                                    </div>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                      {selectedClient ? (
+                        <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                          <div className="flex items-center gap-3">
+                            {selectedClient.logo && (
+                              <img 
+                                src={selectedClient.logo} 
+                                alt={selectedClient.name} 
+                                className="w-10 h-10 rounded-lg object-cover"
+                              />
+                            )}
+                            <div>
+                              <p className="font-medium text-gray-900">{selectedClient.name}</p>
+                              <p className="text-sm text-gray-600">{selectedClient.domain}</p>
+                              <p className="text-xs text-blue-600 mt-1">
+                                Este asistente está asociado a este cliente
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                          <div className="text-center text-gray-500">
+                            <Building2 className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                            <p className="text-sm">Sin cliente asociado</p>
+                            <p className="text-xs text-gray-400 mt-1">
+                              La asociación se gestiona desde la configuración del cliente
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      <Alert className="bg-amber-50 border-amber-200">
+                        <Info className="h-4 w-4" />
+                        <AlertDescription className="text-amber-800">
+                          <strong>Nota:</strong> Para cambiar la asociación de este asistente a otro cliente, 
+                          ve a la configuración del cliente correspondiente.
+                        </AlertDescription>
+                      </Alert>
                     </div>
 
                     <Separator />

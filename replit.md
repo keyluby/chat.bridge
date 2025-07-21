@@ -10,6 +10,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Client-Assistant Association Management Restructure (July 21, 2025)
+- **Centralized Association Control**: Moved client-assistant association management from assistant configuration to client configuration page
+- **Client Configuration Enhancement**: Added comprehensive assistant association section with visual cards showing associated and available assistants
+- **Assistant Configuration Simplification**: Changed assistant configuration to display read-only client information instead of editable selection
+- **Improved User Experience**: Assistant cards now clearly show which client they're associated with or "Sin cliente asignado" if unassociated
+- **Backend API Extension**: Added `/api/agencies/:agencyId/assistants` endpoint to retrieve all assistants for association management
+- **Association Mutations**: Implemented associate/disassociate assistant mutations with proper cache invalidation
+- **Visual Feedback**: Added color-coded cards (green for associated, gray for available) with intuitive plus/minus action buttons
+- **Data Integrity**: Association changes properly update all relevant caches and UI components
+
 ### Widget Configuration Workflow Restructure (July 20, 2025)
 - **Access Control**: Removed widget configuration from sidebar menu to prevent user confusion
 - **Assistant-Centric Flow**: Widget configuration now only accessible through assistant settings page

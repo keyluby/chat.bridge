@@ -247,6 +247,26 @@ export class DatabaseStorage implements IStorage {
       .where(eq(assistants.clientId, clientId));
   }
 
+  async getAssistantsByAgency(agencyId: number): Promise<Assistant[]> {
+    return await db
+      .select({
+        id: assistants.id,
+        clientId: assistants.clientId,
+        name: assistants.name,
+        n8nWebhookUrl: assistants.n8nWebhookUrl,
+        n8nWebhookSecret: assistants.n8nWebhookSecret,
+        logo: assistants.logo,
+        isActive: assistants.isActive,
+        webhookVerified: assistants.webhookVerified,
+        lastVerifiedWebhookUrl: assistants.lastVerifiedWebhookUrl,
+        webhookVerifiedAt: assistants.webhookVerifiedAt,
+        createdAt: assistants.createdAt
+      })
+      .from(assistants)
+      .leftJoin(clients, eq(assistants.clientId, clients.id))
+      .where(eq(clients.agencyId, agencyId));
+  }
+
   // Widget methods
   async createWidget(widget: InsertWidget & { embedCode: string }): Promise<Widget> {
     console.log('Creating widget in storage:', widget);

@@ -199,7 +199,7 @@ export default function AssistantsPage() {
                           <h3 className="font-bold text-gray-900 text-lg">{assistant.name}</h3>
                           <div className="flex items-center gap-1 text-sm text-gray-600">
                             <Users className="h-3 w-3" />
-                            <span>{assistant.clientName}</span>
+                            <span>{assistant.clientName || 'Sin cliente asignado'}</span>
                           </div>
                         </div>
                       </div>
