@@ -1117,11 +1117,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Process audio with transcription
   app.post('/api/multimedia/process-audio', uploadMemory.single('file'), async (req, res) => {
     try {
-      if (!req.file || !req.file.mimetype.startsWith('audio/')) {
+      console.log('🎤 Received audio processing request:', {
+        hasFile: !!req.file,
+        mimetype: req.file?.mimetype,
+        size: req.file?.size,
+        originalname: req.file?.originalname
+      });
+
+      const validAudioTypes = ['audio/', 'video/'];
+      if (!req.file || !validAudioTypes.some(type => req.file.mimetype.startsWith(type))) {
+        console.log('❌ Invalid audio file:', req.file?.mimetype);
         return res.status(400).json({ error: 'Invalid audio file' });
       }
 
+      console.log('🎤 Starting audio transcription...');
       const transcription = await transcribeAudio(req.file.buffer, req.file.originalname);
+      console.log('✅ Audio transcription successful:', transcription.text);
       
       res.json({
         success: true,
@@ -1131,8 +1142,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         size: req.file.size
       });
     } catch (error) {
-      console.error('Error processing audio:', error);
-      res.status(500).json({ error: 'Failed to process audio' });
+      console.error('❌ Error processing audio:', error);
+      res.status(500).json({ 
+        error: 'Failed to process audio',
+        details: error.message 
+      });
     }
   });
 

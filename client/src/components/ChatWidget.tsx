@@ -474,7 +474,20 @@ function ChatWidget({
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      
+      // Try different audio formats for better compatibility
+      let mimeType = 'audio/webm';
+      if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+        mimeType = 'audio/webm;codecs=opus';
+      } else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) {
+        mimeType = 'audio/ogg;codecs=opus';
+      } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+        mimeType = 'audio/mp4';
+      }
+      
+      console.log('🎤 Recording with mime type:', mimeType);
+      
+      const recorder = new MediaRecorder(stream, { mimeType });
       const audioChunks: Blob[] = [];
 
       recorder.ondataavailable = (event) => {
@@ -482,7 +495,12 @@ function ChatWidget({
       };
 
       recorder.onstop = () => {
-        const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+        // Use the actual recording mime type instead of forcing wav
+        const audioBlob = new Blob(audioChunks, { type: mimeType });
+        console.log('🎤 Audio recorded:', {
+          size: audioBlob.size,
+          type: audioBlob.type
+        });
         handleAudioMessage(audioBlob);
         stream.getTracks().forEach(track => track.stop());
       };
@@ -524,9 +542,19 @@ function ChatWidget({
     setIsLoading(true);
 
     try {
+      // Log de información de debugging
+      console.log('🎤 Processing audio:', {
+        size: audioBlob.size,
+        type: audioBlob.type
+      });
+
       // Crear FormData para enviar al servidor
       const formData = new FormData();
-      formData.append('file', audioBlob, 'audio.wav');
+      // Use the actual file extension based on mime type
+      const fileExt = audioBlob.type.includes('webm') ? 'webm' : 
+                      audioBlob.type.includes('ogg') ? 'ogg' : 
+                      audioBlob.type.includes('mp4') ? 'mp4' : 'wav';
+      formData.append('file', audioBlob, `audio.${fileExt}`);
 
       // Procesar audio con AI
       const response = await fetch('/api/multimedia/process-audio', {
@@ -534,11 +562,16 @@ function ChatWidget({
         body: formData
       });
 
+      console.log('🎤 Audio processing response:', response.status, response.statusText);
+
       if (!response.ok) {
-        throw new Error('Error al procesar audio');
+        const errorText = await response.text();
+        console.error('🎤 Audio processing failed:', response.status, errorText);
+        throw new Error(`Error al procesar audio: ${response.status} - ${errorText}`);
       }
 
       const result = await response.json();
+      console.log('🎤 Audio processing result:', result);
       const transcribedText = result.transcription.text;
 
       // En modo preview, mostrar log del análisis real
