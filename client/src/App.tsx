@@ -12,9 +12,11 @@ import ClientsPage from "@/pages/clients";
 import AssistantsPage from "@/pages/assistants";
 
 import SettingsPage from "@/pages/settings";
+import AgencySettings from "@/pages/agency-settings";
 import NotFound from "@/pages/not-found";
 import ClientLogin from "@/pages/client-login";
 import ClientWidgets from "@/pages/client-widgets";
+import ClientConversations from "@/pages/client-conversations";
 import { queryClient } from "@/lib/queryClient";
 
 export default function App() {
@@ -27,7 +29,11 @@ export default function App() {
           <Route path="/assistants" component={AssistantsPage} />
 
           <Route path="/settings" component={SettingsPage} />
+          <Route path="/agency-settings" component={AgencySettings} />
           <Route path="/client-login" component={ClientLogin} />
+          <Route path="/client-dashboard" component={ClientDashboard} />
+          <Route path="/client-conversations" component={ClientConversations} />
+          <Route path="/client-widgets" component={ClientWidgets} />
           <Route path="/client/:id/dashboard" component={ClientDashboard} />
           <Route path="/client/:id/widgets" component={ClientWidgets} />
           <Route path="/client/:id" component={ClientDashboard} />

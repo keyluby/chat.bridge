@@ -158,6 +158,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }
 
   // Agency routes
+  app.patch("/api/agencies/:id", async (req, res) => {
+    try {
+      const agencyId = parseInt(req.params.id);
+      const updates = req.body;
+      
+      console.log('Updating agency:', agencyId, 'with data:', updates);
+      
+      // Update agency in database
+      const [updatedAgency] = await db
+        .update(agencies)
+        .set({
+          ...updates,
+          updatedAt: new Date()
+        })
+        .where(eq(agencies.id, agencyId))
+        .returning();
+      
+      if (!updatedAgency) {
+        return res.status(404).json({ message: "Agency not found" });
+      }
+      
+      res.json(updatedAgency);
+    } catch (error) {
+      console.error('Error updating agency:', error);
+      res.status(500).json({ message: 'Failed to update agency', error: error instanceof Error ? error.message : error });
+    }
+  });
+
+  // Agency routes
   app.post("/api/agencies", async (req, res) => {
     try {
       const data = insertAgencySchema.parse(req.body);
@@ -386,7 +415,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Validate the update data using a partial schema
-      const updateSchema = insertAssistantSchema.partial().omit({ createdAt: true });
+      const updateSchema = insertAssistantSchema.partial();
       const validatedUpdates = updateSchema.parse(updates);
 
       console.log('Validated updates:', validatedUpdates);
@@ -736,7 +765,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const assistantIds = clientAssistants.map(a => a.id);
 
       // Get conversations for these assistants
-      const conversations = await db
+      const clientConversations = await db
         .select()
         .from(conversations)
         .where(inArray(conversations.assistantId, assistantIds))
@@ -744,8 +773,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Get messages for each conversation
       const conversationsWithMessages = await Promise.all(
-        conversations.map(async (conversation) => {
-          const messages = await db
+        clientConversations.map(async (conversation) => {
+          const conversationMessages = await db
             .select()
             .from(messages)
             .where(eq(messages.conversationId, conversation.id))
@@ -755,7 +784,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           return {
             ...conversation,
-            messages,
+            messages: conversationMessages,
             assistantName: assistant?.name || 'Unknown'
           };
         })
@@ -765,6 +794,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching client conversations:', error);
       res.status(500).json({ message: "Failed to fetch conversations", error });
+    }
+  });
+
+  // Agency configuration routes
+  app.get("/api/agencies/:agencyId", async (req, res) => {
+    try {
+      const agencyId = parseInt(req.params.agencyId);
+      const agency = await storage.getAgency(agencyId);
+      if (!agency) {
+        return res.status(404).json({ message: "Agency not found" });
+      }
+      res.json(agency);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch agency", error });
+    }
+  });
+
+  app.patch("/api/agencies/:agencyId", async (req, res) => {
+    try {
+      const agencyId = parseInt(req.params.agencyId);
+      const updates = req.body;
+      
+      const agency = await storage.updateAgency(agencyId, updates);
+      res.json(agency);
+    } catch (error) {
+      console.error('Error updating agency:', error);
+      res.status(500).json({ message: "Failed to update agency", error });
     }
   });
 
@@ -800,7 +856,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const widgetData = { 
         ...data, 
         embedCode,
-        theme: (data.theme ?? 'blue') as 'blue' | 'green' | 'orange' | 'purple' | 'custom',
+        theme: (data.theme || 'blue') as 'blue' | 'green' | 'orange' | 'purple' | 'custom',
         // Ensure all humanized response fields are included
         enableMessageBuffer: data.enableMessageBuffer ?? false,
         bufferDelaySeconds: data.bufferDelaySeconds ?? 5,

@@ -11,6 +11,7 @@ interface IStorage {
   // Agency methods
   getAgency(id: number): Promise<Agency | undefined>;
   createAgency(agency: InsertAgency): Promise<Agency>;
+  updateAgency(id: number, updates: Partial<Agency>): Promise<Agency>;
   getAgencyStats(agencyId: number): Promise<any>;
 
   // Client methods
@@ -59,6 +60,20 @@ export class DatabaseStorage implements IStorage {
       .values(agency)
       .returning();
     return newAgency;
+  }
+
+  async updateAgency(id: number, updates: Partial<Agency>): Promise<Agency> {
+    const [updatedAgency] = await db
+      .update(agencies)
+      .set(updates)
+      .where(eq(agencies.id, id))
+      .returning();
+    
+    if (!updatedAgency) {
+      throw new Error("Agency not found");
+    }
+    
+    return updatedAgency;
   }
 
   async getAgencyStats(agencyId: number): Promise<any> {

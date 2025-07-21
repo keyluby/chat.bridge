@@ -7,6 +7,17 @@ export const agencies = pgTable("agencies", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
   email: varchar("email", { length: 255 }).notNull().unique(),
+  description: text("description"),
+  logo: text("logo"),
+  customDomain: varchar("custom_domain", { length: 255 }),
+  contactEmail: varchar("contact_email", { length: 255 }),
+  contactPhone: varchar("contact_phone", { length: 50 }),
+  // Branding colors for white-label
+  primaryColor: varchar("primary_color", { length: 7 }).default("#2563eb"),
+  secondaryColor: varchar("secondary_color", { length: 7 }).default("#64748b"),
+  accentColor: varchar("accent_color", { length: 7 }).default("#059669"),
+  backgroundColor: varchar("background_color", { length: 7 }).default("#f8fafc"),
+  textColor: varchar("text_color", { length: 7 }).default("#1e293b"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

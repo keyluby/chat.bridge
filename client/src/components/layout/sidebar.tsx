@@ -46,9 +46,9 @@ export default function Sidebar({ className }: SidebarProps) {
 
     {
       title: "Configuraciones",
-      href: "/settings",
+      href: "/agency-settings",
       icon: Settings,
-      active: location.startsWith("/settings")
+      active: location.startsWith("/agency-settings") || location.startsWith("/settings")
     }
   ];
 

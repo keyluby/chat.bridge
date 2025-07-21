@@ -1,162 +1,52 @@
-import { useState, useEffect } from "react";
-import { useParams, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Headphones, Bot, MessageSquare, Clock, TrendingUp, Settings, LogOut, BarChart3, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Link } from "wouter";
-import { useWebSocket } from "@/hooks/use-websocket";
-import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Client, Conversation, Message, Assistant } from "@shared/schema";
-
-interface ConversationWithMessages extends Conversation {
-  messages: Message[];
-  clientName?: string;
-}
+import { useSessionStorage } from "@/hooks/useSessionStorage";
+import { useEffect } from "react";
+import { useLocation } from "wouter";
+import { BarChart3, MessageCircle, Bot, TrendingUp, Users, Clock } from "lucide-react";
+import ClientSidebar from "@/components/ClientSidebar";
 
 export default function ClientDashboard() {
-  const params = useParams();
+  const [clientSession] = useSessionStorage("clientSession", null);
   const [, setLocation] = useLocation();
-  const { toast } = useToast();
-  const [selectedConversation, setSelectedConversation] = useState<number | null>(null);
-  const [clientAuth, setClientAuth] = useState<any>(null);
-  
-  const clientId = params.id ? parseInt(params.id as string) : null;
 
-  // Check authentication on component mount
+  // Redirect if not logged in
   useEffect(() => {
-    const authData = sessionStorage.getItem('clientAuth');
-    if (!authData || !clientId) {
-      setLocation('/client-login');
-      return;
+    if (!clientSession) {
+      setLocation("/client-login");
     }
-    
-    const parsedAuth = JSON.parse(authData);
-    if (parsedAuth.clientId !== clientId) {
-      setLocation('/client-login');
-      return;
-    }
-    
-    setClientAuth(parsedAuth);
-  }, [clientId, setLocation]);
+  }, [clientSession, setLocation]);
 
-  // WebSocket for real-time conversation updates
-  useWebSocket({
-    onMessage: (message) => {
-      if (message.type === 'new_message') {
-        // Refresh conversation data
-        queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
-      }
-    },
-    conversationId: selectedConversation || undefined,
-    agencyId: 1 // Mock agency ID
-  });
+  const clientId = clientSession?.clientId;
 
   // Fetch client data
-  const { data: client } = useQuery({
+  const { data: client, isLoading: clientLoading } = useQuery({
     queryKey: ['/api/clients', clientId],
-    queryFn: async () => {
-      const response = await fetch(`/api/clients/${clientId}`);
-      if (!response.ok) throw new Error('Failed to fetch client');
-      return response.json();
-    },
-    enabled: !!clientId && !!clientAuth
+    enabled: !!clientId
   });
 
-  // Fetch client assistants
-  const { data: assistants = [] } = useQuery({
-    queryKey: ['/api/clients', clientId, 'assistants'],
-    queryFn: async () => {
-      const response = await fetch(`/api/clients/${clientId}/assistants`);
-      if (!response.ok) throw new Error('Failed to fetch assistants');
-      return response.json();
-    },
-    enabled: !!clientId && !!clientAuth
-  });
-
-  // Fetch client conversations
-  const { data: conversations = [] } = useQuery({
-    queryKey: ['/api/clients', clientId, 'conversations'],
-    queryFn: async () => {
-      const response = await fetch(`/api/clients/${clientId}/conversations`);
-      if (!response.ok) throw new Error('Failed to fetch conversations');
-      return response.json();
-    },
-    enabled: !!clientId && !!clientAuth
+  // Fetch agency data for branding
+  const { data: agency, isLoading: agencyLoading } = useQuery({
+    queryKey: ['/api/agencies', client?.agencyId],
+    enabled: !!client?.agencyId
   });
 
   // Fetch client stats
-  const { data: stats } = useQuery({
+  const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['/api/clients', clientId, 'stats'],
-    queryFn: async () => {
-      const response = await fetch(`/api/clients/${clientId}/stats`);
-      if (!response.ok) throw new Error('Failed to fetch stats');
-      return response.json();
-    },
-    enabled: !!clientId && !!clientAuth
+    enabled: !!clientId
   });
 
-  const handleLogout = () => {
-    sessionStorage.removeItem('clientAuth');
-    setLocation('/client-login');
-    toast({
-      title: "Sesión cerrada",
-      description: "Has cerrado sesión exitosamente"
-    });
-  };
+  // Fetch client assistants
+  const { data: assistants, isLoading: assistantsLoading } = useQuery({
+    queryKey: ['/api/clients', clientId, 'assistants'],
+    enabled: !!clientId
+  });
 
-  const handleTakeControl = async (conversationId: number) => {
-    try {
-      await apiRequest("POST", `/api/conversations/${conversationId}/take-control`, {
-        agentId: 1 // Mock agent ID
-      });
-      toast({ title: "Control taken successfully" });
-      queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
-    } catch (error) {
-      toast({ 
-        title: "Failed to take control", 
-        description: error instanceof Error ? error.message : "Unknown error",
-        variant: "destructive" 
-      });
-    }
-  };
-
-  const getStatusColor = (conversation: Conversation) => {
-    if (conversation.isHumanTaken) {
-      return "bg-blue-100 text-blue-800";
-    }
-    return "bg-green-100 text-green-800";
-  };
-
-  const getStatusText = (conversation: Conversation) => {
-    return conversation.isHumanTaken ? "Human Assisted" : "AI Resolved";
-  };
-
-  // Calculate stats based on real data
-  const clientStats = {
-    totalConversations: conversations.length,
-    aiResolved: conversations.filter((c: any) => !c.isHumanTaken).length,
-    humanAssisted: conversations.filter((c: any) => c.isHumanTaken).length,
-    avgResponseTime: "1.2s",
-    totalAssistants: assistants.length,
-    activeAssistants: assistants.filter((a: any) => a.isActive).length
-  };
-
-  // Show loading or redirect if not authenticated
-  if (!clientAuth) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-2 text-gray-600">Verificando autenticación...</p>
-        </div>
-      </div>
-    );
+  if (!clientSession) {
+    return null; // Will redirect
   }
 
-  if (!client) {
+  if (clientLoading || statsLoading || assistantsLoading || agencyLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -167,269 +57,248 @@ export default function ClientDashboard() {
     );
   }
 
+  const primaryColor = agency?.primaryColor || "#2563eb";
+  const accentColor = agency?.accentColor || "#059669";
+  const backgroundColor = agency?.backgroundColor || "#f8fafc";
+  const textColor = agency?.textColor || "#1e293b";
+
+  const statsCards = [
+    {
+      title: "Conversaciones Totales",
+      value: stats?.totalConversations || 0,
+      icon: MessageCircle,
+      color: primaryColor,
+      bgColor: `${primaryColor}1a`
+    },
+    {
+      title: "IA Resuelta",
+      value: stats?.aiResolved || 0,
+      icon: Bot,
+      color: accentColor,
+      bgColor: `${accentColor}1a`
+    },
+    {
+      title: "Intervención Humana",
+      value: stats?.humanIntervention || 0,
+      icon: Users,
+      color: "#f59e0b",
+      bgColor: "#f59e0b1a"
+    },
+    {
+      title: "Tiempo Promedio",
+      value: "2.3 min",
+      icon: Clock,
+      color: "#8b5cf6",
+      bgColor: "#8b5cf61a"
+    }
+  ];
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center">
-              <div className="flex items-center">
-                {client.logo ? (
-                  <img 
-                    src={client.logo} 
-                    alt={client.name}
-                    className="h-8 w-8 rounded-full object-cover mr-3"
-                  />
-                ) : (
-                  <div className="h-8 w-8 bg-blue-100 rounded-full flex items-center justify-center mr-3">
-                    <span className="text-sm font-medium text-blue-600">
-                      {client.name.split(' ').map((word: string) => word[0]).join('').toUpperCase().slice(0, 2)}
-                    </span>
-                  </div>
-                )}
-                <div>
-                  <h1 className="text-lg font-semibold text-gray-900">{client.name}</h1>
-                  <p className="text-sm text-gray-500">Dashboard del Cliente</p>
-                </div>
+    <div className="flex h-screen" style={{ backgroundColor }}>
+      <ClientSidebar agency={agency} client={client} />
+      
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="bg-white shadow-sm border-b border-gray-200">
+          <div className="px-6 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl font-bold" style={{ color: textColor }}>
+                  Analítica
+                </h1>
+                <p className="text-gray-600">
+                  Panel de control y métricas de tus asistentes IA
+                </p>
               </div>
-            </div>
-            <div className="flex items-center space-x-3">
-              <Button 
-                variant="outline"
-                size="sm"
-                onClick={() => selectedConversation && handleTakeControl(selectedConversation)}
-                disabled={!selectedConversation}
-              >
-                <Headphones className="mr-2 h-4 w-4" />
-                Tomar Control
-              </Button>
-              <Button 
-                variant="ghost"
-                size="sm"
-                onClick={handleLogout}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                <LogOut className="mr-2 h-4 w-4" />
-                Cerrar Sesión
-              </Button>
+              <div className="flex items-center gap-2">
+                <select 
+                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  defaultValue="90"
+                >
+                  <option value="7">Últimos 7 días</option>
+                  <option value="30">Últimos 30 días</option>
+                  <option value="90">Últimos 90 días</option>
+                </select>
+                <p className="text-xs text-gray-500">
+                  Actualizado 21 jul. 11:00
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-      
-      {/* Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center">
-                <div className="p-2 bg-blue-100 rounded-lg">
-                  <MessageSquare className="h-6 w-6 text-blue-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Conversaciones Totales</p>
-                  <p className="text-2xl font-bold text-gray-900">{clientStats.totalConversations}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center">
-                <div className="p-2 bg-green-100 rounded-lg">
-                  <Bot className="h-6 w-6 text-green-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">IA Resuelta</p>
-                  <p className="text-2xl font-bold text-gray-900">{clientStats.aiResolved}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center">
-                <div className="p-2 bg-orange-100 rounded-lg">
-                  <Users className="h-6 w-6 text-orange-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Asistencia Humana</p>
-                  <p className="text-2xl font-bold text-gray-900">{clientStats.humanAssisted}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center">
-                <div className="p-2 bg-purple-100 rounded-lg">
-                  <Clock className="h-6 w-6 text-purple-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Tiempo Promedio</p>
-                  <p className="text-2xl font-bold text-gray-900">{clientStats.avgResponseTime}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Conversation history */}
-          <div className="lg:col-span-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <MessageSquare className="h-5 w-5" />
-                  Conversaciones Recientes
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {conversations.length > 0 ? (
-                  <div className="divide-y divide-gray-200">
-                    {conversations.map((conversation: any) => (
-                      <div 
-                        key={conversation.id} 
-                        className={`p-4 hover:bg-gray-50 cursor-pointer transition-colors ${
-                          selectedConversation === conversation.id ? 'bg-blue-50' : ''
-                        }`}
-                        onClick={() => setSelectedConversation(conversation.id)}
-                      >
-                        <div className="flex items-start space-x-3">
-                          <div className="flex-shrink-0">
-                            <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center">
-                              <span className="text-white text-sm">👤</span>
-                            </div>
-                          </div>
-                          <div className="flex-1">
-                            <div className="flex items-center justify-between">
-                              <p className="text-sm font-medium text-gray-900">
-                                {conversation.userId || "Usuario Anónimo"}
-                              </p>
-                              <span className="text-xs text-gray-500">
-                                {new Date(conversation.startedAt).toLocaleTimeString()}
-                              </span>
-                            </div>
-                            <p className="mt-1 text-xs text-gray-600">
-                              Asistente: {conversation.assistantName}
-                            </p>
-                            <p className="mt-1 text-xs text-gray-500">
-                              Sesión: {conversation.sessionId}
-                            </p>
-                            <div className="mt-2 flex items-center space-x-2">
-                              <Badge className={getStatusColor(conversation)}>
-                                {getStatusText(conversation)}
-                              </Badge>
-                              <span className="text-xs text-gray-500">
-                                Estado: {conversation.status}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-12 text-gray-500">
-                    <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-                    <p className="text-lg font-medium">No hay conversaciones aún</p>
-                    <p className="text-sm">Las conversaciones aparecerán aquí cuando los usuarios interactúen con tus asistentes</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-          
-          {/* Assistants and Status */}
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Bot className="h-5 w-5" />
-                  Mis Asistentes
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-gray-600">Total de Asistentes</span>
-                    <span className="text-lg font-semibold text-gray-900">{clientStats.totalAssistants}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-gray-600">Asistentes Activos</span>
-                    <span className="text-lg font-semibold text-green-600">{clientStats.activeAssistants}</span>
-                  </div>
-                  <div className="mt-4 space-y-2">
-                    {assistants.length > 0 ? (
-                      assistants.map((assistant: any) => (
-                        <div key={assistant.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                          <div className="flex items-center">
-                            {assistant.logo ? (
-                              <img src={assistant.logo} alt={assistant.name} className="w-6 h-6 rounded-full mr-2" />
-                            ) : (
-                              <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center mr-2">
-                                <Bot className="h-3 w-3 text-blue-600" />
-                              </div>
-                            )}
-                            <span className="text-sm font-medium text-gray-900">{assistant.name}</span>
-                          </div>
-                          <Badge className={assistant.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}>
-                            {assistant.isActive ? 'Activo' : 'Inactivo'}
-                          </Badge>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-center py-4 text-gray-500 text-sm">
-                        No hay asistentes configurados
-                      </div>
-                    )}
-                    
-                    {assistants.length > 0 && (
-                      <div className="pt-4 border-t border-gray-200">
-                        <Link href={`/client/${clientId}/widgets`}>
-                          <Button size="sm" variant="outline" className="w-full">
-                            <Settings className="mr-2 h-4 w-4" />
-                            Gestionar Widgets
-                          </Button>
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+        {/* Content */}
+        <div className="flex-1 overflow-auto p-6">
+          <div className="max-w-7xl mx-auto space-y-6">
             
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5" />
-                  Estado del Sistema
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Estado del Cliente</span>
-                    <Badge className={client.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}>
-                      {client.status === 'active' ? 'Activo' : 'Inactivo'}
-                    </Badge>
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {statsCards.map((stat, index) => {
+                const Icon = stat.icon;
+                return (
+                  <div 
+                    key={index}
+                    className="bg-white p-6 rounded-xl border border-gray-100 hover:shadow-sm transition-shadow"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-gray-600 mb-1">
+                          {stat.title}
+                        </p>
+                        <p className="text-2xl font-bold" style={{ color: stat.color }}>
+                          {stat.value}
+                        </p>
+                      </div>
+                      <div 
+                        className="p-3 rounded-lg"
+                        style={{ backgroundColor: stat.bgColor }}
+                      >
+                        <Icon className="h-6 w-6" style={{ color: stat.color }} />
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Dominio</span>
-                    <span className="text-sm text-gray-900">{client.domain}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Última Actualización</span>
-                    <span className="text-sm text-gray-900">Hace 2 min</span>
+                );
+              })}
+            </div>
+
+            {/* Charts Section */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              
+              {/* Messages Chart */}
+              <div className="bg-white p-6 rounded-xl border border-gray-100">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold" style={{ color: textColor }}>
+                    Mensajes entrantes
+                  </h3>
+                  <span className="text-sm text-gray-500">N/A</span>
+                </div>
+                <p className="text-sm text-gray-600 mb-6">
+                  La cantidad de mensajes de texto enviados por los usuarios a tu asistente
+                </p>
+                
+                {/* Mock Chart Area */}
+                <div className="h-48 border-2 border-dashed border-gray-200 rounded-lg flex items-center justify-center">
+                  <div className="text-center">
+                    <BarChart3 className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                    <p className="text-sm text-gray-500">
+                      Gráfico de mensajes entrantes
+                    </p>
+                    <p className="text-xs text-gray-400">
+                      Datos próximamente disponibles
+                    </p>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+                
+                <div className="flex justify-between items-center mt-4 text-sm">
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: primaryColor }}></div>
+                    <span>El último</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-orange-400"></div>
+                    <span>Anterior</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Conversations Chart */}
+              <div className="bg-white p-6 rounded-xl border border-gray-100">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold" style={{ color: textColor }}>
+                    Conversaciones
+                  </h3>
+                  <span className="text-sm text-gray-500">N/A</span>
+                </div>
+                <p className="text-sm text-gray-600 mb-6">
+                  La cantidad de conversaciones/usuarios que ha tenido tu asistente
+                </p>
+                
+                {/* Mock Chart Area */}
+                <div className="h-48 border-2 border-dashed border-gray-200 rounded-lg flex items-center justify-center">
+                  <div className="text-center">
+                    <TrendingUp className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                    <p className="text-sm text-gray-500">
+                      Gráfico de conversaciones
+                    </p>
+                    <p className="text-xs text-gray-400">
+                      Datos próximamente disponibles
+                    </p>
+                  </div>
+                </div>
+                
+                <div className="flex justify-between items-center mt-4 text-sm">
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: accentColor }}></div>
+                    <span>El último</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-orange-400"></div>
+                    <span>Anterior</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Assistants Performance */}
+            {assistants && assistants.length > 0 && (
+              <div className="bg-white rounded-xl border border-gray-100 p-6">
+                <h2 className="text-xl font-bold mb-6" style={{ color: textColor }}>
+                  Rendimiento de Asistentes
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {assistants.map((assistant: any) => (
+                    <div 
+                      key={assistant.id} 
+                      className="p-4 border border-gray-200 rounded-lg hover:shadow-sm transition-shadow"
+                    >
+                      <div className="flex items-center mb-3">
+                        {assistant.logo ? (
+                          <img 
+                            src={assistant.logo} 
+                            alt={assistant.name}
+                            className="w-10 h-10 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div 
+                            className="w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold text-sm"
+                            style={{ backgroundColor: primaryColor }}
+                          >
+                            {assistant.name.charAt(0)}
+                          </div>
+                        )}
+                        <div className="ml-3">
+                          <h3 className="font-semibold" style={{ color: textColor }}>
+                            {assistant.name}
+                          </h3>
+                          <span className={`inline-block px-2 py-1 text-xs rounded-full ${
+                            assistant.isActive 
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-gray-100 text-gray-600'
+                          }`}>
+                            {assistant.isActive ? 'Activo' : 'Inactivo'}
+                          </span>
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">Conversaciones:</span>
+                          <span className="font-medium">0</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">Mensajes:</span>
+                          <span className="font-medium">0</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">Tasa de éxito:</span>
+                          <span className="font-medium text-green-600">N/A</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

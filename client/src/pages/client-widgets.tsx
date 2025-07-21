@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useParams, useLocation, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { ArrowLeft, Settings, Eye, Code, LogOut, Plus, Edit } from "lucide-react";
+import { useSessionStorage } from "@/hooks/useSessionStorage";
+import ClientSidebar from "@/components/ClientSidebar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,29 +12,19 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Client, Assistant, Widget } from "@shared/schema";
 
 export default function ClientWidgets() {
-  const params = useParams();
+  const [clientSession] = useSessionStorage("clientSession", null);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const [clientAuth, setClientAuth] = useState<any>(null);
   
-  const clientId = params.id ? parseInt(params.id as string) : null;
+  const clientId = clientSession?.clientId;
 
   // Check authentication on component mount
   useEffect(() => {
-    const authData = sessionStorage.getItem('clientAuth');
-    if (!authData || !clientId) {
+    if (!clientSession) {
       setLocation('/client-login');
       return;
     }
-    
-    const parsedAuth = JSON.parse(authData);
-    if (parsedAuth.clientId !== clientId) {
-      setLocation('/client-login');
-      return;
-    }
-    
-    setClientAuth(parsedAuth);
-  }, [clientId, setLocation]);
+  }, [clientSession, setLocation]);
 
   // Fetch client data
   const { data: client } = useQuery({
