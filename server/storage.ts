@@ -97,7 +97,7 @@ export class DatabaseStorage implements IStorage {
         .select()
         .from(clients)
         .where(eq(clients.agencyId, agencyId));
-      
+
       // Get assistants and conversation counts for each client
       const clientsWithData = await Promise.all(
         clientsData.map(async (client) => {
@@ -105,9 +105,9 @@ export class DatabaseStorage implements IStorage {
             .select()
             .from(assistants)
             .where(eq(assistants.clientId, client.id));
-          
+
           console.log(`Client ${client.name} has ${clientAssistants.length} assistants:`, clientAssistants.map(a => a.name));
-          
+
           // Count conversations for this client's assistants
           let conversationCount = 0;
           if (clientAssistants.length > 0) {
@@ -119,7 +119,7 @@ export class DatabaseStorage implements IStorage {
               conversationCount += convCounts[0]?.count || 0;
             }
           }
-          
+
           return {
             ...client,
             assistants: clientAssistants,
@@ -127,13 +127,13 @@ export class DatabaseStorage implements IStorage {
           };
         })
       );
-      
+
       console.log('Final clients with assistants:', clientsWithData.map(c => ({
         name: c.name,
         assistantCount: c.assistants.length,
         assistants: c.assistants.map(a => a.name)
       })));
-      
+
       return clientsWithData;
     } catch (error) {
       console.error('Error in getClientsByAgency:', error);
@@ -153,7 +153,7 @@ export class DatabaseStorage implements IStorage {
       for (const assistant of clientAssistants) {
         // Delete widgets
         await db.delete(widgets).where(eq(widgets.assistantId, assistant.id));
-        
+
         // Get conversations for this assistant
         const assistantConversations = await db
           .select()
@@ -217,7 +217,7 @@ export class DatabaseStorage implements IStorage {
     try {
       // Delete widgets for this assistant
       await db.delete(widgets).where(eq(widgets.assistantId, id));
-      
+
       // Get conversations for this assistant
       const assistantConversations = await db
         .select()
@@ -335,6 +335,69 @@ export class DatabaseStorage implements IStorage {
       .from(messages)
       .where(eq(messages.conversationId, conversationId))
       .orderBy(messages.timestamp);
+  }
+
+  async createWidget(data: InsertWidget): Promise<Widget> {
+    console.log('Creating widget in storage:', data);
+
+    // Extraer campos específicos de configuration si están presentes
+    const configData = data.configuration as any;
+    const insertData = {
+      ...data,
+      configuration: data.configuration ? JSON.stringify(data.configuration) : undefined
+    };
+
+    // Si hay datos de configuración, extraer los campos específicos para las columnas de la base de datos
+    if (configData) {
+      if (configData.enableHumanizedResponses !== undefined) {
+        insertData.enableHumanizedResponses = configData.enableHumanizedResponses;
+      }
+      if (configData.responseDelaySeconds !== undefined) {
+        insertData.responseDelaySeconds = configData.responseDelaySeconds;
+      }
+      if (configData.maxResponseMessages !== undefined) {
+        insertData.maxResponseMessages = configData.maxResponseMessages;
+      }
+    }
+
+    const [widget] = await db
+      .insert(widgets)
+      .values(insertData)
+      .returning();
+
+    return widget;
+  }
+
+  async updateWidget(id: number, updates: Partial<InsertWidget>): Promise<Widget | null> {
+    console.log('Updating widget in storage:', id, updates);
+
+    // Extraer campos específicos de configuration si están presentes
+    const configData = updates.configuration as any;
+    const updateData = {
+      ...updates,
+      configuration: updates.configuration ? JSON.stringify(updates.configuration) : undefined
+    };
+
+    // Si hay datos de configuración, extraer los campos específicos para las columnas de la base de datos
+    if (configData) {
+      if (configData.enableHumanizedResponses !== undefined) {
+        updateData.enableHumanizedResponses = configData.enableHumanizedResponses;
+      }
+      if (configData.responseDelaySeconds !== undefined) {
+        updateData.responseDelaySeconds = configData.responseDelaySeconds;
+      }
+      if (configData.maxResponseMessages !== undefined) {
+        updateData.maxResponseMessages = configData.maxResponseMessages;
+      }
+    }
+
+    const [updated] = await db
+      .update(widgets)
+      .set(updateData)
+      .where(eq(widgets.id, id))
+      .returning();
+
+    return updated || null;
   }
 }
 
