@@ -410,7 +410,7 @@ function ChatWidget({
           }
           
           // Send the actual message
-          setTimeout(() => {
+          setTimeout(async () => {
             setIsTyping(false); // Hide typing indicator
             
             const botResponse: Message = {
@@ -421,6 +421,25 @@ function ChatWidget({
             };
             
             setMessages(prev => [...prev, botResponse]);
+            
+            // Save AI message to database
+            try {
+              await fetch(`/api/messages`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                  assistantId: assistant.id,
+                  sessionId: sessionId,
+                  content: messages[i],
+                  sender: 'ai',
+                  messageType: 'text'
+                })
+              });
+            } catch (error) {
+              console.error('Error saving AI message to database:', error);
+            }
             
             // Add preview log if enabled
             if (isPreview) {
@@ -443,6 +462,25 @@ function ChatWidget({
         timestamp: new Date()
       };
       setMessages(prev => [...prev, botResponse]);
+      
+      // Save fallback AI message to database
+      try {
+        await fetch(`/api/messages`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            assistantId: assistant.id,
+            sessionId: sessionId,
+            content: botMessage || 'Respuesta recibida del webhook',
+            sender: 'ai',
+            messageType: 'text'
+          })
+        });
+      } catch (error) {
+        console.error('Error saving fallback AI message to database:', error);
+      }
     }
   };
 

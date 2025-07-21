@@ -756,6 +756,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Direct message endpoint for AI responses
+  app.post("/api/messages", async (req, res) => {
+    try {
+      const { assistantId, sessionId, content, sender, messageType } = req.body;
+
+      // Find or create conversation
+      let conversation = await storage.getConversationBySessionId(assistantId, sessionId);
+      if (!conversation) {
+        conversation = await storage.createConversation({
+          assistantId,
+          sessionId,
+          status: 'active'
+        });
+      }
+
+      // Create message
+      const message = await storage.createMessage({
+        conversationId: conversation.id,
+        content,
+        sender,
+        messageType: messageType || 'text'
+      });
+
+      // Broadcast message to connected clients
+      broadcastToConversation(conversation.id, {
+        type: 'new_message',
+        message,
+        conversation
+      });
+
+      res.json({ success: true, messageId: message.id });
+    } catch (error) {
+      console.error('Error creating message:', error);
+      res.status(400).json({ message: "Failed to create message", error });
+    }
+  });
+
   // N8N response webhook endpoint
   app.post("/api/webhook/:assistantId/response", async (req, res) => {
     try {
