@@ -185,6 +185,10 @@ export default function AssistantConfig() {
       // Update the cache with the new data immediately
       queryClient.setQueryData([`/api/assistants/${assistantId}`], data);
       
+      // Invalidate cache to refresh assistant list
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'assistants'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
+      
       // Force refresh to ensure UI updates with latest data
       if (isEditMode && assistantId) {
         refetchAssistant();
@@ -496,7 +500,7 @@ export default function AssistantConfig() {
                         name="name"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Nombre del Asistente</FormLabel>
+                            <FormLabel>Nombre del Asistente <span className="text-red-500">*</span></FormLabel>
                             <FormControl>
                               <Input 
                                 placeholder="Ej: Asistente de Soporte TechStart" 
@@ -589,7 +593,7 @@ export default function AssistantConfig() {
                         name="n8nWebhookUrl"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>URL del Webhook</FormLabel>
+                            <FormLabel>URL del Webhook <span className="text-red-500">*</span></FormLabel>
                             <FormControl>
                               <Input 
                                 placeholder="https://your-n8n-instance.com/webhook/..." 

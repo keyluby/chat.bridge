@@ -392,7 +392,7 @@ export default function ClientConfig() {
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Nombre de la Empresa</FormLabel>
+                        <FormLabel>Nombre de la Empresa <span className="text-red-500">*</span></FormLabel>
                         <FormControl>
                           <Input 
                             placeholder="TechStart Solutions" 
@@ -410,7 +410,7 @@ export default function ClientConfig() {
                     name="domain"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Dominio Web</FormLabel>
+                        <FormLabel>Dominio Web <span className="text-red-500">*</span></FormLabel>
                         <FormControl>
                           <Input 
                             placeholder="techstart.com" 
@@ -507,7 +507,7 @@ export default function ClientConfig() {
                     name="email"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email Principal</FormLabel>
+                        <FormLabel>Email Principal <span className="text-red-500">*</span></FormLabel>
                         <FormControl>
                           <Input 
                             type="email" 

@@ -25,12 +25,12 @@ const AGENCY_ID = 1; // Mock agency ID
 export default function AssistantsPage() {
   const { toast } = useToast();
 
-  // Fetch clients with assistants
-  const { data: clients = [], isLoading, refetch } = useQuery({
-    queryKey: ['/api/agencies', AGENCY_ID, 'clients'],
+  // Fetch all assistants for this agency
+  const { data: assistants = [], isLoading, refetch } = useQuery({
+    queryKey: ['/api/agencies', AGENCY_ID, 'assistants'],
     queryFn: async () => {
-      const response = await fetch(`/api/agencies/${AGENCY_ID}/clients?t=${Date.now()}`);
-      if (!response.ok) throw new Error('Failed to fetch clients');
+      const response = await fetch(`/api/agencies/${AGENCY_ID}/assistants?t=${Date.now()}`);
+      if (!response.ok) throw new Error('Failed to fetch assistants');
       return response.json();
     },
     staleTime: 0,
@@ -44,7 +44,7 @@ export default function AssistantsPage() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'assistants'] });
       toast({
         title: "Estado actualizado",
         description: "El estado del asistente ha sido actualizado correctamente."
@@ -66,7 +66,7 @@ export default function AssistantsPage() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'clients'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/agencies', AGENCY_ID, 'assistants'] });
       toast({
         title: "Asistente eliminado",
         description: "El asistente y todos sus datos han sido eliminados correctamente."
@@ -81,14 +81,7 @@ export default function AssistantsPage() {
     }
   });
 
-  // Flatten assistants from all clients
-  const assistants = clients.flatMap(client => 
-    client.assistants.map(assistant => ({
-      ...assistant,
-      clientName: client.name,
-      clientId: client.id
-    }))
-  );
+  // assistants data already comes formatted from the API with clientName included
 
   if (isLoading) {
     return (
