@@ -41,12 +41,14 @@ export default function ClientLogin() {
       const result = await response.json();
       
       if (result.success) {
-        // Store client info in sessionStorage
-        sessionStorage.setItem('clientAuth', JSON.stringify({
+        // Store client info in sessionStorage using consistent key
+        const clientData = {
           clientId: result.client.id,
           email: result.client.dashboardEmail,
           name: result.client.name
-        }));
+        };
+        sessionStorage.setItem('clientAuth', JSON.stringify(clientData));
+        sessionStorage.setItem('clientSession', JSON.stringify(clientData));
         
         toast({
           title: "Acceso exitoso",
