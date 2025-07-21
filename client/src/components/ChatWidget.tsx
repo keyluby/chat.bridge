@@ -229,8 +229,8 @@ function ChatWidget({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             assistantId: assistant.id,
-            sessionId,
-            userId: `user_${sessionId}`,
+            sessionId: sessionIdRef.current,
+            userId: `user_${sessionIdRef.current}`,
             message: messageContent,
             sender: 'user',
             messageType
@@ -322,8 +322,8 @@ function ChatWidget({
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 assistantId: assistant.id,
-                sessionId,
-                userId: `user_${sessionId}`,
+                sessionId: sessionIdRef.current,
+                userId: `user_${sessionIdRef.current}`,
                 message: botMessage,
                 sender: 'ai',
                 messageType: 'text'
