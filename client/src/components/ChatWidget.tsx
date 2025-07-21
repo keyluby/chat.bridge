@@ -255,40 +255,60 @@ function ChatWidget({
         headers['Authorization'] = `Bearer ${assistant.n8nWebhookSecret}`;
       }
 
+      console.log('🚀 Sending to webhook:', {
+        url: assistant.n8nWebhookUrl,
+        payload: testPayload,
+        headers
+      });
+
       const response = await fetch(assistant.n8nWebhookUrl, {
         method: 'POST',
         headers,
         body: JSON.stringify(testPayload)
       });
 
+      console.log('📡 Response status:', response.status, response.statusText);
+
       if (response.ok) {
         const responseText = await response.text();
+        console.log('✅ Webhook response received:', responseText);
         let responseData;
 
         try {
           responseData = JSON.parse(responseText);
-        } catch {
+          console.log('✅ Parsed response data:', responseData);
+        } catch (parseError) {
+          console.log('⚠️ Failed to parse JSON, using text response:', parseError);
           responseData = responseText;
         }
 
         let botMessage = '';
         if (typeof responseData === 'string') {
           botMessage = responseData;
+          console.log('📝 Using string response:', botMessage);
         } else if (Array.isArray(responseData) && responseData.length > 0) {
           if (responseData[0].output) {
             botMessage = responseData[0].output;
+            console.log('📝 Using output from array:', botMessage);
           } else if (responseData[0].message) {
             botMessage = responseData[0].message;
+            console.log('📝 Using message from array:', botMessage);
           } else {
             botMessage = JSON.stringify(responseData[0], null, 2);
+            console.log('📝 Using stringified array item:', botMessage);
           }
         } else if (responseData && responseData.output) {
           botMessage = responseData.output;
+          console.log('📝 Using direct output:', botMessage);
         } else if (responseData && responseData.message) {
           botMessage = responseData.message;
+          console.log('📝 Using direct message:', botMessage);
         } else {
           botMessage = JSON.stringify(responseData, null, 2);
+          console.log('📝 Using stringified response:', botMessage);
         }
+        
+        console.log('🤖 Final bot message:', botMessage);
 
         // Check if humanized responses are enabled and the message is long enough to split
         if (config.enableHumanizedResponses && botMessage && botMessage.length > 100) {
@@ -320,9 +340,20 @@ function ChatWidget({
           };
           setMessages(prev => [...prev, botResponse]);
         }
+      } else {
+        console.error('❌ Webhook response not ok:', response.status, response.statusText);
+        const errorText = await response.text();
+        console.error('❌ Error response body:', errorText);
+        throw new Error(`Webhook returned ${response.status}: ${response.statusText}`);
       }
     } catch (error) {
       console.error('Error sending to webhook:', error);
+      console.error('Webhook URL:', assistant.n8nWebhookUrl);
+      console.error('Error details:', {
+        message: error.message,
+        name: error.name,
+        stack: error.stack
+      });
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         text: 'Error al procesar tu mensaje. Por favor, inténtalo de nuevo.',
