@@ -2,6 +2,12 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
+import { db } from "./db";
+import { 
+  agencies, clients, assistants, widgets, conversations, messages,
+  type Agency, type Client, type Assistant, type Widget, type Conversation, type Message 
+} from "@shared/schema";
+import { eq, desc, and, count, isNull, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { 
   insertAgencySchema, 
@@ -654,6 +660,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.send(widgetHtml);
     } catch (error) {
       res.status(500).json({ message: "Failed to generate widget", error });
+    }
+  });
+
+  // Client authentication routes
+  app.post("/api/auth/client/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      if (!email || !password) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "Email y contraseña son requeridos" 
+        });
+      }
+
+      // Find client by dashboard email and password
+      const [client] = await db
+        .select()
+        .from(clients)
+        .where(
+          and(
+            eq(clients.dashboardEmail, email),
+            eq(clients.dashboardPassword, password)
+          )
+        );
+
+      if (!client) {
+        return res.status(401).json({ 
+          success: false, 
+          message: "Credenciales incorrectas" 
+        });
+      }
+
+      // Return success with client data (excluding sensitive info)
+      const clientData = {
+        id: client.id,
+        name: client.name,
+        email: client.email,
+        dashboardEmail: client.dashboardEmail,
+        domain: client.domain,
+        logo: client.logo,
+        status: client.status
+      };
+
+      res.json({ 
+        success: true, 
+        client: clientData,
+        message: "Login exitoso" 
+      });
+    } catch (error) {
+      console.error('Client login error:', error);
+      res.status(500).json({ 
+        success: false, 
+        message: "Error interno del servidor" 
+      });
+    }
+  });
+
+  // Get client conversations for client dashboard
+  app.get("/api/clients/:clientId/conversations", async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      
+      // Get all assistants for this client
+      const clientAssistants = await db
+        .select()
+        .from(assistants)
+        .where(eq(assistants.clientId, clientId));
+
+      if (clientAssistants.length === 0) {
+        return res.json([]);
+      }
+
+      const assistantIds = clientAssistants.map(a => a.id);
+
+      // Get conversations for these assistants
+      const conversations = await db
+        .select()
+        .from(conversations)
+        .where(inArray(conversations.assistantId, assistantIds))
+        .orderBy(desc(conversations.startedAt));
+
+      // Get messages for each conversation
+      const conversationsWithMessages = await Promise.all(
+        conversations.map(async (conversation) => {
+          const messages = await db
+            .select()
+            .from(messages)
+            .where(eq(messages.conversationId, conversation.id))
+            .orderBy(messages.timestamp);
+
+          const assistant = clientAssistants.find(a => a.id === conversation.assistantId);
+
+          return {
+            ...conversation,
+            messages,
+            assistantName: assistant?.name || 'Unknown'
+          };
+        })
+      );
+
+      res.json(conversationsWithMessages);
+    } catch (error) {
+      console.error('Error fetching client conversations:', error);
+      res.status(500).json({ message: "Failed to fetch conversations", error });
     }
   });
 
