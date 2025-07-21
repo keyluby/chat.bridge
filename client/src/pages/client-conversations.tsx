@@ -6,6 +6,8 @@ import { Search, Filter, Calendar, MessageSquare, User, ChevronRight, Clock } fr
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import ClientSidebar from "@/components/ClientSidebar";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 
 interface ConversationWithMessages {
   id: number;
@@ -69,10 +71,36 @@ export default function ClientConversations() {
   const backgroundColor = agency?.backgroundColor || "#f8fafc";
   const textColor = agency?.textColor || "#1e293b";
 
-  const filteredConversations = conversations?.filter((conv: ConversationWithMessages) => {
+  const handleTakeOver = async (conversationId: number) => {
+    try {
+      const response = await fetch(`/api/conversations/${conversationId}/takeover`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentName: client?.name })
+      });
+      
+      if (response.ok) {
+        // Refresh conversations data
+        queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+        toast({
+          title: "Control tomado",
+          description: "Ahora tienes control de esta conversación"
+        });
+      }
+    } catch (error) {
+      console.error("Error taking over conversation:", error);
+      toast({
+        title: "Error",
+        description: "No se pudo tomar control de la conversación",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const filteredConversations = conversations?.filter((conv: any) => {
     const matchesSearch = !searchQuery || 
-      conv.assistantName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      conv.sessionId.toLowerCase().includes(searchQuery.toLowerCase());
+      conv.assistantName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      conv.sessionId?.toLowerCase().includes(searchQuery.toLowerCase());
     
     // Filter by period if needed
     return matchesSearch;

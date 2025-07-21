@@ -309,6 +309,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get conversations for a client
+  app.get("/api/clients/:clientId/conversations", async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const conversations = await storage.getConversationsByClient(clientId);
+      res.json(conversations);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch client conversations", error });
+    }
+  });
+
+  // Get conversation details with messages
+  app.get("/api/conversations/:conversationId", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.conversationId);
+      const conversation = await storage.getConversationWithMessages(conversationId);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+      res.json(conversation);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch conversation", error });
+    }
+  });
+
+  // Take over conversation (human intervention)
+  app.post("/api/conversations/:conversationId/takeover", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.conversationId);
+      const { agentName } = req.body;
+      
+      const updatedConversation = await storage.updateConversation(conversationId, {
+        status: 'human',
+        humanAgent: agentName || 'Cliente'
+      });
+      
+      res.json({ success: true, conversation: updatedConversation });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to take over conversation", error });
+    }
+  });
+
   // Get single assistant
   app.get('/api/assistants/:id', async (req, res) => {
     try {

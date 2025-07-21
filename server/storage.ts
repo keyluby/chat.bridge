@@ -5,7 +5,7 @@ import {
   type InsertConversation, type InsertMessage 
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, count, or, inArray, isNull } from "drizzle-orm";
+import { eq, and, desc, count, or, inArray, isNull, sql, asc } from "drizzle-orm";
 
 interface IStorage {
   // Agency methods
@@ -263,35 +263,157 @@ export class DatabaseStorage implements IStorage {
       .where(eq(assistants.clientId, clientId));
   }
 
-  async getAssistantsByAgency(agencyId: number): Promise<Assistant[]> {
-    console.log(`Getting assistants for agency ${agencyId}`);
+  async getAssistantsByAgency(agencyId: number): Promise<any[]> {
+    console.log('Getting assistants for agency', agencyId);
     
-    // Get all assistants that belong to clients of this agency OR have no client assigned
-    // First get client IDs for this agency
-    const agencyClients = await db
-      .select({ id: clients.id })
+    // Get all clients for this agency
+    const agencyClients = await this.db.select()
       .from(clients)
       .where(eq(clients.agencyId, agencyId));
     
     console.log('Agency clients:', agencyClients);
-    const clientIds = agencyClients.map(c => c.id);
+    
+    const clientIds = agencyClients.map(client => client.id);
     console.log('Client IDs:', clientIds);
     
-    // Get assistants that either belong to agency clients OR have no client assigned
-    const result = await db
-      .select()
+    if (clientIds.length === 0) {
+      return [];
+    }
+    
+    // Get all assistants for these clients with client names
+    const agencyAssistants = await this.db
+      .select({
+        id: assistants.id,
+        clientId: assistants.clientId,
+        name: assistants.name,
+        n8nWebhookUrl: assistants.n8nWebhookUrl,
+        n8nWebhookSecret: assistants.n8nWebhookSecret,
+        logo: assistants.logo,
+        isActive: assistants.isActive,
+        webhookVerified: assistants.webhookVerified,
+        lastVerifiedWebhookUrl: assistants.lastVerifiedWebhookUrl,
+        webhookVerifiedAt: assistants.webhookVerifiedAt,
+        createdAt: assistants.createdAt,
+        clientName: clients.name
+      })
       .from(assistants)
-      .where(
-        clientIds.length > 0 
-          ? or(
-              inArray(assistants.clientId, clientIds),
-              isNull(assistants.clientId)
-            )
-          : isNull(assistants.clientId)
-      );
-      
-    console.log('Found assistants:', result);
-    return result;
+      .leftJoin(clients, eq(assistants.clientId, clients.id))
+      .where(inArray(assistants.clientId, clientIds));
+    
+    // Get conversation counts for each assistant
+    const assistantsWithCounts = await Promise.all(
+      agencyAssistants.map(async (assistant) => {
+        const conversationCount = await this.db
+          .select({ count: sql<number>`count(*)` })
+          .from(conversations)
+          .where(eq(conversations.assistantId, assistant.id));
+        
+        return {
+          ...assistant,
+          conversationCount: conversationCount[0]?.count || 0
+        };
+      })
+    );
+    
+    console.log('Found assistants with details:', assistantsWithCounts);
+    
+    return assistantsWithCounts;
+  }
+
+  async getConversationsByClient(clientId: number): Promise<any[]> {
+    // Get all assistants for this client
+    const clientAssistants = await this.db.select()
+      .from(assistants)
+      .where(eq(assistants.clientId, clientId));
+    
+    if (clientAssistants.length === 0) {
+      return [];
+    }
+    
+    const assistantIds = clientAssistants.map(a => a.id);
+    
+    // Get conversations with assistant names and message counts
+    const conversationsData = await this.db
+      .select({
+        id: conversations.id,
+        sessionId: conversations.sessionId,
+        status: conversations.status,
+        isHumanTaken: conversations.isHumanTaken,
+        startedAt: conversations.startedAt,
+        endedAt: conversations.endedAt,
+        assistantName: assistants.name,
+        assistantId: assistants.id
+      })
+      .from(conversations)
+      .leftJoin(assistants, eq(conversations.assistantId, assistants.id))
+      .where(inArray(conversations.assistantId, assistantIds))
+      .orderBy(desc(conversations.startedAt));
+    
+    // Get message counts for each conversation
+    const conversationsWithMessages = await Promise.all(
+      conversationsData.map(async (conv) => {
+        const messageCount = await this.db
+          .select({ count: sql<number>`count(*)` })
+          .from(messages)
+          .where(eq(messages.conversationId, conv.id));
+        
+        return {
+          ...conv,
+          messageCount: messageCount[0]?.count || 0
+        };
+      })
+    );
+    
+    return conversationsWithMessages;
+  }
+
+  async getConversationWithMessages(conversationId: number): Promise<any | null> {
+    // Get conversation details
+    const conversationData = await this.db
+      .select({
+        id: conversations.id,
+        sessionId: conversations.sessionId,
+        status: conversations.status,
+        isHumanTaken: conversations.isHumanTaken,
+        startedAt: conversations.startedAt,
+        endedAt: conversations.endedAt,
+        assistantName: assistants.name,
+        assistantId: assistants.id
+      })
+      .from(conversations)
+      .leftJoin(assistants, eq(conversations.assistantId, assistants.id))
+      .where(eq(conversations.id, conversationId))
+      .limit(1);
+    
+    if (conversationData.length === 0) {
+      return null;
+    }
+    
+    // Get messages for this conversation
+    const conversationMessages = await this.db
+      .select()
+      .from(messages)
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(asc(messages.timestamp));
+    
+    return {
+      ...conversationData[0],
+      messages: conversationMessages
+    };
+  }
+
+  async updateConversation(conversationId: number, updates: any): Promise<any> {
+    const updatedConversations = await this.db
+      .update(conversations)
+      .set({
+        status: updates.status,
+        isHumanTaken: updates.status === 'human',
+        ...(updates.humanAgent && { humanAgentId: 1 }) // Assuming agency ID 1
+      })
+      .where(eq(conversations.id, conversationId))
+      .returning();
+    
+    return updatedConversations[0];
   }
 
   // Widget methods
