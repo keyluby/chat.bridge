@@ -221,6 +221,23 @@ function ChatWidget({
     if (!assistant.id || !assistant.n8nWebhookUrl) return;
 
     try {
+      // Solo enviar conversaciones reales (no preview) al sistema interno
+      if (!isPreview) {
+        // Enviar al sistema interno para mostrar en el dashboard del cliente
+        await fetch('/api/webhook/conversation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            assistantId: assistant.id,
+            sessionId,
+            userId: `user_${sessionId}`,
+            message: messageContent,
+            sender: 'user',
+            messageType
+          })
+        }).catch(err => console.log('Error sending to internal system:', err));
+      }
+
       const testPayload = {
         message: messageContent,
         sessionId: sessionIdRef.current,
@@ -278,6 +295,22 @@ function ChatWidget({
           // Send the message to be split into humanized responses
           sendHumanizedResponse(botMessage);
         } else {
+          // Enviar respuesta del AI al sistema interno (solo conversaciones reales)
+          if (!isPreview && botMessage) {
+            await fetch('/api/webhook/conversation', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                assistantId: assistant.id,
+                sessionId,
+                userId: `user_${sessionId}`,
+                message: botMessage,
+                sender: 'ai',
+                messageType: 'text'
+              })
+            }).catch(err => console.log('Error sending AI response to internal system:', err));
+          }
+          
           // Send as single message
           const botResponse: Message = {
             id: (Date.now() + 1).toString(),
