@@ -148,17 +148,25 @@ export default function WidgetConfig() {
       const response = await fetch(`/api/agencies/${AGENCY_ID}/clients`);
       if (!response.ok) throw new Error('Error al cargar clientes');
       return response.json();
-    }
+    },
+    staleTime: 0, // Always fetch fresh data
+    refetchOnMount: true
   });
 
-  // Flatten assistants from all clients
-  const assistants = clients.flatMap(client => 
-    client.assistants.map(assistant => ({
+  // Flatten assistants from all clients and ensure we have all of them
+  const assistants = clients.flatMap(client => {
+    if (!client.assistants || !Array.isArray(client.assistants)) {
+      return [];
+    }
+    return client.assistants.map(assistant => ({
       ...assistant,
       clientName: client.name,
       clientId: client.id
-    }))
-  );
+    }));
+  });
+
+  console.log('All clients:', clients);
+  console.log('All assistants:', assistants);
 
   // Fetch existing widget data if editing
   const { data: existingWidget, isLoading: loadingWidget } = useQuery({
@@ -674,24 +682,30 @@ export default function WidgetConfig() {
                                     </SelectTrigger>
                                   </FormControl>
                                   <SelectContent>
-                                    {assistants.map((assistant) => (
-                                      <SelectItem key={assistant.id} value={assistant.id.toString()}>
-                                        <div className="flex items-center justify-between w-full">
-                                          <div className="flex items-center gap-2">
-                                            {assistant.logo && (
-                                              <img 
-                                                src={assistant.logo} 
-                                                alt={assistant.name} 
-                                                className="w-4 h-4 rounded object-cover"
-                                              />
-                                            )}
-                                            <span>{assistant.name}</span>
-                                            <span className="text-xs text-gray-500">({assistant.clientName})</span>
-                                          </div>
-                                          <div className={`w-2 h-2 rounded-full ${assistant.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
-                                        </div>
+                                    {assistants.length === 0 ? (
+                                      <SelectItem value="" disabled>
+                                        No hay asistentes disponibles
                                       </SelectItem>
-                                    ))}
+                                    ) : (
+                                      assistants.map((assistant) => (
+                                        <SelectItem key={`assistant-${assistant.id}`} value={assistant.id.toString()}>
+                                          <div className="flex items-center justify-between w-full">
+                                            <div className="flex items-center gap-2">
+                                              {assistant.logo && (
+                                                <img 
+                                                  src={assistant.logo} 
+                                                  alt={assistant.name} 
+                                                  className="w-4 h-4 rounded object-cover"
+                                                />
+                                              )}
+                                              <span>{assistant.name}</span>
+                                              <span className="text-xs text-gray-500">({assistant.clientName})</span>
+                                            </div>
+                                            <div className={`w-2 h-2 rounded-full ${assistant.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
+                                          </div>
+                                        </SelectItem>
+                                      ))
+                                    )}
                                   </SelectContent>
                                 </Select>
                                 {selectedAssistant && !selectedAssistant.n8nWebhookUrl && (

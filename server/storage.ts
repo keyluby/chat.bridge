@@ -106,6 +106,8 @@ export class DatabaseStorage implements IStorage {
             .from(assistants)
             .where(eq(assistants.clientId, client.id));
           
+          console.log(`Client ${client.name} has ${clientAssistants.length} assistants:`, clientAssistants.map(a => a.name));
+          
           // Count conversations for this client's assistants
           let conversationCount = 0;
           if (clientAssistants.length > 0) {
@@ -125,6 +127,12 @@ export class DatabaseStorage implements IStorage {
           };
         })
       );
+      
+      console.log('Final clients with assistants:', clientsWithData.map(c => ({
+        name: c.name,
+        assistantCount: c.assistants.length,
+        assistants: c.assistants.map(a => a.name)
+      })));
       
       return clientsWithData;
     } catch (error) {
