@@ -10,6 +10,15 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Complete AI vs Human Control Logic Separation (July 22, 2025)
+- **AI Response Humanization**: Restored proper humanized response splitting for AI-controlled conversations using widget configuration
+- **Control-Specific Rules**: Implemented separate processing logic for human vs AI control scenarios to prevent rule conflicts
+- **Widget Configuration Integration**: AI processing now properly reads widget settings for humanized responses, delays, and message splitting
+- **Human Control Bypass**: When human agent controls conversation, all AI-specific features (buffer, humanization) are completely bypassed
+- **Dashboard Panel Updates**: Fixed React state updates for conversation details panel with forced re-rendering keys
+- **Message Broadcasting**: Enhanced WebSocket broadcasting with improved logging for debugging message delivery issues
+- **Buffer Logic Separation**: Message buffer rules now only apply during AI control, completely disabled during human control
+
 ### Human Takeover Message Delivery Fix (July 22, 2025)
 - **Instant Message Broadcasting**: Fixed 15-second delay in user messages by implementing immediate WebSocket broadcasting from `/api/webhook/conversation` endpoint
 - **Real-time Dashboard Updates**: Enhanced message visibility in client dashboard by adding proper WebSocket broadcasting for all user messages

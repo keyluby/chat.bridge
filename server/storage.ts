@@ -53,6 +53,7 @@ interface IStorage {
   // Message methods
   createMessage(message: InsertMessage): Promise<Message>;
   getMessagesByConversation(conversationId: number): Promise<Message[]>;
+  deleteMessage(messageId: number): Promise<void>;
   getAllConversations(): Promise<Conversation[]>;
 }
 

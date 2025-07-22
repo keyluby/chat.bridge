@@ -91,16 +91,15 @@ export default function ClientConversations() {
                   messagesCount: updatedConversation.messages?.length,
                   lastMessageContent: updatedConversation.messages?.[updatedConversation.messages.length - 1]?.content
                 });
+                // Update conversation state immediately
                 setSelectedConversation(updatedConversation);
-                console.log('✅ Selected conversation updated in state');
+                console.log('✅ Updated conversation state with', updatedConversation.messages?.length, 'messages');
                 
-                // Force React re-render and invalidate cache again
-                queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
-                
-                // Add small delay to ensure UI update
-                setTimeout(() => {
-                  console.log('🔄 Final state check - conversation messages:', selectedConversation.messages?.length, 'vs updated:', updatedConversation.messages?.length);
-                }, 200);
+                // Force React component re-render with key update
+                setSelectedConversation(prev => ({ 
+                  ...updatedConversation,
+                  __updateKey: Date.now() // Force re-render
+                }));
                 
                 // Scroll to bottom after new message
                 setTimeout(() => {
@@ -140,7 +139,10 @@ export default function ClientConversations() {
               const response = await fetch(`/api/conversations/${selectedConversation.id}`);
               if (response.ok) {
                 const updatedConversation = await response.json();
-                setSelectedConversation(updatedConversation);
+                setSelectedConversation({ 
+                  ...updatedConversation,
+                  __updateKey: Date.now() // Force re-render
+                });
                 console.log('✅ Human message - Updated conversation with', updatedConversation.messages?.length, 'messages');
                 
                 // Scroll to bottom after new message

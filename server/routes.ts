@@ -607,10 +607,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ success: true, conversationId: conversation.id, humanControlled: true });
       }
       
-      // If not under human control, continue with AI processing (existing logic from webhook/:assistantId)
+      // If not under human control, continue with AI processing WITH widget configuration
       const assistant = await storage.getAssistant(assistantId);
       if (assistant && assistant.n8nWebhookUrl) {
         try {
+          // Get widget configuration to check for humanized responses
+          const widget = await storage.getWidgetByAssistant(assistantId);
+          const enableHumanizedResponses = widget?.enableHumanizedResponses || false;
+          const responseDelaySeconds = widget?.responseDelaySeconds || 2;
+          const maxResponseMessages = widget?.maxResponseMessages || 4;
+
+          console.log(`🤖 AI Processing for conversation ${conversation.id}:`, {
+            enableHumanizedResponses,
+            responseDelaySeconds,
+            maxResponseMessages
+          });
+          
           // Send to N8N webhook
           const n8nResponse = await fetch(assistant.n8nWebhookUrl, {
             method: 'POST',
@@ -628,26 +640,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (n8nResponse.ok) {
             const responseData = await n8nResponse.text();
 
-            // Create AI response message
-            const aiMessage = await storage.createMessage({
-              conversationId: conversation.id,
-              content: responseData || 'Recibí tu mensaje, déjame procesarlo.',
-              sender: 'ai',
-              messageType: 'text'
-            });
+            // Apply humanized responses ONLY if enabled and response is long enough
+            if (enableHumanizedResponses && responseData && responseData.length > 100) {
+              console.log(`🎭 Applying humanized responses for conversation ${conversation.id}`);
+              
+              // Split response into human-like messages
+              const humanizedResult = await splitResponseIntoHumanMessages(responseData, maxResponseMessages);
+              
+              // Send each message with delay
+              for (let i = 0; i < humanizedResult.messages.length; i++) {
+                const messageContent = humanizedResult.messages[i];
+                const delay = i * responseDelaySeconds * 1000; // Convert to milliseconds
+                
+                setTimeout(async () => {
+                  try {
+                    const aiMessage = await storage.createMessage({
+                      conversationId: conversation.id,
+                      content: messageContent,
+                      sender: 'ai',
+                      messageType: 'text'
+                    });
 
-            // Broadcast AI response to connected clients
-            broadcastToConversation(conversation.id, {
-              type: 'new_message',
-              conversationId: conversation.id,
-              sessionId: conversation.sessionId,
-              message: {
-                id: aiMessage.id,
+                    // Broadcast each humanized message
+                    broadcastToConversation(conversation.id, {
+                      type: 'new_message',
+                      conversationId: conversation.id,
+                      sessionId: conversation.sessionId,
+                      message: {
+                        id: aiMessage.id,
+                        content: messageContent,
+                        sender: 'ai',
+                        timestamp: aiMessage.timestamp
+                      }
+                    });
+                    
+                    console.log(`📤 Sent humanized message ${i + 1}/${humanizedResult.messages.length} for conversation ${conversation.id}`);
+                  } catch (error) {
+                    console.error(`❌ Error sending humanized message ${i + 1}:`, error);
+                  }
+                }, delay);
+              }
+            } else {
+              // Send single AI response (no humanization)
+              console.log(`📤 Sending single AI response for conversation ${conversation.id}`);
+              
+              const aiMessage = await storage.createMessage({
+                conversationId: conversation.id,
                 content: responseData || 'Recibí tu mensaje, déjame procesarlo.',
                 sender: 'ai',
-                timestamp: aiMessage.timestamp
-              }
-            });
+                messageType: 'text'
+              });
+
+              // Broadcast AI response to connected clients
+              broadcastToConversation(conversation.id, {
+                type: 'new_message',
+                conversationId: conversation.id,
+                sessionId: conversation.sessionId,
+                message: {
+                  id: aiMessage.id,
+                  content: responseData || 'Recibí tu mensaje, déjame procesarlo.',
+                  sender: 'ai',
+                  timestamp: aiMessage.timestamp
+                }
+              });
+            }
           }
         } catch (n8nError) {
           console.error('Error calling N8N webhook:', n8nError);
