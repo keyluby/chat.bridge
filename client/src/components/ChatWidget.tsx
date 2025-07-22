@@ -368,9 +368,9 @@ function ChatWidget({
       console.error('Error sending to webhook:', error);
       console.error('Webhook URL:', assistant.n8nWebhookUrl);
       console.error('Error details:', {
-        message: error.message,
-        name: error.name,
-        stack: error.stack
+        message: (error as Error)?.message,
+        name: (error as Error)?.name,
+        stack: (error as Error)?.stack
       });
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
@@ -434,15 +434,28 @@ function ChatWidget({
             'replit.com',
             'docs.google.com',
             'forms.gle',
-            'calendly.com'
+            'calendly.com',
+            'drive.google.com',
+            'loom.com',
+            'figma.com',
+            'miro.com',
+            'canva.com'
           ];
           
-          const url = new URL(src);
-          const isAllowed = allowedDomains.some(domain => 
-            url.hostname === domain || url.hostname.endsWith('.' + domain)
-          );
-          
-          if (isAllowed) {
+          try {
+            const url = new URL(src);
+            const isAllowed = allowedDomains.some(domain => 
+              url.hostname === domain || url.hostname.endsWith('.' + domain)
+            );
+            
+            console.log('🔍 Iframe security check:', {
+              src: src,
+              hostname: url.hostname,
+              isAllowed: isAllowed,
+              allowedDomains: allowedDomains
+            });
+            
+            if (isAllowed) {
             result.push(
               <div key={`iframe-${i}`} className="my-3">
                 <iframe
@@ -451,26 +464,41 @@ function ChatWidget({
                   height={height}
                   frameBorder="0"
                   allowFullScreen
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   className="rounded-lg border border-gray-200 w-full max-w-full"
                   style={{ maxWidth: '100%', height: height + 'px' }}
                   title={`Contenido embebido ${i + 1}`}
                 />
               </div>
             );
-          } else {
+            } else {
+              result.push(
+                <div key={`iframe-warning-${i}`} className="my-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                  <p className="text-yellow-800 text-sm">
+                    🔒 Contenido embebido bloqueado por seguridad. Dominio no permitido: {url.hostname}
+                  </p>
+                  <details className="mt-2">
+                    <summary className="text-xs text-yellow-600 cursor-pointer">Ver código iframe</summary>
+                    <pre className="text-xs text-gray-600 mt-1 bg-gray-50 p-2 rounded overflow-x-auto">
+                      {iframeHtml}
+                    </pre>
+                  </details>
+                </div>
+              );
+            }
+          } catch (error) {
+            console.error('Error parsing iframe URL:', error);
             result.push(
-              <div key={`iframe-warning-${i}`} className="my-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                <p className="text-yellow-800 text-sm">
-                  🔒 Contenido embebido bloqueado por seguridad. Dominio no permitido: {url.hostname}
+              <div key={`iframe-error-${i}`} className="my-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+                <p className="text-red-800 text-sm">
+                  ❌ Error al procesar iframe: URL inválida
                 </p>
-                <a 
-                  href={src} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="text-blue-600 hover:text-blue-800 text-sm underline"
-                >
-                  Abrir enlace en nueva ventana
-                </a>
+                <details className="mt-2">
+                  <summary className="text-xs text-red-600 cursor-pointer">Ver código iframe</summary>
+                  <pre className="text-xs text-gray-600 mt-1 bg-gray-50 p-2 rounded overflow-x-auto">
+                    {iframeHtml}
+                  </pre>
+                </details>
               </div>
             );
           }
