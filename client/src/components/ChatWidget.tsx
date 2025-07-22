@@ -347,7 +347,7 @@ function ChatWidget({
                   isNotification: true
                 };
                 return [...prev, aiResumeNotification];
-              }););
+              });
               setMessages(prev => {
                 // Verificar si ya existe una notificación similar reciente
                 const recentNotification = prev.some(msg => 
