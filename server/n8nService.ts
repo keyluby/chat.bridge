@@ -1,7 +1,7 @@
 // N8N Service for extracting real conversation data
 import { db } from './db.js';
 import { conversations, messages } from '../shared/schema.js';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 
 export interface N8NExecution {
   id: string;

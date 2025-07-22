@@ -14,7 +14,7 @@ export default function ClientDashboard() {
   const params = useParams();
 
   // Get client ID from URL params (for agency view) or session (for client direct login)
-  const clientId = params?.id ? parseInt(params.id) : clientSession?.clientId;
+  const clientId = params?.id ? parseInt(params.id as string) : (clientSession as any)?.clientId;
   const isAgencyView = !!params?.id; // If accessing via /client/:id/dashboard, it's agency view
 
   // Only redirect to login if it's not an agency view and no client session
@@ -32,8 +32,8 @@ export default function ClientDashboard() {
 
   // Fetch agency data for branding
   const { data: agency, isLoading: agencyLoading } = useQuery({
-    queryKey: ['/api/agencies', client?.agencyId],
-    enabled: !!client?.agencyId
+    queryKey: ['/api/agencies', (client as any)?.agencyId],
+    enabled: !!(client as any)?.agencyId
   });
 
   // Fetch client stats
@@ -63,7 +63,7 @@ export default function ClientDashboard() {
 
   // Auto-sync N8N conversations when component mounts
   useEffect(() => {
-    if (clientId && assistants?.length > 0) {
+    if (clientId && (assistants as any)?.length > 0) {
       // Auto sync conversations when the dashboard loads
       syncN8NConversations();
     }
@@ -144,7 +144,8 @@ export default function ClientDashboard() {
     }
   };
 
-  if (!clientSession) {
+  // Only check client session if not in agency view
+  if (!isAgencyView && !clientSession) {
     return null; // Will redirect
   }
 
@@ -500,13 +501,13 @@ export default function ClientDashboard() {
             </div>
 
             {/* Assistants Performance */}
-            {assistants && assistants.length > 0 && (
+            {assistants && (assistants as any).length > 0 && (
               <div className="bg-white rounded-xl border border-gray-100 p-6">
                 <h2 className="text-xl font-bold mb-6" style={{ color: textColor }}>
                   Rendimiento de Asistentes
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {assistants.map((assistant: any) => (
+                  {(assistants as any).map((assistant: any) => (
                     <div 
                       key={assistant.id} 
                       className="p-4 border border-gray-200 rounded-lg hover:shadow-sm transition-shadow"
