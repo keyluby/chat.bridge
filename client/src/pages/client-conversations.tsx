@@ -52,35 +52,55 @@ export default function ClientConversations() {
     const socket = new WebSocket(wsUrl);
 
     socket.onopen = () => {
-      console.log('WebSocket connected for client:', clientId);
+      console.log('🔗 Dashboard WebSocket connected for client:', clientId);
       // Join client room for all conversations
-      socket.send(JSON.stringify({
+      const joinMessage = {
         type: 'join_client',
         clientId: clientId,
         clientType: 'dashboard'
-      }));
+      };
+      console.log('📤 Sending join message:', joinMessage);
+      socket.send(JSON.stringify(joinMessage));
     };
 
     socket.onmessage = async (event) => {
       try {
         const data = JSON.parse(event.data);
-        console.log('📨 Dashboard WebSocket message:', data);
+        console.log('📨 Dashboard WebSocket message received:', data);
+        console.log('📍 Current selected conversation ID:', selectedConversation?.id);
+        console.log('📍 Message conversation ID:', data.conversationId);
 
         if (data.type === 'new_message') {
           console.log('💬 Dashboard received new_message:', data);
           
           // Always invalidate conversations list immediately
+          console.log('🔄 Invalidating conversations query for clientId:', clientId);
           queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
 
           // If this message is for the selected conversation, update it immediately
           if (data.conversationId === selectedConversation?.id) {
             console.log('🎯 Updating selected conversation immediately for message:', data.message?.content);
+            console.log('🔗 Fetching URL: /api/conversations/' + selectedConversation.id);
             try {
               const response = await fetch(`/api/conversations/${selectedConversation.id}`);
+              console.log('📡 Response status:', response.status, response.statusText);
               if (response.ok) {
                 const updatedConversation = await response.json();
+                console.log('🔄 Updated conversation data:', {
+                  id: updatedConversation.id,
+                  messagesCount: updatedConversation.messages?.length,
+                  lastMessageContent: updatedConversation.messages?.[updatedConversation.messages.length - 1]?.content
+                });
                 setSelectedConversation(updatedConversation);
-                console.log('✅ Selected conversation updated with new messages count:', updatedConversation.messages?.length);
+                console.log('✅ Selected conversation updated in state');
+                
+                // Force React re-render and invalidate cache again
+                queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
+                
+                // Add small delay to ensure UI update
+                setTimeout(() => {
+                  console.log('🔄 Final state check - conversation messages:', selectedConversation.messages?.length, 'vs updated:', updatedConversation.messages?.length);
+                }, 200);
                 
                 // Scroll to bottom after new message
                 setTimeout(() => {
@@ -88,13 +108,15 @@ export default function ClientConversations() {
                   if (messagesContainer) {
                     messagesContainer.scrollTop = messagesContainer.scrollHeight;
                     console.log('📜 Scrolled to bottom of messages');
+                  } else {
+                    console.log('❌ No messages container found for scrolling');
                   }
                 }, 100);
               } else {
-                console.error('Failed to fetch updated conversation:', response.status);
+                console.error('❌ Failed to fetch updated conversation:', response.status, response.statusText);
               }
             } catch (error) {
-              console.error('Error fetching updated conversation:', error);
+              console.error('❌ Error fetching updated conversation:', error);
             }
           } else {
             console.log('⚠️ Message not for selected conversation. Selected:', selectedConversation?.id, 'Message for:', data.conversationId);
@@ -107,25 +129,31 @@ export default function ClientConversations() {
           queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
         } else if (data.type === 'human_message') {
           console.log('👤 Human message sent in dashboard');
+          
+          // Invalidate conversations list
           queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
 
           // Update selected conversation immediately if it's the one being updated
           if (data.conversationId === selectedConversation?.id) {
+            console.log('🎯 Updating selected conversation for human message');
             try {
               const response = await fetch(`/api/conversations/${selectedConversation.id}`);
               if (response.ok) {
                 const updatedConversation = await response.json();
                 setSelectedConversation(updatedConversation);
+                console.log('✅ Human message - Updated conversation with', updatedConversation.messages?.length, 'messages');
+                
                 // Scroll to bottom after new message
                 setTimeout(() => {
                   const messagesContainer = document.querySelector('.conversation-messages');
                   if (messagesContainer) {
                     messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                    console.log('📜 Scrolled after human message');
                   }
                 }, 100);
               }
             } catch (error) {
-              console.error('Error fetching updated conversation:', error);
+              console.error('Error fetching updated conversation after human message:', error);
             }
           }
         }
