@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { useLocation } from "wouter";
-import { Search, Filter, Calendar, MessageSquare, User, ChevronRight, Clock } from "lucide-react";
+import { Search, Filter, Calendar, MessageSquare, User, ChevronRight, Clock, UserCheck, BotOff, Send, RefreshCw, Bot, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import ClientSidebar from "@/components/ClientSidebar";
@@ -24,6 +24,13 @@ export default function ClientConversations() {
   const [selectedConversation, setSelectedConversation] = useState<ConversationWithMessages | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterPeriod, setFilterPeriod] = useState("30");
+  const [humanTakeoverConversations, setHumanTakeoverConversations] = useState<Set<number>>(new Set());
+  const [messageInputs, setMessageInputs] = useState<Record<number, string>>({});
+  const [sendingMessages, setSendingMessages] = useState<Set<number>>(new Set());
+  const { toast } = useToast();
+
+  // Get clientId first
+  const clientId = clientSession?.clientId;
 
   // Redirect if not logged in
   useEffect(() => {
@@ -32,7 +39,49 @@ export default function ClientConversations() {
     }
   }, [clientSession, setLocation]);
 
-  const clientId = clientSession?.clientId;
+  // WebSocket connection for real-time updates
+  useEffect(() => {
+    if (!selectedConversation?.id || !clientId) return;
+
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const socket = new WebSocket(wsUrl);
+
+    socket.onopen = () => {
+      console.log('WebSocket connected for conversation:', selectedConversation.id);
+      // Join conversation room
+      socket.send(JSON.stringify({
+        type: 'join_conversation',
+        conversationId: selectedConversation.id
+      }));
+    };
+
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'new_message' && data.conversationId === selectedConversation.id) {
+          // Refresh conversation data to show new message
+          queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
+          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+        } else if (data.type === 'human_takeover_status') {
+          // Update human takeover status
+          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+        }
+      } catch (error) {
+        console.error('Error parsing WebSocket message:', error);
+      }
+    };
+
+    socket.onerror = (error) => {
+      console.error('WebSocket error:', error);
+    };
+
+    return () => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      }
+    };
+  }, [selectedConversation?.id, clientId]);
 
   // Fetch client data
   const { data: client, isLoading: clientLoading } = useQuery({
@@ -74,6 +123,128 @@ export default function ClientConversations() {
   const primaryColor = agency?.primaryColor || "#2563eb";
   const backgroundColor = agency?.backgroundColor || "#f8fafc";
   const textColor = agency?.textColor || "#1e293b";
+
+  // Function to take control of conversation
+  const takeControlOfConversation = async (conversationId: number) => {
+    try {
+      const response = await fetch(`/api/conversations/${conversationId}/takeover`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          agentId: 1, // Current agent ID
+          agentName: client?.name || 'Cliente Support'
+        }),
+      });
+
+      if (response.ok) {
+        toast({
+          title: "✅ Control tomado",
+          description: "Ahora puedes responder manualmente a esta conversación",
+        });
+        // Refresh conversations to show updated status
+        await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+        await queryClient.invalidateQueries({ queryKey: ['/api/conversations', conversationId] });
+      } else {
+        throw new Error('Failed to take control');
+      }
+    } catch (error) {
+      console.error('Error taking control:', error);
+      toast({
+        title: "❌ Error",
+        description: "No se pudo tomar control de la conversación",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Function to release conversation back to AI
+  const releaseConversation = async (conversationId: number) => {
+    try {
+      const response = await fetch(`/api/conversations/${conversationId}/release`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (response.ok) {
+        setMessageInputs(prev => {
+          const newInputs = { ...prev };
+          delete newInputs[conversationId];
+          return newInputs;
+        });
+        toast({
+          title: "✅ Conversación liberada",
+          description: "El asistente AI retomará esta conversación con todo el contexto",
+        });
+        await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+        await queryClient.invalidateQueries({ queryKey: ['/api/conversations', conversationId] });
+      } else {
+        throw new Error('Failed to release conversation');
+      }
+    } catch (error) {
+      console.error('Error releasing conversation:', error);
+      toast({
+        title: "❌ Error",
+        description: "No se pudo liberar la conversación",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Function to send human message
+  const sendHumanMessage = async (conversationId: number) => {
+    const content = messageInputs[conversationId]?.trim();
+    if (!content) return;
+
+    setSendingMessages(prev => new Set([...prev, conversationId]));
+
+    try {
+      const response = await fetch(`/api/conversations/${conversationId}/send-message`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          content,
+          sender: 'human'
+        }),
+      });
+
+      if (response.ok) {
+        // Clear the input
+        setMessageInputs(prev => ({
+          ...prev,
+          [conversationId]: ''
+        }));
+        
+        toast({
+          title: "✅ Mensaje enviado",
+          description: "Tu respuesta se ha enviado al usuario",
+        });
+        
+        // Refresh conversations to show the new message
+        await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+      } else {
+        throw new Error('Failed to send message');
+      }
+    } catch (error) {
+      console.error('Error sending human message:', error);
+      toast({
+        title: "❌ Error",
+        description: "No se pudo enviar el mensaje",
+        variant: "destructive",
+      });
+    } finally {
+      setSendingMessages(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(conversationId);
+        return newSet;
+      });
+    }
+  };
 
   const handleTakeOver = async (conversationId: number) => {
     try {
@@ -216,15 +387,46 @@ export default function ClientConversations() {
                         <span className="font-medium text-sm">New User</span>
                         <span 
                           className={`px-2 py-0.5 text-xs rounded-full ${
-                            conversation.status === 'active' 
-                              ? 'bg-green-100 text-green-800'
-                              : 'bg-gray-100 text-gray-600'
+                            (conversation as any).isHumanTaken
+                              ? 'bg-orange-100 text-orange-800'
+                              : conversation.status === 'active' 
+                                ? 'bg-green-100 text-green-800'
+                                : 'bg-gray-100 text-gray-600'
                           }`}
                         >
-                          {conversation.status === 'active' ? 'Activo' : 'Finalizado'}
+                          {(conversation as any).isHumanTaken ? '👤 Humano' : conversation.status === 'active' ? 'Activo' : 'Finalizado'}
                         </span>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-gray-400" />
+                      <div className="flex items-center gap-1">
+                        {(conversation as any).isHumanTaken ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              releaseConversation(conversation.id);
+                            }}
+                            className="text-xs h-6 px-2 bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
+                          >
+                            <BotOff className="h-3 w-3 mr-1" />
+                            Liberar
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              takeControlOfConversation(conversation.id);
+                            }}
+                            className="text-xs h-6 px-2 bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+                          >
+                            <UserCheck className="h-3 w-3 mr-1" />
+                            Control
+                          </Button>
+                        )}
+                        <ChevronRight className="h-4 w-4 text-gray-400" />
+                      </div>
                     </div>
                     
                     <div className="flex items-center text-xs text-blue-600 mb-2">
@@ -273,13 +475,38 @@ export default function ClientConversations() {
                   <div className="flex items-center gap-2">
                     <span 
                       className={`px-3 py-1 text-xs rounded-full font-medium ${
-                        selectedConversation.status === 'active' 
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-gray-100 text-gray-600'
+                        (selectedConversation as any).isHumanTaken
+                          ? 'bg-orange-100 text-orange-800'
+                          : selectedConversation.status === 'active' 
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-gray-100 text-gray-600'
                       }`}
                     >
-                      {selectedConversation.status === 'active' ? 'Conversación Activa' : 'Conversación Finalizada'}
+                      {(selectedConversation as any).isHumanTaken ? '👤 Control Humano Activo' : selectedConversation.status === 'active' ? 'Conversación Activa' : 'Conversación Finalizada'}
                     </span>
+                    
+                    {/* Human Takeover Controls in Detail View */}
+                    {(selectedConversation as any).isHumanTaken ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => releaseConversation(selectedConversation.id)}
+                        className="bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
+                      >
+                        <BotOff className="h-4 w-4 mr-1" />
+                        Liberar al AI
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => takeControlOfConversation(selectedConversation.id)}
+                        className="bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+                      >
+                        <UserCheck className="h-4 w-4 mr-1" />
+                        Tomar Control
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -296,7 +523,9 @@ export default function ClientConversations() {
                         className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
                           message.sender === 'user'
                             ? 'text-white'
-                            : 'bg-white text-gray-800 border'
+                            : message.sender === 'human' 
+                              ? 'bg-orange-50 text-orange-900 border border-orange-200'
+                              : 'bg-white text-gray-800 border'
                         }`}
                         style={message.sender === 'user' ? { backgroundColor: primaryColor } : {}}
                       >
@@ -318,12 +547,50 @@ export default function ClientConversations() {
                 )}
               </div>
               
-              {/* Chat Input - Disabled for client view */}
+              {/* Chat Input - Active for Human Takeover */}
               <div className="bg-white border-t border-gray-200 p-4">
-                <div className="flex items-center justify-center text-gray-500 text-sm">
-                  <Clock className="h-4 w-4 mr-2" />
-                  Vista de solo lectura - No se pueden enviar mensajes
-                </div>
+                {(selectedConversation as any).isHumanTaken ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center text-orange-600 text-sm font-medium">
+                      <UserCheck className="h-4 w-4 mr-2" />
+                      Modo Control Humano - Respuestas en tiempo real
+                    </div>
+                    <div className="flex gap-2">
+                      <Input
+                        value={messageInputs[selectedConversation.id] || ''}
+                        onChange={(e) => setMessageInputs(prev => ({
+                          ...prev,
+                          [selectedConversation.id]: e.target.value
+                        }))}
+                        placeholder="Escribe tu respuesta..."
+                        className="flex-1"
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            sendHumanMessage(selectedConversation.id);
+                          }
+                        }}
+                      />
+                      <Button
+                        onClick={() => sendHumanMessage(selectedConversation.id)}
+                        disabled={sendingMessages.has(selectedConversation.id) || !messageInputs[selectedConversation.id]?.trim()}
+                        className="px-4"
+                        style={{ backgroundColor: primaryColor }}
+                      >
+                        {sendingMessages.has(selectedConversation.id) ? (
+                          <RefreshCw className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center text-gray-500 text-sm">
+                    <Bot className="h-4 w-4 mr-2" />
+                    Vista de solo lectura - Toma control para responder manualmente
+                  </div>
+                )}
               </div>
             </>
           ) : (
