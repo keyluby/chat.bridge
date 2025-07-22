@@ -186,6 +186,28 @@ function ChatWidget({
             
             setMessages(prev => [...prev, humanMessage]);
             console.log('👤 Human message received via WebSocket:', humanMessage);
+          } else if (data.type === 'human_takeover_started' && data.sessionId === sessionIdRef.current) {
+            // Show notification that human agent has taken control
+            console.log('🚨 Human takeover started for session:', data.sessionId);
+            const humanNotification: Message = {
+              id: Date.now().toString(),
+              text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
+              sender: 'bot',
+              timestamp: new Date(),
+              isNotification: true
+            };
+            setMessages(prev => [...prev, humanNotification]);
+          } else if (data.type === 'human_takeover_ended' && data.sessionId === sessionIdRef.current) {
+            // Show notification that AI has resumed control
+            console.log('🤖 Human takeover ended for session:', data.sessionId);
+            const aiResumedNotification: Message = {
+              id: Date.now().toString(),
+              text: '🤖 El asistente AI ha retomado la conversación. ¡Estoy aquí para ayudarte!',
+              sender: 'bot',
+              timestamp: new Date(),
+              isNotification: true
+            };
+            setMessages(prev => [...prev, aiResumedNotification]);
           }
         } catch (error) {
           console.log('Error parsing WebSocket message:', error);

@@ -361,6 +361,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const updatedConversation = await storage.takeControlOfConversation(conversationId, agentId || 1);
       
+      // Send WebSocket notification to widget about human takeover
+      if (updatedConversation) {
+        const takeoverNotification = {
+          type: 'human_takeover_started',
+          conversationId,
+          sessionId: updatedConversation.sessionId,
+          agentName: agentName || 'Support Agent'
+        };
+        
+        // Broadcast to all connected clients for this session
+        wss.clients.forEach((client: any) => {
+          if (client.readyState === WebSocket.OPEN && client.sessionId === updatedConversation.sessionId) {
+            client.send(JSON.stringify(takeoverNotification));
+            console.log('🚨 Sent human takeover notification to widget for session:', updatedConversation.sessionId);
+          }
+        });
+      }
+      
       res.json({ success: true, conversation: updatedConversation });
     } catch (error) {
       console.error('Error taking over conversation:', error);
@@ -374,6 +392,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const conversationId = parseInt(req.params.conversationId);
       
       const updatedConversation = await storage.releaseConversation(conversationId);
+      
+      // Send WebSocket notification to widget about AI resuming control
+      if (updatedConversation) {
+        const releaseNotification = {
+          type: 'human_takeover_ended',
+          conversationId,
+          sessionId: updatedConversation.sessionId
+        };
+        
+        // Broadcast to all connected clients for this session
+        wss.clients.forEach((client: any) => {
+          if (client.readyState === WebSocket.OPEN && client.sessionId === updatedConversation.sessionId) {
+            client.send(JSON.stringify(releaseNotification));
+            console.log('🤖 Sent AI resumed notification to widget for session:', updatedConversation.sessionId);
+          }
+        });
+      }
       
       res.json({ success: true, conversation: updatedConversation });
     } catch (error) {

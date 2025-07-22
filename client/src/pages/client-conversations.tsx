@@ -139,6 +139,7 @@ export default function ClientConversations() {
       });
 
       if (response.ok) {
+        setHumanTakeoverConversations(prev => new Set([...prev, conversationId]));
         toast({
           title: "✅ Control tomado",
           description: "Ahora puedes responder manualmente a esta conversación",
@@ -170,6 +171,11 @@ export default function ClientConversations() {
       });
 
       if (response.ok) {
+        setHumanTakeoverConversations(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(conversationId);
+          return newSet;
+        });
         setMessageInputs(prev => {
           const newInputs = { ...prev };
           delete newInputs[conversationId];
@@ -387,18 +393,18 @@ export default function ClientConversations() {
                         <span className="font-medium text-sm">New User</span>
                         <span 
                           className={`px-2 py-0.5 text-xs rounded-full ${
-                            (conversation as any).isHumanTaken
+                            ((conversation as any).isHumanTaken || humanTakeoverConversations.has(conversation.id))
                               ? 'bg-orange-100 text-orange-800'
                               : conversation.status === 'active' 
                                 ? 'bg-green-100 text-green-800'
                                 : 'bg-gray-100 text-gray-600'
                           }`}
                         >
-                          {(conversation as any).isHumanTaken ? '👤 Humano' : conversation.status === 'active' ? 'Activo' : 'Finalizado'}
+                          {((conversation as any).isHumanTaken || humanTakeoverConversations.has(conversation.id)) ? '👤 Humano' : conversation.status === 'active' ? 'Activo' : 'Finalizado'}
                         </span>
                       </div>
                       <div className="flex items-center gap-1">
-                        {(conversation as any).isHumanTaken ? (
+                        {((conversation as any).isHumanTaken || humanTakeoverConversations.has(conversation.id)) ? (
                           <Button
                             size="sm"
                             variant="outline"
@@ -475,18 +481,18 @@ export default function ClientConversations() {
                   <div className="flex items-center gap-2">
                     <span 
                       className={`px-3 py-1 text-xs rounded-full font-medium ${
-                        (selectedConversation as any).isHumanTaken
+                        ((selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id))
                           ? 'bg-orange-100 text-orange-800'
                           : selectedConversation.status === 'active' 
                             ? 'bg-green-100 text-green-800'
                             : 'bg-gray-100 text-gray-600'
                       }`}
                     >
-                      {(selectedConversation as any).isHumanTaken ? '👤 Control Humano Activo' : selectedConversation.status === 'active' ? 'Conversación Activa' : 'Conversación Finalizada'}
+                      {((selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id)) ? '👤 Control Humano Activo' : selectedConversation.status === 'active' ? 'Conversación Activa' : 'Conversación Finalizada'}
                     </span>
                     
                     {/* Human Takeover Controls in Detail View */}
-                    {(selectedConversation as any).isHumanTaken ? (
+                    {((selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id)) ? (
                       <Button
                         size="sm"
                         variant="outline"
@@ -549,7 +555,7 @@ export default function ClientConversations() {
               
               {/* Chat Input - Active for Human Takeover */}
               <div className="bg-white border-t border-gray-200 p-4">
-                {(selectedConversation as any).isHumanTaken ? (
+                {(selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id) ? (
                   <div className="space-y-3">
                     <div className="flex items-center text-orange-600 text-sm font-medium">
                       <UserCheck className="h-4 w-4 mr-2" />
