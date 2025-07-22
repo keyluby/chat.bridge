@@ -17,6 +17,8 @@ Preferred communication style: Simple, everyday language.
 - **Duplicate Notification Prevention**: Implemented localStorage-based notification tracking to prevent duplicate takeover notifications after page reloads
 - **Message Flow Optimization**: Streamlined message processing to ensure immediate delivery to dashboard while maintaining proper AI/human control flow
 - **Enhanced Error Handling**: Added comprehensive logging for message broadcasting to improve debugging and monitoring
+- **WebSocket Debugging**: Added detailed logging to broadcastToConversation function to track message delivery
+- **Dashboard Message Processing**: Enhanced client-conversations WebSocket handling with detailed logging for message updates
 
 ### Human Takeover System Implementation (July 22, 2025)
 - **Real-time Human Control**: Implemented complete human takeover functionality allowing agents to manually control conversations

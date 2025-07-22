@@ -67,27 +67,37 @@ export default function ClientConversations() {
         console.log('📨 Dashboard WebSocket message:', data);
 
         if (data.type === 'new_message') {
-          // Invalidate conversations list immediately
+          console.log('💬 Dashboard received new_message:', data);
+          
+          // Always invalidate conversations list immediately
           queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
 
           // If this message is for the selected conversation, update it immediately
           if (data.conversationId === selectedConversation?.id) {
+            console.log('🎯 Updating selected conversation immediately for message:', data.message?.content);
             try {
               const response = await fetch(`/api/conversations/${selectedConversation.id}`);
               if (response.ok) {
                 const updatedConversation = await response.json();
                 setSelectedConversation(updatedConversation);
+                console.log('✅ Selected conversation updated with new messages count:', updatedConversation.messages?.length);
+                
                 // Scroll to bottom after new message
                 setTimeout(() => {
                   const messagesContainer = document.querySelector('.conversation-messages');
                   if (messagesContainer) {
                     messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                    console.log('📜 Scrolled to bottom of messages');
                   }
                 }, 100);
+              } else {
+                console.error('Failed to fetch updated conversation:', response.status);
               }
             } catch (error) {
               console.error('Error fetching updated conversation:', error);
             }
+          } else {
+            console.log('⚠️ Message not for selected conversation. Selected:', selectedConversation?.id, 'Message for:', data.conversationId);
           }
         } else if (data.type === 'human_takeover_started') {
           console.log('🚨 Human takeover started in dashboard');

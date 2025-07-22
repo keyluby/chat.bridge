@@ -197,28 +197,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   function broadcastToConversation(conversationId: number, data: any, targetClientType?: string) {
+    console.log(`🔊 Broadcasting to conversation ${conversationId}:`, data.type, targetClientType || 'all');
+    
     // Broadcast to specific conversation connections
     const connections = activeConnections.get(conversationId);
     if (connections) {
+      let sentToConnections = 0;
       connections.forEach((client: any) => {
         if (client.readyState === WebSocket.OPEN) {
           // If targetClientType is specified, only send to that type
           if (!targetClientType || client.clientType === targetClientType) {
             client.send(JSON.stringify(data));
+            sentToConnections++;
           }
         }
       });
+      console.log(`📡 Sent to ${sentToConnections} conversation-specific connections`);
     }
 
-    // Also broadcast to all client dashboard connections
-    if (data.conversationId) {
+    // Also broadcast to all client dashboard connections - CRITICAL for dashboard updates
+    if (data.conversationId || data.sessionId) {
+      let sentToDashboard = 0;
       wss.clients.forEach((client: any) => {
         if (client.readyState === WebSocket.OPEN && 
             client.clientType === 'dashboard' && 
             client.clientId) {
           client.send(JSON.stringify(data));
+          sentToDashboard++;
         }
       });
+      console.log(`📊 Sent to ${sentToDashboard} dashboard connections`);
     }
   }
 
