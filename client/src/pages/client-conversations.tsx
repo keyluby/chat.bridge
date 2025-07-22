@@ -54,10 +54,11 @@ export default function ClientConversations() {
 
     socket.onopen = () => {
       console.log('WebSocket connected for conversation:', selectedConversation.id);
-      // Join conversation room
+      // Join conversation room as dashboard connection (not widget)
       socket.send(JSON.stringify({
         type: 'join_conversation',
-        conversationId: selectedConversation.id
+        conversationId: selectedConversation.id,
+        clientType: 'dashboard' // Identifier to distinguish from widget connections
       }));
     };
 

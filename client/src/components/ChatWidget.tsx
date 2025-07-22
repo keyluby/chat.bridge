@@ -304,13 +304,16 @@ function ChatWidget({
               // Show notification that human agent has taken control (solo una vez)
               console.log('🚨 Human takeover started');
               setMessages(prev => {
-                // Verificar si ya existe una notificación similar reciente
+                // Verificar si ya existe una notificación similar reciente (extendido a 60 segundos)
                 const recentNotification = prev.some(msg => 
                   msg.isNotification && 
                   msg.text.includes('agente humano se ha hecho cargo') &&
-                  (Date.now() - new Date(msg.timestamp).getTime()) < 5000 // 5 segundos
+                  (Date.now() - new Date(msg.timestamp).getTime()) < 60000 // 60 segundos para evitar duplicados
                 );
-                if (recentNotification) return prev;
+                if (recentNotification) {
+                  console.log('⚠️ Skipping duplicate human takeover notification');
+                  return prev;
+                }
                 
                 const humanNotification: Message = {
                   id: `takeover_${Date.now()}`,
@@ -324,6 +327,27 @@ function ChatWidget({
             } else if (data.type === 'human_takeover_ended') {
               // Show notification that AI has resumed control (solo una vez)
               console.log('🤖 Human takeover ended');
+              setMessages(prev => {
+                // Verificar si ya existe una notificación similar reciente
+                const recentNotification = prev.some(msg => 
+                  msg.isNotification && 
+                  msg.text.includes('asistente IA ha retomado') &&
+                  (Date.now() - new Date(msg.timestamp).getTime()) < 30000 // 30 segundos
+                );
+                if (recentNotification) {
+                  console.log('⚠️ Skipping duplicate AI resume notification');
+                  return prev;
+                }
+                
+                const aiResumeNotification: Message = {
+                  id: `resume_${Date.now()}`,
+                  text: '🤖 El asistente IA ha retomado el control de esta conversación.',
+                  sender: 'bot',
+                  timestamp: new Date(),
+                  isNotification: true
+                };
+                return [...prev, aiResumeNotification];
+              }););
               setMessages(prev => {
                 // Verificar si ya existe una notificación similar reciente
                 const recentNotification = prev.some(msg => 
@@ -498,15 +522,45 @@ function ChatWidget({
     if (isHumanControlled) {
       console.log('🚫 Conversation is under human control, not sending to AI webhook');
       
-      // Show message that human is responding
-      const humanNotification: Message = {
-        id: (Date.now() + 1).toString(),
-        text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
-        sender: 'bot',
-        timestamp: new Date(),
-        isNotification: true
-      };
-      setMessages(prev => [...prev, humanNotification]);
+      // Still send user message to system for dashboard visibility
+      try {
+        await fetch('/api/webhook/conversation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            assistantId: assistant.id,
+            sessionId: sessionIdRef.current,
+            userId: `user_${sessionIdRef.current}`,
+            message: messageContent,
+            sender: 'user',
+            messageType
+          })
+        });
+        console.log('✅ User message sent to dashboard during human control');
+      } catch (err) {
+        console.error('❌ Error sending user message to dashboard:', err);
+      }
+
+      // Show message that human is responding (only if not already shown recently)
+      setMessages(prev => {
+        const recentNotification = prev.some(msg => 
+          msg.isNotification && 
+          msg.text.includes('agente humano se ha hecho cargo') &&
+          (Date.now() - new Date(msg.timestamp).getTime()) < 30000 // 30 segundos
+        );
+        
+        if (!recentNotification) {
+          const humanNotification: Message = {
+            id: (Date.now() + 1).toString(),
+            text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
+            sender: 'bot',
+            timestamp: new Date(),
+            isNotification: true
+          };
+          return [...prev, humanNotification];
+        }
+        return prev;
+      });
       return;
     }
 

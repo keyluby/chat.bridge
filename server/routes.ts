@@ -121,14 +121,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ws.conversationId = message.conversationId;
           ws.agencyId = message.agencyId;
           ws.sessionId = message.sessionId; // Store sessionId for widget connections
+          (ws as any).clientType = message.clientType || 'widget'; // Default to widget if not specified
 
           if (!activeConnections.has(message.conversationId)) {
             activeConnections.set(message.conversationId, new Set());
           }
           activeConnections.get(message.conversationId)?.add(ws);
+          
+          console.log(`📡 ${(ws as any).clientType} connected to conversation ${message.conversationId}`);
         } else if (message.type === 'join_session') {
           // Handle widget connections that only have sessionId
           ws.sessionId = message.sessionId;
+          (ws as any).clientType = 'widget';
           
           // Try to find existing conversation for this session
           try {
@@ -140,6 +144,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 activeConnections.set(conversation.id, new Set());
               }
               activeConnections.get(conversation.id)?.add(ws);
+              console.log(`📡 Widget connected to conversation ${conversation.id} via session ${message.sessionId}`);
             }
           } catch (error) {
             console.log('Could not find conversation for session:', message.sessionId);
@@ -185,12 +190,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  function broadcastToConversation(conversationId: number, data: any) {
+  function broadcastToConversation(conversationId: number, data: any, targetClientType?: string) {
     const connections = activeConnections.get(conversationId);
     if (connections) {
-      connections.forEach(client => {
+      connections.forEach((client: any) => {
         if (client.readyState === WebSocket.OPEN) {
-          client.send(JSON.stringify(data));
+          // If targetClientType is specified, only send to that type
+          if (!targetClientType || client.clientType === targetClientType) {
+            client.send(JSON.stringify(data));
+          }
         }
       });
     }
@@ -379,26 +387,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const conversationId = parseInt(req.params.conversationId);
       const { agentId, agentName } = req.body;
       
+      // Check if conversation is already under human control
+      const currentConversation = await storage.getConversationWithMessages(conversationId);
+      if (currentConversation?.isHumanTaken) {
+        console.log('⚠️ Conversation already under human control, skipping takeover notification');
+        return res.json({ success: true, conversation: currentConversation, message: 'Already under human control' });
+      }
+      
       const updatedConversation = await storage.takeControlOfConversation(conversationId, agentId || 1);
       
-      // Send WebSocket notification to widget about human takeover
-      if (updatedConversation) {
+      // Send WebSocket notification to widget about human takeover (only if not already taken)
+      if (updatedConversation && !currentConversation?.isHumanTaken) {
         const takeoverNotification = {
           type: 'human_takeover_started',
           conversationId,
           sessionId: updatedConversation.sessionId,
-          agentName: agentName || 'Support Agent'
+          agentName: agentName || 'Support Agent',
+          timestamp: Date.now()
         };
         
-        // Broadcast to all connected clients for this conversation
+        // Broadcast only to widget connections (not dashboard)
         const connections = activeConnections.get(conversationId);
         if (connections && connections.size > 0) {
+          let widgetClients = 0;
           connections.forEach((client: any) => {
-            if (client.readyState === WebSocket.OPEN) {
+            if (client.readyState === WebSocket.OPEN && client.clientType === 'widget') {
               client.send(JSON.stringify(takeoverNotification));
+              widgetClients++;
             }
           });
-          console.log('🚨 Sent human takeover notification to', connections.size, 'clients for conversation:', conversationId);
+          console.log('🚨 Sent human takeover notification to', widgetClients, 'widget clients for conversation:', conversationId);
         }
       }
       
@@ -424,15 +442,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           sessionId: updatedConversation.sessionId
         };
         
-        // Broadcast to all connected clients for this conversation
+        // Broadcast only to widget connections (not dashboard)
         const connections = activeConnections.get(conversationId);
         if (connections && connections.size > 0) {
+          let widgetClients = 0;
           connections.forEach((client: any) => {
-            if (client.readyState === WebSocket.OPEN) {
+            if (client.readyState === WebSocket.OPEN && client.clientType === 'widget') {
               client.send(JSON.stringify(releaseNotification));
+              widgetClients++;
             }
           });
-          console.log('🤖 Sent AI resumed notification to', connections.size, 'clients for conversation:', conversationId);
+          console.log('🤖 Sent AI resumed notification to', widgetClients, 'widget clients for conversation:', conversationId);
         }
       }
       
