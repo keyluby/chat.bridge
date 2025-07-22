@@ -449,15 +449,9 @@ export default function ClientConversations() {
     }
   };
 
-  // Toggle conversation expansion
-  const toggleConversation = (conversationId: string) => {
-    const newExpanded = new Set(expandedConversations);
-    if (newExpanded.has(conversationId)) {
-      newExpanded.delete(conversationId);
-    } else {
-      newExpanded.add(conversationId);
-    }
-    setExpandedConversations(newExpanded);
+  // Select conversation for details view
+  const selectConversation = (conversation: ConversationWithMessages) => {
+    setSelectedConversation(conversation);
   };
 
   if (!clientSession) {
@@ -578,218 +572,58 @@ export default function ClientConversations() {
               </div>
             ) : (
               <div className="divide-y divide-gray-100">
-                {filteredConversations.map((conversation: ConversationWithMessages) => {
-                  const isExpanded = expandedConversations.has(conversation.id.toString());
-                  return (
-                    <div key={conversation.id} className="border border-gray-200 hover:shadow-sm transition-shadow">
-                      {/* Conversation Header */}
-                      <div 
-                        className="p-4 cursor-pointer"
-                        onClick={() => toggleConversation(conversation.id.toString())}
-                      >
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            {isExpanded ? 
-                              <ChevronDown className="h-4 w-4 text-gray-400" /> : 
-                              <ChevronRight className="h-4 w-4 text-gray-400" />
-                            }
-                            <span className="font-medium">{conversation.assistantName}</span>
-                            <span className={`px-2 py-1 text-xs rounded-full ${
-                              conversation.isHumanTaken
-                                ? 'bg-orange-100 text-orange-800'
-                                : conversation.status === 'active' 
-                                  ? 'bg-green-100 text-green-800'
-                                  : 'bg-gray-100 text-gray-600'
-                            }`}>
-                              {conversation.isHumanTaken ? '👤 Humano' : conversation.status}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-gray-500">
-                              {conversation.messages?.length || 0} mensajes
-                            </span>
-                            
-                            {/* Human Takeover Controls */}
-                            <div className="flex items-center gap-1">
-                              {conversation.isHumanTaken ? (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    releaseConversation(conversation.id);
-                                  }}
-                                  className="text-xs h-7 px-2 bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
-                                >
-                                  <BotOff className="h-3 w-3 mr-1" />
-                                  Liberar
-                                </Button>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    takeControlOfConversation(conversation.id);
-                                  }}
-                                  className="text-xs h-7 px-2 bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
-                                >
-                                  <UserCheck className="h-3 w-3 mr-1" />
-                                  Control
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center text-xs text-blue-600 mb-2">
-                          <MessageSquare className="h-3 w-3 mr-1" />
-                          <span>Webchat</span>
-                        </div>
-
-                        <p className="text-sm text-gray-600 mb-2">
-                          {getLastMessage(conversation.messages)}
-                        </p>
-
-                        <div className="flex items-center justify-between text-xs text-gray-500">
-                          <span>Sesión: {conversation.sessionId}</span>
-                          <span>{formatDate(conversation.startedAt)}</span>
-                        </div>
+                {filteredConversations.map((conversation: ConversationWithMessages) => (
+                  <div 
+                    key={conversation.id} 
+                    className={`p-4 cursor-pointer hover:bg-gray-50 transition-colors border-l-4 ${
+                      selectedConversation?.id === conversation.id 
+                        ? 'bg-blue-50 border-l-blue-500' 
+                        : 'border-l-transparent'
+                    }`}
+                    onClick={() => selectConversation(conversation)}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{conversation.assistantName}</span>
+                        <span className={`px-2 py-1 text-xs rounded-full ${
+                          conversation.isHumanTaken
+                            ? 'bg-orange-100 text-orange-800'
+                            : conversation.status === 'active' 
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-gray-100 text-gray-600'
+                        }`}>
+                          {conversation.isHumanTaken ? '👤' : conversation.status}
+                        </span>
                       </div>
-
-                      {/* Expanded Messages */}
-                      {isExpanded && (
-                        <div className="border-t border-gray-100 bg-gray-50 p-4 max-h-96 overflow-y-auto">
-                          <div className="space-y-3">
-                            {conversation.messages && conversation.messages.length > 0 ? (
-                              conversation.messages.map((message: any, index: number) => {
-                                // Log message data for debugging
-                                if (message.content && message.content.includes('iframe')) {
-                                  console.log('Message with iframe found:', message.id, message.content);
-                                }
-                                return (
-                                  <div 
-                                    key={index}
-                                    className={`flex gap-3 ${
-                                      message.sender === 'user' ? 'justify-end' : 'justify-start'
-                                    }`}
-                                  >
-                                  {message.sender === 'ai' && (
-                                    <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                                      <Bot className="h-4 w-4 text-blue-600" />
-                                    </div>
-                                  )}
-                                  {message.sender === 'human' && (
-                                    <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
-                                      <UserCheck className="h-4 w-4 text-orange-600" />
-                                    </div>
-                                  )}
-                                  
-                                  <div className={`max-w-md p-3 rounded-lg relative group ${
-                                    message.sender === 'user' 
-                                      ? 'bg-blue-500 text-white' 
-                                      : message.sender === 'human'
-                                        ? 'bg-orange-500 text-white'
-                                        : 'bg-white text-gray-800 border border-gray-200'
-                                  }`}>
-                                    {/* Delete button */}
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        deleteMessage(message.id, conversation.id);
-                                      }}
-                                      className={`absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-red-500 hover:bg-red-600 text-white`}
-                                      title="Eliminar mensaje"
-                                    >
-                                      <Trash2 className="h-3 w-3" />
-                                    </button>
-                                    
-                                    <div className="text-sm">
-                                      {formatMessageContent(message.content)}
-                                    </div>
-                                    {message.timestamp && (
-                                      <div className={`text-xs mt-1 ${
-                                        message.sender === 'user' 
-                                          ? 'text-blue-100' 
-                                          : message.sender === 'human'
-                                            ? 'text-orange-100'
-                                            : 'text-gray-500'
-                                      }`}>
-                                        {new Date(message.timestamp).toLocaleTimeString()}
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  {message.sender === 'user' && (
-                                    <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
-                                      <User className="h-4 w-4 text-gray-600" />
-                                    </div>
-                                  )}
-                                </div>
-                                );
-                              })
-                            ) : (
-                              <div className="text-center text-gray-500 py-4">
-                                No hay mensajes en esta conversación
-                              </div>
-                            )}
-                          </div>
-                          
-                          {/* Human Chat Interface */}
-                          {isExpanded && conversation.isHumanTaken && (
-                            <div className="border-t border-orange-200 bg-orange-50 p-4 mt-4">
-                              <div className="flex items-center gap-2 mb-3">
-                                <UserCheck className="h-4 w-4 text-orange-600" />
-                                <span className="text-sm font-medium text-orange-800">
-                                  Modo de Control Humano Activo
-                                </span>
-                              </div>
-                              <div className="flex gap-2">
-                                <input
-                                  type="text"
-                                  placeholder="Escribe tu respuesta..."
-                                  value={messageInputs[conversation.id] || ''}
-                                  onChange={(e) => setMessageInputs(prev => ({
-                                    ...prev,
-                                    [conversation.id]: e.target.value
-                                  }))}
-                                  onKeyPress={(e) => {
-                                    if (e.key === 'Enter' && !sendingMessages.has(conversation.id)) {
-                                      sendHumanMessage(conversation.id);
-                                    }
-                                  }}
-                                  className="flex-1 px-3 py-2 border border-orange-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                                  disabled={sendingMessages.has(conversation.id)}
-                                />
-                                <Button
-                                  size="sm"
-                                  onClick={() => sendHumanMessage(conversation.id)}
-                                  disabled={!messageInputs[conversation.id]?.trim() || sendingMessages.has(conversation.id)}
-                                  className="bg-orange-500 hover:bg-orange-600 text-white"
-                                >
-                                  {sendingMessages.has(conversation.id) ? (
-                                    <RefreshCw className="h-4 w-4 animate-spin" />
-                                  ) : (
-                                    <Send className="h-4 w-4" />
-                                  )}
-                                </Button>
-                              </div>
-                              <p className="text-xs text-orange-600 mt-2">
-                                💡 Tip: Los mensajes se envían en tiempo real al usuario. Cuando liberes la conversación, el AI retomará con todo el contexto.
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-gray-500">
+                          {conversation.messages?.length || 0}
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-gray-400" />
+                      </div>
                     </div>
-                  );
-                })}
+
+                    <div className="flex items-center text-xs text-blue-600 mb-2">
+                      <MessageSquare className="h-3 w-3 mr-1" />
+                      <span>Webchat</span>
+                    </div>
+
+                    <p className="text-sm text-gray-600 mb-2 line-clamp-2">
+                      {getLastMessage(conversation.messages)}
+                    </p>
+
+                    <div className="flex items-center justify-between text-xs text-gray-500">
+                      <span className="truncate">Sesión: {conversation.sessionId}</span>
+                      <span className="ml-2 flex-shrink-0">{formatDate(conversation.startedAt)}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
         </div>
 
-        {/* Conversation Detail - Similar to dashboard but simplified for this view */}
+        {/* Conversation Detail Panel */}
         <div className="flex-1 flex flex-col bg-gray-50">
           {selectedConversation ? (
             <>
@@ -802,10 +636,10 @@ export default function ClientConversations() {
                     </div>
                     <div>
                       <h3 className="font-medium" style={{ color: textColor }}>
-                        New User
+                        Usuario - {selectedConversation.sessionId}
                       </h3>
                       <p className="text-sm text-gray-600">
-                        {selectedConversation.assistantName} • {formatDate(selectedConversation.startedAt)}
+                        {selectedConversation.assistantName} • {formatDate(selectedConversation.startedAt)} • {selectedConversation.messages?.length || 0} mensajes
                       </p>
                     </div>
                   </div>
@@ -822,7 +656,7 @@ export default function ClientConversations() {
                       {((selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id)) ? '👤 Control Humano Activo' : selectedConversation.status === 'active' ? 'Conversación Activa' : 'Conversación Finalizada'}
                     </span>
 
-                    {/* Human Takeover Controls in Detail View */}
+                    {/* Human Takeover Controls */}
                     {((selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id)) ? (
                       <Button
                         size="sm"
@@ -854,26 +688,59 @@ export default function ClientConversations() {
                   selectedConversation.messages.map((message: any, index: number) => (
                     <div
                       key={message.id || index}
-                      className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                      className={`flex gap-3 ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                     >
-                      <div
-                        className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
-                          message.sender === 'user'
-                            ? 'text-white'
-                            : message.sender === 'human' 
-                              ? 'bg-orange-50 text-orange-900 border border-orange-200'
-                              : 'bg-white text-gray-800 border'
-                        }`}
-                        style={message.sender === 'user' ? { backgroundColor: primaryColor } : {}}
-                      >
-                        <p className="text-sm">{message.content}</p>
-                        <p className="text-xs mt-1 opacity-70">
-                          {new Date(message.timestamp).toLocaleTimeString('es-ES', {
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
-                        </p>
+                      {message.sender === 'ai' && (
+                        <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                          <Bot className="h-4 w-4 text-blue-600" />
+                        </div>
+                      )}
+                      {message.sender === 'human' && (
+                        <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
+                          <UserCheck className="h-4 w-4 text-orange-600" />
+                        </div>
+                      )}
+                      
+                      <div className={`max-w-lg p-3 rounded-lg relative group ${
+                        message.sender === 'user' 
+                          ? 'bg-blue-500 text-white' 
+                          : message.sender === 'human'
+                            ? 'bg-orange-500 text-white'
+                            : 'bg-white text-gray-800 border border-gray-200'
+                      }`}>
+                        {/* Delete button */}
+                        <button
+                          onClick={() => deleteMessage(message.id, selectedConversation.id)}
+                          className="absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-red-500 hover:bg-red-600 text-white"
+                          title="Eliminar mensaje"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                        
+                        <div className="text-sm">
+                          {formatMessageContent(message.content)}
+                        </div>
+                        {message.timestamp && (
+                          <div className={`text-xs mt-2 ${
+                            message.sender === 'user' 
+                              ? 'text-blue-100' 
+                              : message.sender === 'human'
+                                ? 'text-orange-100'
+                                : 'text-gray-500'
+                          }`}>
+                            {new Date(message.timestamp).toLocaleTimeString('es-ES', {
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })}
+                          </div>
+                        )}
                       </div>
+
+                      {message.sender === 'user' && (
+                        <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                          <User className="h-4 w-4 text-gray-600" />
+                        </div>
+                      )}
                     </div>
                   ))
                 ) : (
@@ -884,51 +751,57 @@ export default function ClientConversations() {
                 )}
               </div>
 
-              {/* Chat Input - Active for Human Takeover */}
-              <div className="bg-white border-t border-gray-200 p-4">
-                {(selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id) ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center text-orange-600 text-sm font-medium">
-                      <UserCheck className="h-4 w-4 mr-2" />
-                      Modo Control Humano - Respuestas en tiempo real
-                    </div>
-                    <div className="flex gap-2">
-                      <Input
-                        value={messageInputs[selectedConversation.id] || ''}
-                        onChange={(e) => setMessageInputs(prev => ({
-                          ...prev,
-                          [selectedConversation.id]: e.target.value
-                        }))}
-                        placeholder="Escribe tu respuesta..."
-                        className="flex-1"
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            sendHumanMessage(selectedConversation.id);
-                          }
-                        }}
-                      />
-                      <Button
-                        onClick={() => sendHumanMessage(selectedConversation.id)}
-                        disabled={sendingMessages.has(selectedConversation.id) || !messageInputs[selectedConversation.id]?.trim()}
-                        className="px-4"
-                        style={{ backgroundColor: primaryColor }}
-                      >
-                        {sendingMessages.has(selectedConversation.id) ? (
-                          <RefreshCw className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Send className="h-4 w-4" />
-                        )}
-                      </Button>
-                    </div>
+              {/* Human Chat Interface */}
+              {(selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id) ? (
+                <div className="bg-orange-50 border-t border-orange-200 p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <UserCheck className="h-4 w-4 text-orange-600" />
+                    <span className="text-sm font-medium text-orange-800">
+                      Modo de Control Humano Activo
+                    </span>
                   </div>
-                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Escribe tu respuesta..."
+                      value={messageInputs[selectedConversation.id] || ''}
+                      onChange={(e) => setMessageInputs(prev => ({
+                        ...prev,
+                        [selectedConversation.id]: e.target.value
+                      }))}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' && !sendingMessages.has(selectedConversation.id)) {
+                          sendHumanMessage(selectedConversation.id);
+                        }
+                      }}
+                      className="flex-1 px-3 py-2 border border-orange-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                      disabled={sendingMessages.has(selectedConversation.id)}
+                    />
+                    <Button
+                      size="sm"
+                      onClick={() => sendHumanMessage(selectedConversation.id)}
+                      disabled={!messageInputs[selectedConversation.id]?.trim() || sendingMessages.has(selectedConversation.id)}
+                      className="bg-orange-500 hover:bg-orange-600 text-white px-4"
+                    >
+                      {sendingMessages.has(selectedConversation.id) ? (
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-orange-600 mt-2">
+                    💡 Tip: Los mensajes se envían en tiempo real al usuario. Cuando liberes la conversación, el AI retomará con todo el contexto.
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-white border-t border-gray-200 p-4">
                   <div className="flex items-center justify-center text-gray-500 text-sm">
                     <Bot className="h-4 w-4 mr-2" />
                     Vista de solo lectura - Toma control para responder manualmente
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </>
           ) : (
             <div className="flex-1 flex items-center justify-center">
