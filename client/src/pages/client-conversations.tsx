@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
@@ -62,31 +61,49 @@ export default function ClientConversations() {
       }));
     };
 
-    socket.onmessage = (event) => {
+    socket.onmessage = async (event) => {
       try {
         const data = JSON.parse(event.data);
-        if (data.type === 'new_message' && data.conversationId === selectedConversation.id) {
-          // Refresh conversation data to show new message
-          queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
-          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
-        } else if (data.type === 'human_takeover_status') {
-          // Update human takeover status
-          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+        console.log('📨 Dashboard WebSocket message:', data);
+
+        if (data.type === 'new_message') {
+          // Invalidate and refetch conversations list immediately
+          await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+
+          // If this message is for the selected conversation, update it immediately
+          if (data.conversationId === selectedConversation?.id) {
+            try {
+              const response = await fetch(`/api/conversations/${selectedConversation.id}`);
+              if (response.ok) {
+                const updatedConversation = await response.json();
+                setSelectedConversation(updatedConversation);
+              }
+            } catch (error) {
+              console.error('Error fetching updated conversation:', error);
+            }
+          }
         } else if (data.type === 'human_takeover_started') {
-          // Show notification in conversation panel
-          console.log('🚨 Human takeover notification received in dashboard');
-          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
-          queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
+          console.log('🚨 Human takeover started in dashboard');
+          await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
         } else if (data.type === 'human_takeover_ended') {
-          // Show notification in conversation panel
-          console.log('🤖 AI resumed notification received in dashboard');
-          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
-          queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
+          console.log('🤖 AI resumed in dashboard');
+          await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
         } else if (data.type === 'human_message') {
-          // Human message sent - refresh immediately
-          console.log('👤 Human message notification received in dashboard');
-          queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
-          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+          console.log('👤 Human message sent in dashboard');
+          await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+
+          // Update selected conversation immediately
+          if (data.conversationId === selectedConversation?.id) {
+            try {
+              const response = await fetch(`/api/conversations/${selectedConversation.id}`);
+              if (response.ok) {
+                const updatedConversation = await response.json();
+                setSelectedConversation(updatedConversation);
+              }
+            } catch (error) {
+              console.error('Error fetching updated conversation:', error);
+            }
+          }
         }
       } catch (error) {
         console.error('Error parsing WebSocket message:', error);
@@ -129,14 +146,14 @@ export default function ClientConversations() {
   // Helper function to format message content with iframe support
   const formatMessageContent = (content: string) => {
     if (!content) return 'Sin contenido';
-    
+
     // Detect iframe tags in the message (both self-closing and regular)
     const iframeRegex = /<iframe[^>]*(?:\/>|>.*?<\/iframe>)/gi;
     const iframes = content.match(iframeRegex);
-    
+
     console.log('Processing message content:', content);
     console.log('Found iframes:', iframes);
-    
+
     if (!iframes) {
       // No iframes found, return normal text with line breaks
       const lines = content.split('\n').filter(line => line.trim());
@@ -146,11 +163,11 @@ export default function ClientConversations() {
         </div>
       ));
     }
-    
+
     // Split content by iframes and render them
     const parts = content.split(iframeRegex);
     const result = [];
-    
+
     for (let i = 0; i < parts.length; i++) {
       // Add text part if it exists
       if (parts[i] && parts[i].trim()) {
@@ -165,21 +182,21 @@ export default function ClientConversations() {
           </div>
         );
       }
-      
+
       // Add iframe if it exists
       if (i < iframes.length) {
         const iframeHtml = iframes[i];
-        
+
         // Extract iframe attributes for security
         const srcMatch = iframeHtml.match(/src=['"]([^'"]*)['"]/i);
         const widthMatch = iframeHtml.match(/width=['"]([^'"]*)['"]/i);
         const heightMatch = iframeHtml.match(/height=['"]([^'"]*)['"]/i);
-        
+
         if (srcMatch) {
           const src = srcMatch[1];
           const width = widthMatch ? widthMatch[1] : '100%';
           const height = heightMatch ? heightMatch[1] : '250';
-          
+
           // Security check: only allow trusted domains
           const allowedDomains = [
             'youtube.com', 'www.youtube.com', 'youtu.be',
@@ -189,13 +206,13 @@ export default function ClientConversations() {
             'calendly.com', 'drive.google.com', 'loom.com',
             'figma.com', 'miro.com', 'canva.com'
           ];
-          
+
           try {
             const url = new URL(src);
             const isAllowed = allowedDomains.some(domain => 
               url.hostname === domain || url.hostname.endsWith('.' + domain)
             );
-            
+
             if (isAllowed) {
               result.push(
                 <div key={`iframe-${i}`} className="my-3">
@@ -246,7 +263,7 @@ export default function ClientConversations() {
         }
       }
     }
-    
+
     return <div>{result}</div>;
   };
 
@@ -381,7 +398,7 @@ export default function ClientConversations() {
 
         // Refresh conversations to show the new message
         await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
-        
+
         // If this is the selected conversation, update it immediately
         if (selectedConversation?.id === conversationId) {
           const updatedConversationResponse = await fetch(`/api/conversations/${conversationId}`);
@@ -412,11 +429,11 @@ export default function ClientConversations() {
   // Function to sync N8N conversations
   const syncN8NConversations = async () => {
     if (isSyncing) return; // Prevent multiple syncs
-    
+
     setIsSyncing(true);
     try {
       console.log('🔄 Starting N8N conversation sync for client:', clientId);
-      
+
       const response = await fetch(`/api/clients/${clientId}/sync-n8n-conversations`, {
         method: 'POST',
         headers: {
@@ -705,7 +722,7 @@ export default function ClientConversations() {
                           <UserCheck className="h-4 w-4 text-orange-600" />
                         </div>
                       )}
-                      
+
                       <div className={`max-w-lg p-3 rounded-lg relative group ${
                         message.sender === 'user' 
                           ? 'bg-blue-500 text-white' 
@@ -721,7 +738,7 @@ export default function ClientConversations() {
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
-                        
+
                         <div className="text-sm">
                           {formatMessageContent(message.content)}
                         </div>

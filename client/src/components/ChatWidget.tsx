@@ -67,7 +67,7 @@ function ChatWidget({
   const primaryColor = config.theme === 'custom' && config.customColor 
     ? config.customColor 
     : themeColors[config.theme as keyof typeof themeColors] || themeColors.blue;
-  
+
   const headerBgColor = config.headerBackgroundColor || primaryColor;
   const headerTextColor = config.headerTextColor || '#ffffff';
   const assistantName = assistant.name;
@@ -111,10 +111,10 @@ function ChatWidget({
     }
     return `session_${Math.random().toString(36).substr(2, 9)}`;
   };
-  
+
   const sessionIdRef = useRef<string>(getSessionId());
   const fileInputRef = useRef<HTMLInputElement>(null);
-  
+
   // Sistema de Buffer de mensajes
   const [messageBuffer, setMessageBuffer] = useState<string[]>([]);
   const messageBufferRef = useRef<string[]>([]);
@@ -130,10 +130,10 @@ function ChatWidget({
   // Load existing conversation on mount
   useEffect(() => {
     if (isPreview || conversationLoaded) return;
-    
+
     // Store session in localStorage for persistence
     localStorage.setItem(`chatWidget_session_${assistant.id}`, sessionIdRef.current);
-    
+
     // Load existing conversation
     loadExistingConversation();
   }, [assistant.id, isPreview, conversationLoaded]);
@@ -142,12 +142,12 @@ function ChatWidget({
     try {
       const response = await fetch(`/api/conversations/status/${sessionIdRef.current}`);
       const data = await response.json();
-      
+
       if (data.conversationId) {
         // Load conversation with messages
         const conversationResponse = await fetch(`/api/conversations/${data.conversationId}`);
         const conversation = await conversationResponse.json();
-        
+
         if (conversation && conversation.messages) {
           const existingMessages: Message[] = conversation.messages.map((msg: any) => ({
             id: msg.id.toString(),
@@ -156,7 +156,7 @@ function ChatWidget({
             timestamp: new Date(msg.timestamp),
             isNotification: msg.metadata?.isNotification || false
           }));
-          
+
           // Add welcome message if no messages exist
           if (existingMessages.length === 0) {
             existingMessages.unshift({
@@ -166,7 +166,7 @@ function ChatWidget({
               timestamp: new Date()
             });
           }
-          
+
           setMessages(existingMessages);
           console.log('📥 Loaded existing conversation with', existingMessages.length, 'messages');
         }
@@ -203,23 +203,23 @@ function ChatWidget({
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${protocol}//${window.location.host}/ws`;
-    
+
     let socket: WebSocket;
-    
+
     const connectWebSocket = async () => {
       try {
         socket = new WebSocket(wsUrl);
-        
+
         socket.onopen = async () => {
           console.log('💬 Widget WebSocket connected');
-          
+
           // Get or create conversation first
           try {
             const statusResponse = await fetch(`/api/conversations/status/${sessionIdRef.current}`);
             const statusData = await statusResponse.json();
-            
+
             let conversationId = statusData.conversationId;
-            
+
             if (!conversationId) {
               // Create conversation if it doesn't exist
               const createResponse = await fetch('/api/conversations', {
@@ -234,7 +234,7 @@ function ChatWidget({
               const createData = await createResponse.json();
               conversationId = createData.conversation?.id;
             }
-            
+
             if (conversationId) {
               // Join conversation with proper ID
               socket.send(JSON.stringify({
@@ -266,7 +266,7 @@ function ChatWidget({
           try {
             const data = JSON.parse(event.data);
             console.log('📨 Widget received WebSocket message:', data);
-            
+
             if (data.type === 'new_message' && data.message) {
               // Handle all new messages - both human and AI
               if (data.message.sender === 'human') {
@@ -276,7 +276,7 @@ function ChatWidget({
                   sender: 'human',
                   timestamp: new Date(data.message.timestamp)
                 };
-                
+
                 setMessages(prev => {
                   // Evitar duplicados
                   const exists = prev.some(msg => msg.id === humanMessage.id);
@@ -291,7 +291,7 @@ function ChatWidget({
                   sender: 'bot',
                   timestamp: new Date(data.message.timestamp)
                 };
-                
+
                 setMessages(prev => {
                   // Evitar duplicados
                   const exists = prev.some(msg => msg.id === aiMessage.id);
@@ -314,7 +314,7 @@ function ChatWidget({
                   console.log('⚠️ Skipping duplicate human takeover notification');
                   return prev;
                 }
-                
+
                 const humanNotification: Message = {
                   id: `takeover_${Date.now()}`,
                   text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
@@ -338,7 +338,7 @@ function ChatWidget({
                   console.log('⚠️ Skipping duplicate AI resume notification');
                   return prev;
                 }
-                
+
                 const aiResumeNotification: Message = {
                   id: `resume_${Date.now()}`,
                   text: '🤖 El asistente IA ha retomado el control de esta conversación.',
@@ -356,7 +356,7 @@ function ChatWidget({
                   (Date.now() - new Date(msg.timestamp).getTime()) < 5000 // 5 segundos
                 );
                 if (recentNotification) return prev;
-                
+
                 const aiResumedNotification: Message = {
                   id: `resumed_${Date.now()}`,
                   text: '🤖 El asistente AI ha retomado la conversación. ¡Estoy aquí para ayudarte!',
@@ -381,7 +381,7 @@ function ChatWidget({
           // Attempt to reconnect after 3 seconds
           setTimeout(connectWebSocket, 3000);
         };
-        
+
       } catch (error) {
         console.log('Failed to establish Widget WebSocket connection:', error);
         // Retry connection after 5 seconds
@@ -422,7 +422,7 @@ function ChatWidget({
   // Función para enviar el buffer completo al webhook
   const flushMessageBuffer = async (includeMultimedia: string[] = []) => {
     const currentBuffer = messageBufferRef.current;
-    
+
     if (currentBuffer.length === 0 && includeMultimedia.length === 0) return;
 
     // Combinar mensajes de texto con contenido multimedia procesado
@@ -462,13 +462,13 @@ function ChatWidget({
     const newBuffer = [...messageBufferRef.current, message];
     setMessageBuffer(newBuffer);
     messageBufferRef.current = newBuffer;
-    
+
     // Cancelar timeout anterior si existe
     clearBufferTimeout();
 
     // Iniciar countdown visual
     setBufferCountdown(Math.ceil(bufferDelayMs / 1000));
-    
+
     // Countdown visual cada segundo
     countdownIntervalRef.current = setInterval(() => {
       setBufferCountdown(prev => {
@@ -495,7 +495,7 @@ function ChatWidget({
         flushMessageBuffer();
       }
     }, bufferDelayMs);
-    
+
     setBufferTimeout(newTimeout);
   };
 
@@ -521,7 +521,7 @@ function ChatWidget({
     const isHumanControlled = await checkConversationStatus();
     if (isHumanControlled) {
       console.log('🚫 Conversation is under human control, not sending to AI webhook');
-      
+
       // Still send user message to system for dashboard visibility
       try {
         await fetch('/api/webhook/conversation', {
@@ -542,25 +542,25 @@ function ChatWidget({
       }
 
       // Show message that human is responding (only if not already shown recently)
-      setMessages(prev => {
-        const recentNotification = prev.some(msg => 
-          msg.isNotification && 
-          msg.text.includes('agente humano se ha hecho cargo') &&
-          (Date.now() - new Date(msg.timestamp).getTime()) < 30000 // 30 segundos
-        );
-        
-        if (!recentNotification) {
-          const humanNotification: Message = {
-            id: (Date.now() + 1).toString(),
-            text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
-            sender: 'bot',
-            timestamp: new Date(),
-            isNotification: true
-          };
-          return [...prev, humanNotification];
-        }
-        return prev;
-      });
+        setMessages(prev => {
+          const recentNotification = prev.some(msg => 
+            msg.isNotification && 
+            msg.text.includes('agente humano se ha hecho cargo') &&
+            (Date.now() - new Date(msg.timestamp).getTime()) < 60000 // 60 segundos para evitar duplicados
+          );
+
+          if (!recentNotification) {
+            const humanNotification: Message = {
+              id: `human_control_${sessionIdRef.current}_${Date.now()}`,
+              text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
+              sender: 'bot',
+              timestamp: new Date(),
+              isNotification: true
+            };
+            return [...prev, humanNotification];
+          }
+          return prev;
+        });
       return;
     }
 
@@ -651,7 +651,7 @@ function ChatWidget({
           botMessage = JSON.stringify(responseData, null, 2);
           console.log('📝 Using stringified response:', botMessage);
         }
-        
+
         console.log('🤖 Final bot message:', botMessage);
         console.log('🔧 Config check:', {
           enableHumanizedResponses: config.enableHumanizedResponses,
@@ -666,7 +666,7 @@ function ChatWidget({
           sendHumanizedResponse(botMessage);
         } else {
           console.log('📝 Using single message response');
-          
+
           // Save single AI response to database (only for real conversations)
           if (!isPreview && botMessage) {
             await fetch('/api/webhook/conversation', {
@@ -682,7 +682,7 @@ function ChatWidget({
               })
             }).catch(err => console.log('Error sending AI response to internal system:', err));
           }
-          
+
           // Send as single message
           const botResponse: Message = {
             id: (Date.now() + 1).toString(),
@@ -722,16 +722,16 @@ function ChatWidget({
     // Detect iframe tags in the message
     const iframeRegex = /<iframe[^>]*>.*?<\/iframe>/gi;
     const iframes = messageText.match(iframeRegex);
-    
+
     if (!iframes) {
       // No iframes found, return normal text
       return <div className="leading-relaxed text-gray-800 text-sm whitespace-pre-wrap">{messageText}</div>;
     }
-    
+
     // Split content by iframes and render them
     const parts = messageText.split(iframeRegex);
     const result = [];
-    
+
     for (let i = 0; i < parts.length; i++) {
       // Add text part if it exists
       if (parts[i]) {
@@ -741,21 +741,21 @@ function ChatWidget({
           </div>
         );
       }
-      
+
       // Add iframe if it exists
       if (i < iframes.length) {
         const iframeHtml = iframes[i];
-        
+
         // Extract iframe attributes for security
         const srcMatch = iframeHtml.match(/src=['"]([^'"]*)['"]/i);
         const widthMatch = iframeHtml.match(/width=['"]([^'"]*)['"]/i);
         const heightMatch = iframeHtml.match(/height=['"]([^'"]*)['"]/i);
-        
+
         if (srcMatch) {
           const src = srcMatch[1];
           const width = widthMatch ? widthMatch[1] : '100%';
           const height = heightMatch ? heightMatch[1] : '250';
-          
+
           // Security check: only allow trusted domains
           const allowedDomains = [
             'youtube.com',
@@ -776,20 +776,20 @@ function ChatWidget({
             'miro.com',
             'canva.com'
           ];
-          
+
           try {
             const url = new URL(src);
             const isAllowed = allowedDomains.some(domain => 
               url.hostname === domain || url.hostname.endsWith('.' + domain)
             );
-            
+
             console.log('🔍 Iframe security check:', {
               src: src,
               hostname: url.hostname,
               isAllowed: isAllowed,
               allowedDomains: allowedDomains
             });
-            
+
             if (isAllowed) {
             result.push(
               <div key={`iframe-${i}`} className="my-3">
@@ -840,7 +840,7 @@ function ChatWidget({
         }
       }
     }
-    
+
     return <div>{result}</div>;
   };
 
@@ -864,9 +864,9 @@ function ChatWidget({
         const data = await response.json();
         const { messages } = data;
         const delayMs = (config.responseDelaySeconds || 2) * 1000;
-        
+
         console.log('✨ Split into messages:', messages.length);
-        
+
         // Send each message with a delay and typing indicator
         for (let i = 0; i < messages.length; i++) {
           // Show typing indicator before each message (except the first one)
@@ -875,11 +875,11 @@ function ChatWidget({
               setIsTyping(true);
             }, (i - 1) * delayMs + 500); // Show typing slightly before the delay ends
           }
-          
+
           // Send the actual message
           setTimeout(async () => {
             setIsTyping(false); // Hide typing indicator
-            
+
             const messageContent = messages[i];
             const botResponse: Message = {
               id: `${Date.now()}_${i}`,
@@ -888,14 +888,14 @@ function ChatWidget({
               timestamp: new Date(),
               hasIframe: messageContent ? messageContent.includes('<iframe') : false
             };
-            
+
             console.log(`📨 Humanized message ${i + 1}/${messages.length}:`, {
               content: messageContent.substring(0, 100) + '...',
               hasIframe: botResponse.hasIframe
             });
-            
+
             setMessages(prev => [...prev, botResponse]);
-            
+
             // CRITICAL: Save each humanized message to database (only for real conversations)
             if (!isPreview && messageContent) {
               await fetch('/api/webhook/conversation', {
@@ -917,7 +917,7 @@ function ChatWidget({
                 })
               }).catch(err => console.log(`Error saving humanized message ${i + 1} to database:`, err));
             }
-            
+
             // Add preview log if enabled
             if (isPreview) {
               console.log(`Humanized message ${i + 1}/${messages.length}:`, messageContent);
@@ -930,7 +930,7 @@ function ChatWidget({
       }
     } catch (error) {
       console.error('Error sending humanized response:', error);
-      
+
       // Fallback: send original message
       setIsTyping(false);
       const botResponse: Message = {
@@ -972,7 +972,7 @@ function ChatWidget({
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      
+
       // Try different audio formats for better compatibility
       let mimeType = 'audio/webm';
       if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
@@ -982,9 +982,9 @@ function ChatWidget({
       } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
         mimeType = 'audio/mp4';
       }
-      
+
       console.log('🎤 Recording with mime type:', mimeType);
-      
+
       const recorder = new MediaRecorder(stream, { mimeType });
       const audioChunks: Blob[] = [];
 
@@ -1079,7 +1079,7 @@ function ChatWidget({
             ? { ...msg, text: `🎤 Audio transcrito` }
             : msg
         ));
-        
+
         const analysisLog: Message = {
           id: (Date.now() + 1).toString(),
           text: `📋 Log de análisis: "${transcribedText}"`,
@@ -1107,7 +1107,7 @@ function ChatWidget({
           ? { ...msg, text: '🎤 Error al procesar audio' }
           : msg
       ));
-      
+
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         text: 'No se pudo procesar el mensaje de audio. Por favor, inténtalo de nuevo.',
@@ -1196,7 +1196,7 @@ function ChatWidget({
             ? { ...msg, text: `📎 Archivo procesado: ${file.name}` }
             : msg
         ));
-        
+
         const analysisLog: Message = {
           id: (Date.now() + 1).toString(),
           text: `📋 Log de análisis: "${processedContent}"`,
@@ -1224,7 +1224,7 @@ function ChatWidget({
           ? { ...msg, text: `📎 Error al procesar: ${file.name}` }
           : msg
       ));
-      
+
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         text: 'No se pudo procesar el archivo. Por favor, inténtalo de nuevo.',
@@ -1270,7 +1270,7 @@ function ChatWidget({
             if (data.message) {
               try {
                 let messageData = data.message;
-                
+
                 // Si es un string, intentar parsearlo como JSON
                 if (typeof messageData === 'string') {
                   try {
@@ -1280,7 +1280,7 @@ function ChatWidget({
                     return;
                   }
                 }
-                
+
                 // Si es un array, extraer el output del primer elemento
                 if (Array.isArray(messageData) && messageData.length > 0) {
                   if (messageData[0].output) {
