@@ -10,8 +10,6 @@ import WidgetConfig from "@/pages/widget-config";
 import WidgetDemo from "@/pages/widget-demo";
 import ClientsPage from "@/pages/clients";
 import AssistantsPage from "@/pages/assistants";
-import AssistantConfig from "@/pages/assistant-config";
-
 import SettingsPage from "@/pages/settings";
 import AgencySettings from "@/pages/agency-settings";
 import NotFound from "@/pages/not-found";
