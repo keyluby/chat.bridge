@@ -10,6 +10,7 @@ import WidgetConfig from "@/pages/widget-config";
 import WidgetDemo from "@/pages/widget-demo";
 import ClientsPage from "@/pages/clients";
 import AssistantsPage from "@/pages/assistants";
+import AddAssistant from "@/pages/add-assistant";
 
 import SettingsPage from "@/pages/settings";
 import AgencySettings from "@/pages/agency-settings";
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/" component={AgencyDashboard} />
           <Route path="/clients" component={ClientsPage} />
           <Route path="/assistants" component={AssistantsPage} />
+          <Route path="/add-assistant" component={AddAssistant} />
 
           <Route path="/settings" component={SettingsPage} />
           <Route path="/agency-settings" component={AgencySettings} />
