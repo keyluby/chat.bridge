@@ -695,34 +695,36 @@ export default function ClientDashboard() {
                                 {conversation.messageCount} mensajes
                               </span>
                               
-                              {/* Human Takeover Controls */}
-                              {conversation.isHumanTaken ? (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    releaseConversation(conversation.id);
-                                  }}
-                                  className="text-xs h-7 px-2"
-                                >
-                                  <BotOff className="h-3 w-3 mr-1" />
-                                  Liberar al AI
-                                </Button>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    takeControlOfConversation(conversation.id);
-                                  }}
-                                  className="text-xs h-7 px-2"
-                                >
-                                  <UserCheck className="h-3 w-3 mr-1" />
-                                  Tomar Control
-                                </Button>
-                              )}
+                              {/* Human Takeover Controls - Always Visible for Testing */}
+                              <div className="flex items-center gap-1">
+                                {conversation.isHumanTaken ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      releaseConversation(conversation.id);
+                                    }}
+                                    className="text-xs h-7 px-2 bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
+                                  >
+                                    <BotOff className="h-3 w-3 mr-1" />
+                                    Liberar al AI
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      takeControlOfConversation(conversation.id);
+                                    }}
+                                    className="text-xs h-7 px-2 bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+                                  >
+                                    <UserCheck className="h-3 w-3 mr-1" />
+                                    Tomar Control
+                                  </Button>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <p className="text-sm text-gray-600">
