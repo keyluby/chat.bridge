@@ -15,10 +15,10 @@ import {
 interface ClientSidebarProps {
   agency?: {
     name: string;
-    logo?: string;
-    primaryColor?: string;
-    secondaryColor?: string;
-    textColor?: string;
+    logo?: string | null;
+    primaryColor?: string | null;
+    secondaryColor?: string | null;
+    textColor?: string | null;
   };
   client?: {
     name: string;

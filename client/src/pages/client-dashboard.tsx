@@ -6,7 +6,8 @@ import { BarChart3, MessageCircle, Users, TrendingUp, Clock, Bot } from "lucide-
 import { useState } from "react";
 import ClientSidebar from "@/components/ClientSidebar";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/hooks/use-toast"
+import { toast } from "@/hooks/use-toast";
+import type { Agency, Client, Assistant } from "@shared/schema";
 
 export default function ClientDashboard() {
   const [clientSession] = useSessionStorage("clientSession", null);
@@ -25,25 +26,30 @@ export default function ClientDashboard() {
   }, [clientSession, setLocation, isAgencyView]);
 
   // Fetch client data
-  const { data: client, isLoading: clientLoading } = useQuery({
+  const { data: client, isLoading: clientLoading } = useQuery<Client>({
     queryKey: ['/api/clients', clientId],
     enabled: !!clientId
   });
 
   // Fetch agency data for branding
-  const { data: agency, isLoading: agencyLoading } = useQuery({
-    queryKey: ['/api/agencies', (client as any)?.agencyId],
-    enabled: !!(client as any)?.agencyId
+  const { data: agency, isLoading: agencyLoading } = useQuery<Agency>({
+    queryKey: ['/api/agencies', client?.agencyId],
+    enabled: !!client?.agencyId
   });
 
   // Fetch client stats
-  const { data: stats, isLoading: statsLoading } = useQuery({
+  const { data: stats, isLoading: statsLoading } = useQuery<{
+    totalConversations: number;
+    aiResolved: number;
+    humanIntervention: number;
+    avgResponseTime: string;
+  }>({
     queryKey: ['/api/clients', clientId, 'stats'],
     enabled: !!clientId
   });
 
   // Fetch client assistants
-  const { data: assistants, isLoading: assistantsLoading } = useQuery({
+  const { data: assistants, isLoading: assistantsLoading } = useQuery<Assistant[]>({
     queryKey: ['/api/clients', clientId, 'assistants'],
     enabled: !!clientId
   });
@@ -259,13 +265,13 @@ export default function ClientDashboard() {
             
 
             {/* Assistants Performance */}
-            {assistants && (assistants as any).length > 0 && (
+            {assistants && assistants.length > 0 && (
               <div className="bg-white rounded-xl border border-gray-100 p-6">
                 <h2 className="text-xl font-bold mb-6" style={{ color: textColor }}>
                   Rendimiento de Asistentes
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {(assistants as any).map((assistant: any) => (
+                  {assistants.map((assistant) => (
                     <div 
                       key={assistant.id} 
                       className="p-4 border border-gray-200 rounded-lg hover:shadow-sm transition-shadow"

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { queryClient } from "@/lib/queryClient";
+import type { Agency, Client, Assistant } from "@shared/schema";
 
 export default function ClientAssistants() {
   const [clientSession] = useSessionStorage("clientSession", null);
@@ -26,19 +27,19 @@ export default function ClientAssistants() {
   }, [clientSession, setLocation, isAgencyView]);
 
   // Fetch client data
-  const { data: client, isLoading: clientLoading } = useQuery({
+  const { data: client, isLoading: clientLoading } = useQuery<Client>({
     queryKey: ['/api/clients', clientId],
     enabled: !!clientId
   });
 
   // Fetch agency data for branding
-  const { data: agency, isLoading: agencyLoading } = useQuery({
-    queryKey: ['/api/agencies', (client as any)?.agencyId],
-    enabled: !!(client as any)?.agencyId
+  const { data: agency, isLoading: agencyLoading } = useQuery<Agency>({
+    queryKey: ['/api/agencies', client?.agencyId],
+    enabled: !!client?.agencyId
   });
 
   // Fetch client assistants
-  const { data: assistants, isLoading: assistantsLoading } = useQuery({
+  const { data: assistants, isLoading: assistantsLoading } = useQuery<Assistant[]>({
     queryKey: ['/api/clients', clientId, 'assistants'],
     enabled: !!clientId
   });
@@ -97,7 +98,7 @@ export default function ClientAssistants() {
         <div className="flex-1 overflow-auto p-6">
           {assistants && assistants.length > 0 ? (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {assistants.map((assistant: any) => (
+              {assistants.map((assistant) => (
                 <Card key={assistant.id} className="border border-gray-200 hover:shadow-lg transition-shadow">
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
@@ -179,7 +180,7 @@ export default function ClientAssistants() {
                           variant="ghost"
                           size="sm"
                           className="w-full text-xs"
-                          onClick={() => window.open(assistant.n8nWebhookUrl, '_blank')}
+                          onClick={() => assistant.n8nWebhookUrl && window.open(assistant.n8nWebhookUrl, '_blank')}
                         >
                           <ExternalLink className="w-3 h-3 mr-1" />
                           Ver Webhook en N8N

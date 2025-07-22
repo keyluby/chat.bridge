@@ -211,7 +211,7 @@ export class DatabaseStorage implements IStorage {
     return {
       totalConversations: 25,
       aiResolved: 20,
-      humanAssisted: 5,
+      humanIntervention: 5,
       avgResponseTime: "1.2s"
     };
   }
@@ -431,34 +431,7 @@ export class DatabaseStorage implements IStorage {
     return result[0] || null;
   }
 
-  async createConversation(conversation: any): Promise<any> {
-    const [newConversation] = await db
-      .insert(conversations)
-      .values({
-        assistantId: conversation.assistantId,
-        sessionId: conversation.sessionId,
-        userId: conversation.userId,
-        status: conversation.status || 'active'
-      })
-      .returning();
 
-    return newConversation;
-  }
-
-  async createMessage(message: any): Promise<any> {
-    const [newMessage] = await db
-      .insert(messages)
-      .values({
-        conversationId: message.conversationId,
-        content: message.content,
-        sender: message.sender,
-        messageType: message.messageType || 'text',
-        metadata: message.metadata ? JSON.stringify(message.metadata) : undefined
-      })
-      .returning();
-
-    return newMessage;
-  }
 
   // Widget methods
   async createWidget(widget: InsertWidget & { embedCode: string }): Promise<Widget> {
