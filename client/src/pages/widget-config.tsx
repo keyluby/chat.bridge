@@ -1349,7 +1349,7 @@ export default function WidgetConfig() {
                                     <div className="flex items-start gap-1">
                                       <Users className="h-3 w-3 text-gray-500 mt-0.5" />
                                       <div className="text-xs text-gray-500">
-                                        Divide las respuestas largas en múltiples mensajes para simular conversación humana
+                                        Divide las respuestas largas (&gt;500 caracteres) en múltiples mensajes para simular conversación humana
                                       </div>
                                     </div>
                                   </div>

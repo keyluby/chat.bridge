@@ -10,6 +10,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Multiple AI Messages Fix (July 22, 2025)
+- **Humanized Response Threshold**: Increased minimum character threshold from 100 to 500 characters to prevent unnecessary message splitting
+- **Widget Configuration Control**: Enhanced widget settings interface to clearly show when humanized responses are enabled/disabled
+- **Single Message Default**: Modified system behavior to send single AI responses for most interactions, reserving message splitting for very long responses only
+- **User Interface Clarity**: Updated widget configuration descriptions to specify the 500-character threshold for humanized response activation
+- **Webhook Processing Fix**: Resolved issue where AI was sending multiple messages for single user interactions due to aggressive response splitting
+
 ### Complete AI vs Human Control Logic Separation (July 22, 2025)
 - **AI Response Humanization**: Restored proper humanized response splitting for AI-controlled conversations using widget configuration
 - **Control-Specific Rules**: Implemented separate processing logic for human vs AI control scenarios to prevent rule conflicts

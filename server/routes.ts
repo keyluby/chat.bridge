@@ -640,8 +640,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (n8nResponse.ok) {
             const responseData = await n8nResponse.text();
 
-            // Apply humanized responses ONLY if enabled and response is long enough
-            if (enableHumanizedResponses && responseData && responseData.length > 100) {
+            // Apply humanized responses ONLY if enabled and response is very long
+            if (enableHumanizedResponses && responseData && responseData.length > 500) {
               console.log(`🎭 Applying humanized responses for conversation ${conversation.id}`);
               
               // Split response into human-like messages
