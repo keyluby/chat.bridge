@@ -16,6 +16,7 @@ import NotFound from "@/pages/not-found";
 import ClientLogin from "@/pages/client-login";
 import ClientWidgets from "@/pages/client-widgets";
 import ClientConversations from "@/pages/client-conversations";
+import ClientAssistants from "@/pages/client-assistants";
 import { queryClient } from "@/lib/queryClient";
 
 export default function App() {
@@ -34,8 +35,10 @@ export default function App() {
           <Route path="/client-dashboard" component={ClientDashboard} />
           <Route path="/client-conversations" component={ClientConversations} />
           <Route path="/client-widgets" component={ClientWidgets} />
+          <Route path="/client-assistants" component={ClientAssistants} />
           <Route path="/client/:id/dashboard" component={ClientDashboard} />
           <Route path="/client/:id/widgets" component={ClientWidgets} />
+          <Route path="/client/:id/assistants" component={ClientAssistants} />
           <Route path="/add-client" component={ClientConfig} />
           <Route path="/client/:id" component={ClientConfig} />
           <Route path="/client/:id/settings" component={ClientConfig} />

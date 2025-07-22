@@ -48,8 +48,8 @@ export default function ClientSidebar({ agency, client }: ClientSidebarProps) {
     {
       icon: Bot,
       label: "Mis Asistentes",
-      path: "/client-widgets",
-      active: location === "/client-widgets"
+      path: "/client-assistants",
+      active: location === "/client-assistants"
     },
     {
       icon: Settings,
