@@ -90,9 +90,12 @@ export default function ClientDashboard() {
   const formatMessageContent = (content: string) => {
     if (!content) return 'Sin contenido';
     
-    // Detect iframe tags in the message
-    const iframeRegex = /<iframe[^>]*>.*?<\/iframe>/gi;
+    // Detect iframe tags in the message (both self-closing and regular)
+    const iframeRegex = /<iframe[^>]*(?:\/>|>.*?<\/iframe>)/gi;
     const iframes = content.match(iframeRegex);
+    
+    console.log('Processing message content:', content);
+    console.log('Found iframes:', iframes);
     
     if (!iframes) {
       // No iframes found, return normal text with line breaks
@@ -572,13 +575,18 @@ export default function ClientDashboard() {
                           <div className="border-t border-gray-100 bg-gray-50 p-4 max-h-96 overflow-y-auto">
                             <div className="space-y-3">
                               {conversation.messages && conversation.messages.length > 0 ? (
-                                conversation.messages.map((message: any, index: number) => (
-                                  <div 
-                                    key={index}
-                                    className={`flex gap-3 ${
-                                      message.sender === 'user' ? 'justify-end' : 'justify-start'
-                                    }`}
-                                  >
+                                conversation.messages.map((message: any, index: number) => {
+                                  // Log message data for debugging
+                                  if (message.content && message.content.includes('iframe')) {
+                                    console.log('Message with iframe found:', message.id, message.content);
+                                  }
+                                  return (
+                                    <div 
+                                      key={index}
+                                      className={`flex gap-3 ${
+                                        message.sender === 'user' ? 'justify-end' : 'justify-start'
+                                      }`}
+                                    >
                                     {message.sender === 'ai' && (
                                       <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
                                         <Bot className="h-4 w-4 text-blue-600" />
@@ -626,7 +634,8 @@ export default function ClientDashboard() {
                                       </div>
                                     )}
                                   </div>
-                                ))
+                                  );
+                                })
                               ) : (
                                 <div className="text-center text-gray-500 py-4">
                                   No hay mensajes en esta conversación
