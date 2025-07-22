@@ -8,7 +8,8 @@ import {
   LogOut, 
   ChevronLeft, 
   ChevronRight,
-  Home
+  Home,
+  Monitor
 } from "lucide-react";
 
 interface ClientSidebarProps {
@@ -30,7 +31,7 @@ export default function ClientSidebar({ agency, client }: ClientSidebarProps) {
 
   const primaryColor = agency?.primaryColor || "#2563eb";
   const textColor = agency?.textColor || "#1e293b";
-  
+
   const menuItems = [
     {
       icon: Home,
@@ -93,7 +94,7 @@ export default function ClientSidebar({ agency, client }: ClientSidebarProps) {
               </div>
             </div>
           )}
-          
+
           <button
             onClick={() => setCollapsed(!collapsed)}
             className="p-1 hover:bg-gray-100 rounded-lg transition-colors"

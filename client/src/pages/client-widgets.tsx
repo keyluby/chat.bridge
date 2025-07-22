@@ -15,7 +15,7 @@ export default function ClientWidgets() {
   const [clientSession] = useSessionStorage("clientSession", null);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  
+
   const clientId = clientSession?.clientId;
 
   // Check authentication on component mount
@@ -156,7 +156,7 @@ export default function ClientWidgets() {
           </div>
         </div>
       </div>
-      
+
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8">
@@ -170,7 +170,7 @@ export default function ClientWidgets() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {assistants.map((assistant: any) => {
               const assistantWidget = widgets.find((w: any) => w.assistantId === assistant.id);
-              
+
               return (
                 <Card key={assistant.id} className="hover:shadow-lg transition-shadow">
                   <CardHeader>
@@ -201,7 +201,7 @@ export default function ClientWidgets() {
                       </Badge>
                     </div>
                   </CardHeader>
-                  
+
                   <CardContent>
                     <div className="space-y-4">
                       {assistantWidget ? (
@@ -233,7 +233,7 @@ export default function ClientWidgets() {
                           <p className="text-sm text-gray-500">No hay widget configurado para este asistente</p>
                         </div>
                       )}
-                      
+
                       <div className="flex gap-2 pt-4">
                         {assistantWidget ? (
                           <>
