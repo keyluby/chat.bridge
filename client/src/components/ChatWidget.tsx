@@ -204,107 +204,146 @@ function ChatWidget({
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${protocol}//${window.location.host}/ws`;
     
-    try {
-      const socket = new WebSocket(wsUrl);
-      
-      socket.onopen = () => {
-        console.log('💬 WebSocket connected for real-time human messages');
-        // Identify this socket with the session
-        // First, find or create the conversation
-        fetch(`/api/conversations/status/${sessionIdRef.current}`)
-          .then(response => response.json())
-          .then(data => {
-            // Join WebSocket with proper conversation format
-            socket.send(JSON.stringify({
-              type: 'join_conversation',
-              conversationId: data.conversationId || sessionIdRef.current,
-              agencyId: 1 // Default agency ID
-            }));
-          })
-          .catch(() => {
-            // Fallback to session-based join
+    let socket: WebSocket;
+    
+    const connectWebSocket = async () => {
+      try {
+        socket = new WebSocket(wsUrl);
+        
+        socket.onopen = async () => {
+          console.log('💬 Widget WebSocket connected');
+          
+          // Get or create conversation first
+          try {
+            const statusResponse = await fetch(`/api/conversations/status/${sessionIdRef.current}`);
+            const statusData = await statusResponse.json();
+            
+            let conversationId = statusData.conversationId;
+            
+            if (!conversationId) {
+              // Create conversation if it doesn't exist
+              const createResponse = await fetch('/api/conversations', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  assistantId: assistant.id,
+                  sessionId: sessionIdRef.current,
+                  status: 'active'
+                })
+              });
+              const createData = await createResponse.json();
+              conversationId = createData.conversation?.id;
+            }
+            
+            if (conversationId) {
+              // Join conversation with proper ID
+              socket.send(JSON.stringify({
+                type: 'join_conversation',
+                conversationId: conversationId,
+                sessionId: sessionIdRef.current,
+                agencyId: 1
+              }));
+              console.log('📞 Joined conversation:', conversationId);
+            } else {
+              // Fallback to session-based join
+              socket.send(JSON.stringify({
+                type: 'join_session',
+                sessionId: sessionIdRef.current
+              }));
+              console.log('📞 Joined session:', sessionIdRef.current);
+            }
+          } catch (error) {
+            console.log('Error joining WebSocket:', error);
+            // Fallback join
             socket.send(JSON.stringify({
               type: 'join_session',
               sessionId: sessionIdRef.current
             }));
-          });
-      };
-
-      socket.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          console.log('📨 WebSocket message received:', data);
-          
-          if (data.type === 'human_message' && data.sessionId === sessionIdRef.current) {
-            // Add human message to chat
-            const humanMessage: Message = {
-              id: data.message.id.toString(),
-              text: data.message.content,
-              sender: 'human',
-              timestamp: new Date(data.message.timestamp)
-            };
-            
-            setMessages(prev => [...prev, humanMessage]);
-            console.log('👤 Human message added to chat:', humanMessage);
-          } else if (data.type === 'new_message' && data.message.sender === 'human') {
-            // Handle new human messages from the WebSocket system
-            const humanMessage: Message = {
-              id: data.message.id.toString(),
-              text: data.message.content,
-              sender: 'human',
-              timestamp: new Date(data.message.timestamp)
-            };
-            
-            setMessages(prev => [...prev, humanMessage]);
-            console.log('👤 Human message received via WebSocket:', humanMessage);
-          } else if (data.type === 'human_takeover_started') {
-            // Show notification that human agent has taken control
-            console.log('🚨 Human takeover started for session:', data.sessionId);
-            const humanNotification: Message = {
-              id: Date.now().toString(),
-              text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
-              sender: 'bot',
-              timestamp: new Date(),
-              isNotification: true
-            };
-            setMessages(prev => [...prev, humanNotification]);
-          } else if (data.type === 'human_takeover_ended') {
-            // Show notification that AI has resumed control
-            console.log('🤖 Human takeover ended for session:', data.sessionId);
-            const aiResumedNotification: Message = {
-              id: Date.now().toString(),
-              text: '🤖 El asistente AI ha retomado la conversación. ¡Estoy aquí para ayudarte!',
-              sender: 'bot',
-              timestamp: new Date(),
-              isNotification: true
-            };
-            setMessages(prev => [...prev, aiResumedNotification]);
           }
-        } catch (error) {
-          console.log('Error parsing WebSocket message:', error);
-        }
-      };
+        };
 
-      socket.onerror = (error) => {
-        console.log('WebSocket error:', error);
-      };
+        socket.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            console.log('📨 Widget received WebSocket message:', data);
+            
+            if (data.type === 'new_message' && data.message) {
+              // Handle all new messages - both human and AI
+              if (data.message.sender === 'human') {
+                const humanMessage: Message = {
+                  id: data.message.id.toString(),
+                  text: data.message.content,
+                  sender: 'human',
+                  timestamp: new Date(data.message.timestamp)
+                };
+                
+                setMessages(prev => [...prev, humanMessage]);
+                console.log('👤 Human message added to widget:', humanMessage);
+              } else if (data.message.sender === 'ai') {
+                const aiMessage: Message = {
+                  id: data.message.id.toString(),
+                  text: data.message.content,
+                  sender: 'bot',
+                  timestamp: new Date(data.message.timestamp)
+                };
+                
+                setMessages(prev => [...prev, aiMessage]);
+                console.log('🤖 AI message added to widget:', aiMessage);
+              }
+            } else if (data.type === 'human_takeover_started') {
+              // Show notification that human agent has taken control
+              console.log('🚨 Human takeover started');
+              const humanNotification: Message = {
+                id: Date.now().toString(),
+                text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
+                sender: 'bot',
+                timestamp: new Date(),
+                isNotification: true
+              };
+              setMessages(prev => [...prev, humanNotification]);
+            } else if (data.type === 'human_takeover_ended') {
+              // Show notification that AI has resumed control
+              console.log('🤖 Human takeover ended');
+              const aiResumedNotification: Message = {
+                id: Date.now().toString(),
+                text: '🤖 El asistente AI ha retomado la conversación. ¡Estoy aquí para ayudarte!',
+                sender: 'bot',
+                timestamp: new Date(),
+                isNotification: true
+              };
+              setMessages(prev => [...prev, aiResumedNotification]);
+            }
+          } catch (error) {
+            console.log('Error parsing WebSocket message:', error);
+          }
+        };
 
-      socket.onclose = () => {
-        console.log('💬 WebSocket disconnected');
-      };
+        socket.onerror = (error) => {
+          console.log('Widget WebSocket error:', error);
+        };
 
-      // Store socket reference for cleanup
-      const socketRef = socket;
-      
-      return () => {
-        if (socketRef.readyState === WebSocket.OPEN) {
-          socketRef.close();
-        }
-      };
-    } catch (error) {
-      console.log('Failed to establish WebSocket connection:', error);
-    }
-  }, [isPreview]);
+        socket.onclose = () => {
+          console.log('💬 Widget WebSocket disconnected');
+          // Attempt to reconnect after 3 seconds
+          setTimeout(connectWebSocket, 3000);
+        };
+        
+      } catch (error) {
+        console.log('Failed to establish Widget WebSocket connection:', error);
+        // Retry connection after 5 seconds
+        setTimeout(connectWebSocket, 5000);
+      }
+    };
+
+    connectWebSocket();
+
+    // Cleanup function
+    return () => {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      }
+    };
+  }, [isPreview, assistant.id, conversationLoaded]);
 
   // Cleanup buffer timeout on unmount
   useEffect(() => {

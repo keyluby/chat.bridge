@@ -132,7 +132,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           // Try to find existing conversation for this session
           try {
-            const conversation = await storage.getConversationBySession(message.sessionId);
+            const conversations = await storage.getAllConversations();
+            const conversation = conversations.find((c: any) => c.sessionId === message.sessionId);
             if (conversation) {
               ws.conversationId = conversation.id;
               if (!activeConnections.has(conversation.id)) {
@@ -499,7 +500,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { assistantId, sessionId, userId, message, sender, messageType = 'text' } = req.body;
       
       // Find or create conversation
-      let conversation = await storage.getConversationBySession(sessionId);
+      let conversation = await storage.getConversationBySessionId(assistantId, sessionId);
       if (!conversation) {
         conversation = await storage.createConversation({
           assistantId,
