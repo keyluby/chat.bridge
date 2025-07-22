@@ -10,6 +10,18 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Human Takeover System Implementation (July 22, 2025)
+- **Real-time Human Control**: Implemented complete human takeover functionality allowing agents to manually control conversations
+- **Dashboard Control Interface**: Added "Tomar Control" and "Liberar al AI" buttons in client dashboard for seamless conversation management
+- **Human Chat Interface**: Built real-time chat interface for human agents to respond directly to users with live message input and send functionality
+- **AI Context Restoration**: When human releases conversation, AI automatically receives full conversation history for seamless context continuation
+- **Human Message Detection**: Widget automatically detects human-controlled conversations and shows notification instead of sending to AI webhook
+- **WebSocket Integration**: Real-time message broadcasting between dashboard and widget for instant human responses
+- **Database Status Tracking**: Extended conversation schema with human takeover status tracking and agent assignment
+- **Visual Indicators**: Color-coded conversation status (orange for human control, green for AI active) with clear visual feedback
+- **Message Styling**: Distinct styling for human messages (orange) vs AI messages (blue) vs user messages (blue) in conversation display
+- **Conversation API Extensions**: Added `/takeover`, `/release`, `/send-message`, and `/status` endpoints for complete human control management
+
 ### N8N Real Conversation Extraction System (July 21, 2025)
 - **N8N Integration Service**: Created comprehensive N8NService class to extract real conversation data directly from N8N workflow executions
 - **Execution Data Processing**: System parses N8N execution logs to reconstruct authentic user-AI conversations with proper message threading

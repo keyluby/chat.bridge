@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { useEffect } from "react";
 import { useLocation, useParams } from "wouter";
-import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw, Bot, ChevronDown, ChevronRight, User, Trash2 } from "lucide-react";
+import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw, Bot, ChevronDown, ChevronRight, User, Trash2, MessageSquare, Send, UserCheck, BotOff } from "lucide-react";
 import { useState } from "react";
 import ClientSidebar from "@/components/ClientSidebar";
 import { Button } from "@/components/ui/button";
@@ -74,6 +74,11 @@ export default function ClientDashboard() {
   
   // State for expanded conversations
   const [expandedConversations, setExpandedConversations] = useState<Set<string>>(new Set());
+  
+  // State for human takeover
+  const [humanTakeoverConversations, setHumanTakeoverConversations] = useState<Set<number>>(new Set());
+  const [messageInputs, setMessageInputs] = useState<Record<number, string>>({});
+  const [sendingMessages, setSendingMessages] = useState<Set<number>>(new Set());
 
   // Toggle conversation expansion
   const toggleConversation = (conversationId: string) => {
@@ -233,6 +238,131 @@ export default function ClientDashboard() {
         title: "❌ Error al eliminar",
         description: "No se pudo eliminar el mensaje. Inténtalo de nuevo.",
         variant: "destructive",
+      });
+    }
+  };
+
+  // Function to take control of conversation
+  const takeControlOfConversation = async (conversationId: number) => {
+    try {
+      const response = await fetch(`/api/conversations/${conversationId}/takeover`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          agentId: 1, // Current agent ID
+          agentName: 'Cliente Support'
+        }),
+      });
+
+      if (response.ok) {
+        setHumanTakeoverConversations(prev => new Set([...prev, conversationId]));
+        toast({
+          title: "✅ Control tomado",
+          description: "Ahora puedes responder manualmente a esta conversación",
+        });
+        await refetchConversations();
+      } else {
+        throw new Error('Failed to take control');
+      }
+    } catch (error) {
+      console.error('Error taking control:', error);
+      toast({
+        title: "❌ Error",
+        description: "No se pudo tomar control de la conversación",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Function to release conversation back to AI
+  const releaseConversation = async (conversationId: number) => {
+    try {
+      const response = await fetch(`/api/conversations/${conversationId}/release`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (response.ok) {
+        setHumanTakeoverConversations(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(conversationId);
+          return newSet;
+        });
+        setMessageInputs(prev => {
+          const newInputs = { ...prev };
+          delete newInputs[conversationId];
+          return newInputs;
+        });
+        toast({
+          title: "✅ Conversación liberada",
+          description: "El asistente AI retomará esta conversación con todo el contexto",
+        });
+        await refetchConversations();
+      } else {
+        throw new Error('Failed to release conversation');
+      }
+    } catch (error) {
+      console.error('Error releasing conversation:', error);
+      toast({
+        title: "❌ Error",
+        description: "No se pudo liberar la conversación",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Function to send human message
+  const sendHumanMessage = async (conversationId: number) => {
+    const content = messageInputs[conversationId]?.trim();
+    if (!content) return;
+
+    setSendingMessages(prev => new Set([...prev, conversationId]));
+
+    try {
+      const response = await fetch(`/api/conversations/${conversationId}/send-message`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          content,
+          sender: 'human'
+        }),
+      });
+
+      if (response.ok) {
+        // Clear the input
+        setMessageInputs(prev => ({
+          ...prev,
+          [conversationId]: ''
+        }));
+        
+        toast({
+          title: "✅ Mensaje enviado",
+          description: "Tu respuesta se ha enviado al usuario",
+        });
+        
+        // Refresh conversations to show the new message
+        await refetchConversations();
+      } else {
+        throw new Error('Failed to send message');
+      }
+    } catch (error) {
+      console.error('Error sending human message:', error);
+      toast({
+        title: "❌ Error",
+        description: "No se pudo enviar el mensaje",
+        variant: "destructive",
+      });
+    } finally {
+      setSendingMessages(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(conversationId);
+        return newSet;
       });
     }
   };
@@ -551,16 +681,49 @@ export default function ClientDashboard() {
                               }
                               <span className="font-medium">{conversation.assistantName}</span>
                               <span className={`px-2 py-1 text-xs rounded-full ${
-                                conversation.status === 'active' 
-                                  ? 'bg-green-100 text-green-800'
-                                  : 'bg-gray-100 text-gray-600'
+                                conversation.isHumanTaken
+                                  ? 'bg-orange-100 text-orange-800'
+                                  : conversation.status === 'active' 
+                                    ? 'bg-green-100 text-green-800'
+                                    : 'bg-gray-100 text-gray-600'
                               }`}>
-                                {conversation.status}
+                                {conversation.isHumanTaken ? '👤 Humano' : conversation.status}
                               </span>
                             </div>
-                            <span className="text-sm text-gray-500">
-                              {conversation.messageCount} mensajes
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-gray-500">
+                                {conversation.messageCount} mensajes
+                              </span>
+                              
+                              {/* Human Takeover Controls */}
+                              {conversation.isHumanTaken ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    releaseConversation(conversation.id);
+                                  }}
+                                  className="text-xs h-7 px-2"
+                                >
+                                  <BotOff className="h-3 w-3 mr-1" />
+                                  Liberar al AI
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    takeControlOfConversation(conversation.id);
+                                  }}
+                                  className="text-xs h-7 px-2"
+                                >
+                                  <UserCheck className="h-3 w-3 mr-1" />
+                                  Tomar Control
+                                </Button>
+                              )}
+                            </div>
                           </div>
                           <p className="text-sm text-gray-600">
                             Sesión: {conversation.sessionId}
@@ -592,11 +755,18 @@ export default function ClientDashboard() {
                                         <Bot className="h-4 w-4 text-blue-600" />
                                       </div>
                                     )}
+                                    {message.sender === 'human' && (
+                                      <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
+                                        <UserCheck className="h-4 w-4 text-orange-600" />
+                                      </div>
+                                    )}
                                     
                                     <div className={`max-w-md p-3 rounded-lg relative group ${
                                       message.sender === 'user' 
                                         ? 'bg-blue-500 text-white' 
-                                        : 'bg-white text-gray-800 border border-gray-200'
+                                        : message.sender === 'human'
+                                          ? 'bg-orange-500 text-white'
+                                          : 'bg-white text-gray-800 border border-gray-200'
                                     }`}>
                                       {/* Delete button */}
                                       <button
@@ -604,11 +774,7 @@ export default function ClientDashboard() {
                                           e.stopPropagation();
                                           deleteMessage(message.id, conversation.id);
                                         }}
-                                        className={`absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity ${
-                                          message.sender === 'user' 
-                                            ? 'bg-red-500 hover:bg-red-600 text-white' 
-                                            : 'bg-red-500 hover:bg-red-600 text-white'
-                                        }`}
+                                        className={`absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-red-500 hover:bg-red-600 text-white`}
                                         title="Eliminar mensaje"
                                       >
                                         <Trash2 className="h-3 w-3" />
@@ -621,7 +787,9 @@ export default function ClientDashboard() {
                                         <div className={`text-xs mt-1 ${
                                           message.sender === 'user' 
                                             ? 'text-blue-100' 
-                                            : 'text-gray-500'
+                                            : message.sender === 'human'
+                                              ? 'text-orange-100'
+                                              : 'text-gray-500'
                                         }`}>
                                           {new Date(message.timestamp).toLocaleTimeString()}
                                         </div>
@@ -642,6 +810,51 @@ export default function ClientDashboard() {
                                 </div>
                               )}
                             </div>
+                            
+                            {/* Human Chat Interface */}
+                            {isExpanded && conversation.isHumanTaken && (
+                              <div className="border-t border-orange-200 bg-orange-50 p-4">
+                                <div className="flex items-center gap-2 mb-3">
+                                  <UserCheck className="h-4 w-4 text-orange-600" />
+                                  <span className="text-sm font-medium text-orange-800">
+                                    Modo de Control Humano Activo
+                                  </span>
+                                </div>
+                                <div className="flex gap-2">
+                                  <input
+                                    type="text"
+                                    placeholder="Escribe tu respuesta..."
+                                    value={messageInputs[conversation.id] || ''}
+                                    onChange={(e) => setMessageInputs(prev => ({
+                                      ...prev,
+                                      [conversation.id]: e.target.value
+                                    }))}
+                                    onKeyPress={(e) => {
+                                      if (e.key === 'Enter' && !sendingMessages.has(conversation.id)) {
+                                        sendHumanMessage(conversation.id);
+                                      }
+                                    }}
+                                    className="flex-1 px-3 py-2 border border-orange-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                                    disabled={sendingMessages.has(conversation.id)}
+                                  />
+                                  <Button
+                                    size="sm"
+                                    onClick={() => sendHumanMessage(conversation.id)}
+                                    disabled={!messageInputs[conversation.id]?.trim() || sendingMessages.has(conversation.id)}
+                                    className="bg-orange-500 hover:bg-orange-600 text-white"
+                                  >
+                                    {sendingMessages.has(conversation.id) ? (
+                                      <RefreshCw className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                      <Send className="h-4 w-4" />
+                                    )}
+                                  </Button>
+                                </div>
+                                <p className="text-xs text-orange-600 mt-2">
+                                  💡 Tip: Los mensajes se envían en tiempo real al usuario. Cuando liberes la conversación, el AI retomará con todo el contexto.
+                                </p>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

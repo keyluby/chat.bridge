@@ -550,7 +550,21 @@ export class DatabaseStorage implements IStorage {
       .update(conversations)
       .set({
         isHumanTaken: true,
-        humanAgentId: agentId
+        humanAgentId: agentId,
+        status: 'human'
+      })
+      .where(eq(conversations.id, conversationId))
+      .returning();
+    return updatedConversation;
+  }
+
+  async releaseConversation(conversationId: number): Promise<Conversation> {
+    const [updatedConversation] = await db
+      .update(conversations)
+      .set({
+        isHumanTaken: false,
+        humanAgentId: null,
+        status: 'active'
       })
       .where(eq(conversations.id, conversationId))
       .returning();

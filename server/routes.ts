@@ -357,16 +357,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:conversationId/takeover", async (req, res) => {
     try {
       const conversationId = parseInt(req.params.conversationId);
-      const { agentName } = req.body;
+      const { agentId, agentName } = req.body;
       
-      const updatedConversation = await storage.updateConversation(conversationId, {
-        status: 'human',
-        humanAgent: agentName || 'Cliente'
-      });
+      const updatedConversation = await storage.takeControlOfConversation(conversationId, agentId || 1);
       
       res.json({ success: true, conversation: updatedConversation });
     } catch (error) {
+      console.error('Error taking over conversation:', error);
       res.status(500).json({ message: "Failed to take over conversation", error });
+    }
+  });
+
+  // Release conversation back to AI
+  app.post("/api/conversations/:conversationId/release", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.conversationId);
+      
+      const updatedConversation = await storage.releaseConversation(conversationId);
+      
+      res.json({ success: true, conversation: updatedConversation });
+    } catch (error) {
+      console.error('Error releasing conversation:', error);
+      res.status(500).json({ message: "Failed to release conversation", error });
+    }
+  });
+
+  // Send human message to conversation
+  app.post("/api/conversations/:conversationId/send-message", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.conversationId);
+      const { content, sender = 'human' } = req.body;
+      
+      // Create the human message
+      const message = await storage.createMessage({
+        conversationId,
+        content,
+        sender,
+        messageType: 'text',
+        metadata: { humanSent: true }
+      });
+
+      // Get conversation details for WebSocket notification
+      const conversation = await storage.getConversationWithMessages(conversationId);
+      
+      // Broadcast the message via WebSocket to the widget
+      if (conversation) {
+        const messageData = {
+          type: 'human_message',
+          conversationId,
+          sessionId: conversation.sessionId,
+          message: {
+            id: message.id,
+            content,
+            sender: 'human',
+            timestamp: message.timestamp
+          }
+        };
+        
+        // Broadcast to all connected clients for this session
+        wss.clients.forEach((client: any) => {
+          if (client.readyState === WebSocket.OPEN && client.sessionId === conversation.sessionId) {
+            client.send(JSON.stringify(messageData));
+          }
+        });
+      }
+      
+      res.json({ success: true, message });
+    } catch (error) {
+      console.error('Error sending human message:', error);
+      res.status(500).json({ message: "Failed to send human message", error });
     }
   });
 
@@ -399,6 +458,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error processing webhook:', error);
       res.status(500).json({ message: "Failed to process conversation webhook", error });
+    }
+  });
+
+  // Check conversation status for human takeover
+  app.get("/api/conversations/status/:sessionId", async (req, res) => {
+    try {
+      const sessionId = req.params.sessionId;
+      const conversation = await storage.getConversationBySession(sessionId);
+      
+      if (!conversation) {
+        return res.json({ isHumanTaken: false });
+      }
+      
+      res.json({ 
+        isHumanTaken: conversation.isHumanTaken || false,
+        status: conversation.status,
+        humanAgentId: conversation.humanAgentId 
+      });
+    } catch (error) {
+      console.error('Error checking conversation status:', error);
+      res.status(500).json({ message: "Failed to check conversation status", error });
     }
   });
 

@@ -4,10 +4,11 @@ import { MessageCircle, X, Send, RotateCcw, Mic, Paperclip, Image, Minus } from 
 interface Message {
   id: string;
   text: string;
-  sender: 'user' | 'bot';
+  sender: 'user' | 'bot' | 'human';
   timestamp: Date;
   isLog?: boolean;
   hasIframe?: boolean;
+  isNotification?: boolean;
 }
 
 interface Assistant {
@@ -125,6 +126,93 @@ function ChatWidget({
     scrollToBottom();
   }, [messages]);
 
+  // WebSocket connection for real-time human messages
+  useEffect(() => {
+    if (isPreview) return; // No WebSocket for preview mode
+
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    
+    try {
+      const socket = new WebSocket(wsUrl);
+      
+      socket.onopen = () => {
+        console.log('💬 WebSocket connected for real-time human messages');
+        // Identify this socket with the session
+        // First, find or create the conversation
+        fetch(`/api/conversations/status/${sessionIdRef.current}`)
+          .then(response => response.json())
+          .then(data => {
+            // Join WebSocket with proper conversation format
+            socket.send(JSON.stringify({
+              type: 'join_conversation',
+              conversationId: data.conversationId || sessionIdRef.current,
+              agencyId: 1 // Default agency ID
+            }));
+          })
+          .catch(() => {
+            // Fallback to session-based join
+            socket.send(JSON.stringify({
+              type: 'join_session',
+              sessionId: sessionIdRef.current
+            }));
+          });
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          console.log('📨 WebSocket message received:', data);
+          
+          if (data.type === 'human_message' && data.sessionId === sessionIdRef.current) {
+            // Add human message to chat
+            const humanMessage: Message = {
+              id: data.message.id.toString(),
+              text: data.message.content,
+              sender: 'human',
+              timestamp: new Date(data.message.timestamp)
+            };
+            
+            setMessages(prev => [...prev, humanMessage]);
+            console.log('👤 Human message added to chat:', humanMessage);
+          } else if (data.type === 'new_message' && data.message.sender === 'human') {
+            // Handle new human messages from the WebSocket system
+            const humanMessage: Message = {
+              id: data.message.id.toString(),
+              text: data.message.content,
+              sender: 'human',
+              timestamp: new Date(data.message.timestamp)
+            };
+            
+            setMessages(prev => [...prev, humanMessage]);
+            console.log('👤 Human message received via WebSocket:', humanMessage);
+          }
+        } catch (error) {
+          console.log('Error parsing WebSocket message:', error);
+        }
+      };
+
+      socket.onerror = (error) => {
+        console.log('WebSocket error:', error);
+      };
+
+      socket.onclose = () => {
+        console.log('💬 WebSocket disconnected');
+      };
+
+      // Store socket reference for cleanup
+      const socketRef = socket;
+      
+      return () => {
+        if (socketRef.readyState === WebSocket.OPEN) {
+          socketRef.close();
+        }
+      };
+    } catch (error) {
+      console.log('Failed to establish WebSocket connection:', error);
+    }
+  }, [isPreview]);
+
   // Cleanup buffer timeout on unmount
   useEffect(() => {
     return () => {
@@ -225,9 +313,40 @@ function ChatWidget({
     setBufferTimeout(newTimeout);
   };
 
+  // Check if conversation is under human control
+  const checkConversationStatus = async () => {
+    try {
+      const response = await fetch(`/api/conversations/status/${sessionIdRef.current}`);
+      if (response.ok) {
+        const data = await response.json();
+        return data.isHumanTaken || false;
+      }
+    } catch (error) {
+      console.log('Could not check conversation status:', error);
+    }
+    return false;
+  };
+
   // Helper function to send messages to webhook
   const sendMessageToWebhook = async (messageContent: string, messageType: string = 'text') => {
     if (!assistant.id || !assistant.n8nWebhookUrl) return;
+
+    // Check if conversation is under human control
+    const isHumanControlled = await checkConversationStatus();
+    if (isHumanControlled) {
+      console.log('🚫 Conversation is under human control, not sending to AI webhook');
+      
+      // Show message that human is responding
+      const humanNotification: Message = {
+        id: (Date.now() + 1).toString(),
+        text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
+        sender: 'bot',
+        timestamp: new Date(),
+        isNotification: true
+      };
+      setMessages(prev => [...prev, humanNotification]);
+      return;
+    }
 
     try {
       // Solo enviar conversaciones reales (no preview) al sistema interno
@@ -1180,6 +1299,29 @@ function ChatWidget({
                     style={{ backgroundColor: primaryColor }}
                   >
                     {message.text}
+                  </div>
+                </div>
+              )}
+
+              {message.sender === 'human' && (
+                <div className="flex items-start gap-3">
+                  <div 
+                    className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-medium flex-shrink-0"
+                    style={{ backgroundColor: '#F59E0B' }}
+                  >
+                    👤
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium text-gray-900 text-sm">Agente Humano</span>
+                      <div className="flex items-center gap-1">
+                        <div className="w-1.5 h-1.5 bg-orange-500 rounded-full"></div>
+                        <span className="text-xs text-gray-500">En línea</span>
+                      </div>
+                    </div>
+                    <div className="leading-relaxed text-gray-800 text-sm whitespace-pre-wrap">
+                      {message.text}
+                    </div>
                   </div>
                 </div>
               )}
