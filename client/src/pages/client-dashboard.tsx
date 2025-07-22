@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useParams } from "wouter";
 import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw, Bot, ChevronDown, ChevronRight, User } from "lucide-react";
 import { useState } from "react";
 import ClientSidebar from "@/components/ClientSidebar";
@@ -11,15 +11,18 @@ import { toast } from "@/hooks/use-toast"
 export default function ClientDashboard() {
   const [clientSession] = useSessionStorage("clientSession", null);
   const [, setLocation] = useLocation();
+  const params = useParams();
 
-  // Redirect if not logged in
+  // Get client ID from URL params (for agency view) or session (for client direct login)
+  const clientId = params?.id ? parseInt(params.id) : clientSession?.clientId;
+  const isAgencyView = !!params?.id; // If accessing via /client/:id/dashboard, it's agency view
+
+  // Only redirect to login if it's not an agency view and no client session
   useEffect(() => {
-    if (!clientSession) {
+    if (!isAgencyView && !clientSession) {
       setLocation("/client-login");
     }
-  }, [clientSession, setLocation]);
-
-  const clientId = clientSession?.clientId;
+  }, [clientSession, setLocation, isAgencyView]);
 
   // Fetch client data
   const { data: client, isLoading: clientLoading } = useQuery({

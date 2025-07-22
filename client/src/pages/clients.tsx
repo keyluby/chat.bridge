@@ -203,7 +203,7 @@ export default function ClientsPage() {
 
                     {/* Actions */}
                     <div className="flex gap-2 pt-2">
-                      <Link href={`/client/${client.id}`} className="flex-1">
+                      <Link href={`/client/${client.id}/dashboard`} className="flex-1">
                         <Button variant="outline" className="w-full bg-white bg-opacity-80 hover:bg-opacity-100">
                           Ver Dashboard
                         </Button>
