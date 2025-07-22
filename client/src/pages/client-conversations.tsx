@@ -66,6 +66,21 @@ export default function ClientConversations() {
         } else if (data.type === 'human_takeover_status') {
           // Update human takeover status
           queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+        } else if (data.type === 'human_takeover_started') {
+          // Show notification in conversation panel
+          console.log('🚨 Human takeover notification received in dashboard');
+          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+          queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
+        } else if (data.type === 'human_takeover_ended') {
+          // Show notification in conversation panel
+          console.log('🤖 AI resumed notification received in dashboard');
+          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+          queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
+        } else if (data.type === 'human_message') {
+          // Human message sent - refresh immediately
+          console.log('👤 Human message notification received in dashboard');
+          queryClient.invalidateQueries({ queryKey: ['/api/conversations', selectedConversation.id] });
+          queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
         }
       } catch (error) {
         console.error('Error parsing WebSocket message:', error);
@@ -225,12 +240,12 @@ export default function ClientConversations() {
           ...prev,
           [conversationId]: ''
         }));
-        
+
         toast({
           title: "✅ Mensaje enviado",
           description: "Tu respuesta se ha enviado al usuario",
         });
-        
+
         // Refresh conversations to show the new message
         await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
       } else {
@@ -259,7 +274,7 @@ export default function ClientConversations() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ agentName: client?.name })
       });
-      
+
       if (response.ok) {
         // Refresh conversations data
         queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
@@ -282,7 +297,7 @@ export default function ClientConversations() {
     const matchesSearch = !searchQuery || 
       conv.assistantName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       conv.sessionId?.toLowerCase().includes(searchQuery.toLowerCase());
-    
+
     // Filter by period if needed
     return matchesSearch;
   }) || [];
@@ -292,7 +307,7 @@ export default function ClientConversations() {
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
-    
+
     if (date.toDateString() === today.toDateString()) {
       return `Hoy ${date.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
     } else if (date.toDateString() === yesterday.toDateString()) {
@@ -316,9 +331,9 @@ export default function ClientConversations() {
   return (
     <div className="flex h-screen" style={{ backgroundColor }}>
       <ClientSidebar agency={agency} client={client} />
-      
+
       <div className="flex-1 flex overflow-hidden">
-        
+
         {/* Conversations List */}
         <div className="w-1/3 bg-white border-r border-gray-200 flex flex-col">
           {/* Header */}
@@ -328,7 +343,7 @@ export default function ClientConversations() {
                 Conversaciones ({filteredConversations.length})
               </h2>
             </div>
-            
+
             {/* Search */}
             <div className="relative mb-3">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
@@ -339,7 +354,7 @@ export default function ClientConversations() {
                 className="pl-10"
               />
             </div>
-            
+
             {/* Filters */}
             <div className="flex gap-2">
               <select 
@@ -357,7 +372,7 @@ export default function ClientConversations() {
               </Button>
             </div>
           </div>
-          
+
           {/* Conversation List */}
           <div className="flex-1 overflow-y-auto">
             {filteredConversations.length === 0 ? (
@@ -434,19 +449,19 @@ export default function ClientConversations() {
                         <ChevronRight className="h-4 w-4 text-gray-400" />
                       </div>
                     </div>
-                    
+
                     <div className="flex items-center text-xs text-blue-600 mb-2">
                       <MessageSquare className="h-3 w-3 mr-1" />
                       <span>Webchat</span>
                     </div>
-                    
+
                     <p className="text-sm text-gray-600 mb-2">
                       {conversation.messages && conversation.messages.length > 0 
                         ? conversation.messages[conversation.messages.length - 1]?.content || 'Sin mensajes'
                         : 'Sin mensajes'
                       }
                     </p>
-                    
+
                     <div className="flex items-center justify-between text-xs text-gray-500">
                       <span>{conversation.assistantName}</span>
                       <span>{formatDate(conversation.startedAt)}</span>
@@ -457,7 +472,7 @@ export default function ClientConversations() {
             )}
           </div>
         </div>
-        
+
         {/* Conversation Detail */}
         <div className="flex-1 flex flex-col bg-gray-50">
           {selectedConversation ? (
@@ -490,7 +505,7 @@ export default function ClientConversations() {
                     >
                       {((selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id)) ? '👤 Control Humano Activo' : selectedConversation.status === 'active' ? 'Conversación Activa' : 'Conversación Finalizada'}
                     </span>
-                    
+
                     {/* Human Takeover Controls in Detail View */}
                     {((selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id)) ? (
                       <Button
@@ -516,7 +531,7 @@ export default function ClientConversations() {
                   </div>
                 </div>
               </div>
-              
+
               {/* Messages */}
               <div className="flex-1 overflow-y-auto p-4 space-y-4">
                 {selectedConversation.messages && selectedConversation.messages.length > 0 ? (
@@ -552,7 +567,7 @@ export default function ClientConversations() {
                   </div>
                 )}
               </div>
-              
+
               {/* Chat Input - Active for Human Takeover */}
               <div className="bg-white border-t border-gray-200 p-4">
                 {(selectedConversation as any).isHumanTaken || humanTakeoverConversations.has(selectedConversation.id) ? (

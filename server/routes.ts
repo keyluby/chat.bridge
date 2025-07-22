@@ -392,13 +392,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Broadcast to all connected clients for this conversation
         const connections = activeConnections.get(conversationId);
-        if (connections) {
+        if (connections && connections.size > 0) {
           connections.forEach((client: any) => {
             if (client.readyState === WebSocket.OPEN) {
               client.send(JSON.stringify(takeoverNotification));
-              console.log('🚨 Sent human takeover notification to widget for conversation:', conversationId);
             }
           });
+          console.log('🚨 Sent human takeover notification to', connections.size, 'clients for conversation:', conversationId);
         }
       }
       
@@ -426,13 +426,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Broadcast to all connected clients for this conversation
         const connections = activeConnections.get(conversationId);
-        if (connections) {
+        if (connections && connections.size > 0) {
           connections.forEach((client: any) => {
             if (client.readyState === WebSocket.OPEN) {
               client.send(JSON.stringify(releaseNotification));
-              console.log('🤖 Sent AI resumed notification to widget for conversation:', conversationId);
             }
           });
+          console.log('🤖 Sent AI resumed notification to', connections.size, 'clients for conversation:', conversationId);
         }
       }
       
@@ -461,10 +461,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get conversation details for WebSocket notification
       const conversation = await storage.getConversationWithMessages(conversationId);
       
-      // Broadcast the message via WebSocket to the widget
+      // Broadcast the message via WebSocket to the widget and dashboard
       if (conversation) {
         const messageData = {
-          type: 'human_message',
+          type: 'new_message',
           conversationId,
           sessionId: conversation.sessionId,
           message: {
@@ -477,13 +477,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Broadcast to all connected clients for this conversation
         const connections = activeConnections.get(conversationId);
-        if (connections) {
+        if (connections && connections.size > 0) {
           connections.forEach((client: any) => {
             if (client.readyState === WebSocket.OPEN) {
               client.send(JSON.stringify(messageData));
-              console.log('💬 Sent human message to widget for conversation:', conversationId);
             }
           });
+          console.log('💬 Sent human message to', connections.size, 'clients for conversation:', conversationId);
         }
       }
       

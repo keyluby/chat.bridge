@@ -277,7 +277,12 @@ function ChatWidget({
                   timestamp: new Date(data.message.timestamp)
                 };
                 
-                setMessages(prev => [...prev, humanMessage]);
+                setMessages(prev => {
+                  // Evitar duplicados
+                  const exists = prev.some(msg => msg.id === humanMessage.id);
+                  if (exists) return prev;
+                  return [...prev, humanMessage];
+                });
                 console.log('👤 Human message added to widget:', humanMessage);
               } else if (data.message.sender === 'ai') {
                 const aiMessage: Message = {
@@ -287,31 +292,56 @@ function ChatWidget({
                   timestamp: new Date(data.message.timestamp)
                 };
                 
-                setMessages(prev => [...prev, aiMessage]);
+                setMessages(prev => {
+                  // Evitar duplicados
+                  const exists = prev.some(msg => msg.id === aiMessage.id);
+                  if (exists) return prev;
+                  return [...prev, aiMessage];
+                });
                 console.log('🤖 AI message added to widget:', aiMessage);
               }
             } else if (data.type === 'human_takeover_started') {
-              // Show notification that human agent has taken control
+              // Show notification that human agent has taken control (solo una vez)
               console.log('🚨 Human takeover started');
-              const humanNotification: Message = {
-                id: Date.now().toString(),
-                text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
-                sender: 'bot',
-                timestamp: new Date(),
-                isNotification: true
-              };
-              setMessages(prev => [...prev, humanNotification]);
+              setMessages(prev => {
+                // Verificar si ya existe una notificación similar reciente
+                const recentNotification = prev.some(msg => 
+                  msg.isNotification && 
+                  msg.text.includes('agente humano se ha hecho cargo') &&
+                  (Date.now() - new Date(msg.timestamp).getTime()) < 5000 // 5 segundos
+                );
+                if (recentNotification) return prev;
+                
+                const humanNotification: Message = {
+                  id: `takeover_${Date.now()}`,
+                  text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
+                  sender: 'bot',
+                  timestamp: new Date(),
+                  isNotification: true
+                };
+                return [...prev, humanNotification];
+              });
             } else if (data.type === 'human_takeover_ended') {
-              // Show notification that AI has resumed control
+              // Show notification that AI has resumed control (solo una vez)
               console.log('🤖 Human takeover ended');
-              const aiResumedNotification: Message = {
-                id: Date.now().toString(),
-                text: '🤖 El asistente AI ha retomado la conversación. ¡Estoy aquí para ayudarte!',
-                sender: 'bot',
-                timestamp: new Date(),
-                isNotification: true
-              };
-              setMessages(prev => [...prev, aiResumedNotification]);
+              setMessages(prev => {
+                // Verificar si ya existe una notificación similar reciente
+                const recentNotification = prev.some(msg => 
+                  msg.isNotification && 
+                  msg.text.includes('asistente AI ha retomado') &&
+                  (Date.now() - new Date(msg.timestamp).getTime()) < 5000 // 5 segundos
+                );
+                if (recentNotification) return prev;
+                
+                const aiResumedNotification: Message = {
+                  id: `resumed_${Date.now()}`,
+                  text: '🤖 El asistente AI ha retomado la conversación. ¡Estoy aquí para ayudarte!',
+                  sender: 'bot',
+                  timestamp: new Date(),
+                  isNotification: true
+                };
+                return [...prev, aiResumedNotification];
+              });
             }
           } catch (error) {
             console.log('Error parsing WebSocket message:', error);
