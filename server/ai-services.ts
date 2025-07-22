@@ -32,7 +32,7 @@ export async function analyzeImage(imageBuffer: Buffer, mimeType: string): Promi
   try {
     // Convert buffer to base64
     const base64Image = imageBuffer.toString('base64');
-    
+
     const response = await openai.chat.completions.create({
       model: "gpt-4o", // the newest OpenAI model is "gpt-4o"
       messages: [
@@ -63,7 +63,7 @@ export async function analyzeImage(imageBuffer: Buffer, mimeType: string): Promi
     });
 
     const result = JSON.parse(response.choices[0].message.content || '{}');
-    
+
     return {
       description: result.description || 'No description available',
       objects: result.objects || [],
@@ -86,22 +86,22 @@ export async function transcribeAudio(audioBuffer: Buffer, originalName: string)
     if (!fs.existsSync(tempDir)) {
       fs.mkdirSync(tempDir, { recursive: true });
     }
-    
+
     const tempFilePath = path.join(tempDir, `audio_${Date.now()}_${originalName}`);
     fs.writeFileSync(tempFilePath, audioBuffer);
-    
+
     const audioReadStream = fs.createReadStream(tempFilePath);
-    
+
     const transcription = await openai.audio.transcriptions.create({
       file: audioReadStream,
       model: "whisper-1",
       response_format: "json",
       language: "es" // Default to Spanish, but Whisper auto-detects
     });
-    
+
     // Clean up temporary file
     fs.unlinkSync(tempFilePath);
-    
+
     return {
       text: transcription.text,
       duration: 0, // Duration not available in current API response
@@ -161,6 +161,15 @@ export async function splitResponseIntoHumanMessages(
   maxMessages: number = 4
 ): Promise<HumanizedResponse> {
   try {
+    // Check if the response contains iframes
+    const hasIframes = response.includes('<iframe');
+
+    console.log('📋 Splitting response:', {
+      length: response.length,
+      hasIframes,
+      maxMessages
+    });
+
     const response_completion = await openai.chat.completions.create({
       model: "gpt-4o", // the newest OpenAI model is "gpt-4o"
       messages: [
@@ -175,6 +184,9 @@ Reglas importantes:
 4. Los mensajes deben sonar como una conversación humana real
 5. Si la respuesta es corta (1-2 oraciones), devuelve solo 1 mensaje
 6. Conserva todo el contenido original, no omitas información
+7. IMPORTANTE: Si hay contenido <iframe>, manténlo completo e intacto en uno de los mensajes
+8. NO modifiques ni dividas el contenido de los tags <iframe>
+9. Preserva todo el HTML tal como está
 
 Responde SOLO con un JSON en este formato:
 {
@@ -184,17 +196,23 @@ Responde SOLO con un JSON en este formato:
         },
         {
           role: "user",
-          content: `Divide esta respuesta en mensajes más humanos y naturales:
+          content: `Divide esta respuesta en mensajes más humanos y naturales (preservando todo el contenido HTML intacto):
 
 "${response}"`
         }
       ],
-      max_tokens: 800,
-      response_format: { type: "json_object" },
+      max_tokens: 1200,
+      response_format: { type: "json_object" }
     });
 
     const result = JSON.parse(response_completion.choices[0].message.content || '{}');
-    
+
+    console.log('✅ Successfully split response:', {
+      originalLength: response.length,
+      splitMessages: result.messages?.length || 0,
+      preservedIframes: result.messages?.some((msg: string) => msg.includes('<iframe')) || false
+    });
+
     return {
       messages: result.messages || [response], // Fallback to original if parsing fails
       totalMessages: result.totalMessages || 1
@@ -202,6 +220,7 @@ Responde SOLO con un JSON en este formato:
   } catch (error) {
     console.error('Error splitting response into human messages:', error);
     // Fallback: return original message as single message
+    console.log('🔄 Fallback: returning original message intact');
     return {
       messages: [response],
       totalMessages: 1

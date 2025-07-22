@@ -324,6 +324,22 @@ function ChatWidget({
           shouldUseHumanized: config.enableHumanizedResponses && botMessage && botMessage.length > 100
         });
 
+        // Enviar respuesta del AI al sistema interno (solo conversaciones reales)
+        if (!isPreview && botMessage) {
+          await fetch('/api/webhook/conversation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              assistantId: assistant.id,
+              sessionId: sessionIdRef.current,
+              userId: `user_${sessionIdRef.current}`,
+              message: botMessage,
+              sender: 'ai',
+              messageType: 'text'
+            })
+          }).catch(err => console.log('Error sending AI response to internal system:', err));
+        }
+
         // Check if humanized responses are enabled and the message is long enough to split
         if (config.enableHumanizedResponses && botMessage && botMessage.length > 100) {
           console.log('✨ Using humanized responses');
@@ -331,28 +347,14 @@ function ChatWidget({
           sendHumanizedResponse(botMessage);
         } else {
           console.log('📝 Using single message response');
-          // Enviar respuesta del AI al sistema interno (solo conversaciones reales)
-          if (!isPreview && botMessage) {
-            await fetch('/api/webhook/conversation', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                assistantId: assistant.id,
-                sessionId: sessionIdRef.current,
-                userId: `user_${sessionIdRef.current}`,
-                message: botMessage,
-                sender: 'ai',
-                messageType: 'text'
-              })
-            }).catch(err => console.log('Error sending AI response to internal system:', err));
-          }
           
           // Send as single message
           const botResponse: Message = {
             id: (Date.now() + 1).toString(),
             text: botMessage || 'Respuesta recibida del webhook',
             sender: 'bot',
-            timestamp: new Date()
+            timestamp: new Date(),
+            hasIframe: botMessage ? botMessage.includes('<iframe') : false
           };
           setMessages(prev => [...prev, botResponse]);
         }
@@ -500,6 +502,8 @@ function ChatWidget({
         const { messages } = data;
         const delayMs = (config.responseDelaySeconds || 2) * 1000;
         
+        console.log('✨ Split into messages:', messages.length);
+        
         // Send each message with a delay and typing indicator
         for (let i = 0; i < messages.length; i++) {
           // Show typing indicator before each message (except the first one)
@@ -513,41 +517,30 @@ function ChatWidget({
           setTimeout(async () => {
             setIsTyping(false); // Hide typing indicator
             
+            const messageContent = messages[i];
             const botResponse: Message = {
               id: `${Date.now()}_${i}`,
-              text: messages[i],
+              text: messageContent,
               sender: 'bot',
-              timestamp: new Date()
+              timestamp: new Date(),
+              hasIframe: messageContent ? messageContent.includes('<iframe') : false
             };
+            
+            console.log(`📨 Humanized message ${i + 1}/${messages.length}:`, {
+              content: messageContent.substring(0, 100) + '...',
+              hasIframe: botResponse.hasIframe
+            });
             
             setMessages(prev => [...prev, botResponse]);
             
-            // Save AI message to database
-            try {
-              await fetch(`/api/messages`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                  assistantId: assistant.id,
-                  sessionId: sessionId,
-                  content: messages[i],
-                  sender: 'ai',
-                  messageType: 'text'
-                })
-              });
-            } catch (error) {
-              console.error('Error saving AI message to database:', error);
-            }
-            
             // Add preview log if enabled
             if (isPreview) {
-              console.log(`Humanized message ${i + 1}/${messages.length}:`, messages[i]);
+              console.log(`Humanized message ${i + 1}/${messages.length}:`, messageContent);
             }
           }, i * delayMs);
         }
       } else {
+        console.error('Failed to split response, status:', response.status);
         throw new Error('Failed to split response');
       }
     } catch (error) {
@@ -559,28 +552,10 @@ function ChatWidget({
         id: (Date.now() + 1).toString(),
         text: botMessage || 'Respuesta recibida del webhook',
         sender: 'bot',
-        timestamp: new Date()
+        timestamp: new Date(),
+        hasIframe: botMessage ? botMessage.includes('<iframe') : false
       };
       setMessages(prev => [...prev, botResponse]);
-      
-      // Save fallback AI message to database
-      try {
-        await fetch(`/api/messages`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            assistantId: assistant.id,
-            sessionId: sessionId,
-            content: botMessage || 'Respuesta recibida del webhook',
-            sender: 'ai',
-            messageType: 'text'
-          })
-        });
-      } catch (error) {
-        console.error('Error saving fallback AI message to database:', error);
-      }
     }
   };
 
