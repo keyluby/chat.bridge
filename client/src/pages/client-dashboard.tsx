@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { useEffect } from "react";
 import { useLocation, useParams } from "wouter";
-import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw, Bot, ChevronDown, ChevronRight, User } from "lucide-react";
+import { BarChart3, MessageCircle, Users, TrendingUp, Clock, RefreshCw, Bot, ChevronDown, ChevronRight, User, Trash2 } from "lucide-react";
 import { useState } from "react";
 import ClientSidebar from "@/components/ClientSidebar";
 import { Button } from "@/components/ui/button";
@@ -86,18 +86,152 @@ export default function ClientDashboard() {
     setExpandedConversations(newExpanded);
   };
 
-  // Helper function to format message content
+  // Helper function to format message content with iframe support
   const formatMessageContent = (content: string) => {
     if (!content) return 'Sin contenido';
     
-    // Split by line breaks and filter empty lines
-    const lines = content.split('\n').filter(line => line.trim());
+    // Detect iframe tags in the message
+    const iframeRegex = /<iframe[^>]*>.*?<\/iframe>/gi;
+    const iframes = content.match(iframeRegex);
     
-    return lines.map((line, index) => (
-      <div key={index} className="mb-1">
-        {line.trim()}
-      </div>
-    ));
+    if (!iframes) {
+      // No iframes found, return normal text with line breaks
+      const lines = content.split('\n').filter(line => line.trim());
+      return lines.map((line, index) => (
+        <div key={index} className="mb-1 leading-relaxed">
+          {line.trim()}
+        </div>
+      ));
+    }
+    
+    // Split content by iframes and render them
+    const parts = content.split(iframeRegex);
+    const result = [];
+    
+    for (let i = 0; i < parts.length; i++) {
+      // Add text part if it exists
+      if (parts[i] && parts[i].trim()) {
+        const lines = parts[i].split('\n').filter(line => line.trim());
+        result.push(
+          <div key={`text-${i}`} className="mb-2">
+            {lines.map((line, lineIndex) => (
+              <div key={lineIndex} className="mb-1 leading-relaxed">
+                {line.trim()}
+              </div>
+            ))}
+          </div>
+        );
+      }
+      
+      // Add iframe if it exists
+      if (i < iframes.length) {
+        const iframeHtml = iframes[i];
+        
+        // Extract iframe attributes for security
+        const srcMatch = iframeHtml.match(/src=['"]([^'"]*)['"]/i);
+        const widthMatch = iframeHtml.match(/width=['"]([^'"]*)['"]/i);
+        const heightMatch = iframeHtml.match(/height=['"]([^'"]*)['"]/i);
+        
+        if (srcMatch) {
+          const src = srcMatch[1];
+          const width = widthMatch ? widthMatch[1] : '100%';
+          const height = heightMatch ? heightMatch[1] : '250';
+          
+          // Security check: only allow trusted domains
+          const allowedDomains = [
+            'youtube.com', 'www.youtube.com', 'youtu.be',
+            'vimeo.com', 'player.vimeo.com',
+            'codepen.io', 'codesandbox.io', 'stackblitz.com',
+            'replit.com', 'docs.google.com', 'forms.gle',
+            'calendly.com', 'drive.google.com', 'loom.com',
+            'figma.com', 'miro.com', 'canva.com'
+          ];
+          
+          try {
+            const url = new URL(src);
+            const isAllowed = allowedDomains.some(domain => 
+              url.hostname === domain || url.hostname.endsWith('.' + domain)
+            );
+            
+            if (isAllowed) {
+              result.push(
+                <div key={`iframe-${i}`} className="my-3">
+                  <iframe
+                    src={src}
+                    width={width}
+                    height={height}
+                    frameBorder="0"
+                    allowFullScreen
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    className="rounded-lg border border-gray-200 w-full max-w-full"
+                    style={{ maxWidth: '100%', height: height + 'px' }}
+                    title={`Contenido embebido ${i + 1}`}
+                  />
+                </div>
+              );
+            } else {
+              result.push(
+                <div key={`iframe-warning-${i}`} className="my-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                  <p className="text-yellow-800 text-sm">
+                    🔒 Contenido embebido bloqueado por seguridad. Dominio no permitido: {url.hostname}
+                  </p>
+                  <details className="mt-2">
+                    <summary className="text-xs text-yellow-600 cursor-pointer">Ver código iframe</summary>
+                    <pre className="text-xs text-gray-600 mt-1 bg-gray-50 p-2 rounded overflow-x-auto">
+                      {iframeHtml}
+                    </pre>
+                  </details>
+                </div>
+              );
+            }
+          } catch (error) {
+            console.error('Error parsing iframe URL:', error);
+            result.push(
+              <div key={`iframe-error-${i}`} className="my-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+                <p className="text-red-800 text-sm">
+                  ❌ Error al procesar iframe: URL inválida
+                </p>
+                <details className="mt-2">
+                  <summary className="text-xs text-red-600 cursor-pointer">Ver código iframe</summary>
+                  <pre className="text-xs text-gray-600 mt-1 bg-gray-50 p-2 rounded overflow-x-auto">
+                    {iframeHtml}
+                  </pre>
+                </details>
+              </div>
+            );
+          }
+        }
+      }
+    }
+    
+    return <div>{result}</div>;
+  };
+
+  // Function to delete a message
+  const deleteMessage = async (messageId: number, conversationId: number) => {
+    try {
+      const response = await fetch(`/api/messages/${messageId}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        toast({
+          title: "✅ Mensaje eliminado",
+          description: "El mensaje ha sido eliminado correctamente",
+        });
+        // Refresh conversations to reflect the deletion
+        await refetchConversations();
+      } else {
+        throw new Error('Failed to delete message');
+      }
+    } catch (error) {
+      console.error('Error deleting message:', error);
+      toast({
+        title: "❌ Error al eliminar",
+        description: "No se pudo eliminar el mensaje. Inténtalo de nuevo.",
+        variant: "destructive",
+      });
+    }
   };
 
   const syncN8NConversations = async () => {
@@ -451,11 +585,27 @@ export default function ClientDashboard() {
                                       </div>
                                     )}
                                     
-                                    <div className={`max-w-md p-3 rounded-lg ${
+                                    <div className={`max-w-md p-3 rounded-lg relative group ${
                                       message.sender === 'user' 
                                         ? 'bg-blue-500 text-white' 
                                         : 'bg-white text-gray-800 border border-gray-200'
                                     }`}>
+                                      {/* Delete button */}
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          deleteMessage(message.id, conversation.id);
+                                        }}
+                                        className={`absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity ${
+                                          message.sender === 'user' 
+                                            ? 'bg-red-500 hover:bg-red-600 text-white' 
+                                            : 'bg-red-500 hover:bg-red-600 text-white'
+                                        }`}
+                                        title="Eliminar mensaje"
+                                      >
+                                        <Trash2 className="h-3 w-3" />
+                                      </button>
+                                      
                                       <div className="text-sm">
                                         {formatMessageContent(message.content)}
                                       </div>

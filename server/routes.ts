@@ -402,6 +402,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete message endpoint
+  app.delete("/api/messages/:messageId", async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.messageId);
+      
+      // Delete the message
+      await storage.deleteMessage(messageId);
+      
+      res.json({ success: true, message: "Message deleted successfully" });
+    } catch (error) {
+      console.error('Error deleting message:', error);
+      res.status(500).json({ message: "Failed to delete message", error });
+    }
+  });
+
   // Get single assistant
   app.get('/api/assistants/:id', async (req, res) => {
     try {

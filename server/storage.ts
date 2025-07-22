@@ -574,6 +574,12 @@ export class DatabaseStorage implements IStorage {
       .orderBy(messages.timestamp);
   }
 
+  async deleteMessage(messageId: number): Promise<void> {
+    await db
+      .delete(messages)
+      .where(eq(messages.id, messageId));
+  }
+
   async getAllConversations(): Promise<Conversation[]> {
     return await db
       .select()
