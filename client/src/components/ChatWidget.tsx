@@ -324,22 +324,6 @@ function ChatWidget({
           shouldUseHumanized: config.enableHumanizedResponses && botMessage && botMessage.length > 100
         });
 
-        // Enviar respuesta del AI al sistema interno (solo conversaciones reales)
-        if (!isPreview && botMessage) {
-          await fetch('/api/webhook/conversation', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              assistantId: assistant.id,
-              sessionId: sessionIdRef.current,
-              userId: `user_${sessionIdRef.current}`,
-              message: botMessage,
-              sender: 'ai',
-              messageType: 'text'
-            })
-          }).catch(err => console.log('Error sending AI response to internal system:', err));
-        }
-
         // Check if humanized responses are enabled and the message is long enough to split
         if (config.enableHumanizedResponses && botMessage && botMessage.length > 100) {
           console.log('✨ Using humanized responses');
@@ -347,6 +331,22 @@ function ChatWidget({
           sendHumanizedResponse(botMessage);
         } else {
           console.log('📝 Using single message response');
+          
+          // Save single AI response to database (only for real conversations)
+          if (!isPreview && botMessage) {
+            await fetch('/api/webhook/conversation', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                assistantId: assistant.id,
+                sessionId: sessionIdRef.current,
+                userId: `user_${sessionIdRef.current}`,
+                message: botMessage,
+                sender: 'ai',
+                messageType: 'text'
+              })
+            }).catch(err => console.log('Error sending AI response to internal system:', err));
+          }
           
           // Send as single message
           const botResponse: Message = {
@@ -560,6 +560,28 @@ function ChatWidget({
             });
             
             setMessages(prev => [...prev, botResponse]);
+            
+            // CRITICAL: Save each humanized message to database (only for real conversations)
+            if (!isPreview && messageContent) {
+              await fetch('/api/webhook/conversation', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  assistantId: assistant.id,
+                  sessionId: sessionIdRef.current,
+                  userId: `user_${sessionIdRef.current}`,
+                  message: messageContent,
+                  sender: 'ai',
+                  messageType: 'text',
+                  metadata: {
+                    humanized: true,
+                    partNumber: i + 1,
+                    totalParts: messages.length,
+                    originalMessage: i === 0 ? botMessage : undefined
+                  }
+                })
+              }).catch(err => console.log(`Error saving humanized message ${i + 1} to database:`, err));
+            }
             
             // Add preview log if enabled
             if (isPreview) {
