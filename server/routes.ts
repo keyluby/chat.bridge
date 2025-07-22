@@ -39,11 +39,11 @@ function extractWorkflowIdFromWebhook(webhookUrl: string): string | null {
     const url = new URL(webhookUrl);
     const pathParts = url.pathname.split('/');
     const webhookIndex = pathParts.findIndex(part => part === 'webhook');
-    
+
     if (webhookIndex !== -1 && pathParts[webhookIndex + 1]) {
       return pathParts[webhookIndex + 1];
     }
-    
+
     return null;
   } catch (error) {
     console.error('Error extracting workflow ID from webhook URL:', error);
@@ -127,19 +127,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
             activeConnections.set(message.conversationId, new Set());
           }
           activeConnections.get(message.conversationId)?.add(ws);
-          
+
           console.log(`📡 ${(ws as any).clientType} connected to conversation ${message.conversationId}`);
         } else if (message.type === 'join_client') {
           // Join all conversations for a client (dashboard connection)
           ws.clientId = message.clientId;
           (ws as any).clientType = message.clientType || 'dashboard';
-          
+
           console.log(`📡 ${(ws as any).clientType} connected for client ${message.clientId}`);
         } else if (message.type === 'join_session') {
           // Handle widget connections that only have sessionId
           ws.sessionId = message.sessionId;
           (ws as any).clientType = 'widget';
-          
+
           // Try to find existing conversation for this session
           try {
             const conversations = await storage.getAllConversations();
@@ -198,7 +198,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   function broadcastToConversation(conversationId: number, data: any, targetClientType?: string) {
     console.log(`🔊 Broadcasting to conversation ${conversationId}:`, data.type, targetClientType || 'all');
-    
+
     // Broadcast to specific conversation connections
     const connections = activeConnections.get(conversationId);
     if (connections) {
@@ -235,9 +235,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const agencyId = parseInt(req.params.id);
       const updates = req.body;
-      
+
       console.log('Updating agency:', agencyId, 'with data:', updates);
-      
+
       // Update agency in database
       const [updatedAgency] = await db
         .update(agencies)
@@ -247,11 +247,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
         .where(eq(agencies.id, agencyId))
         .returning();
-      
+
       if (!updatedAgency) {
         return res.status(404).json({ message: "Agency not found" });
       }
-      
+
       res.json(updatedAgency);
     } catch (error) {
       console.error('Error updating agency:', error);
@@ -412,16 +412,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const conversationId = parseInt(req.params.conversationId);
       const { agentId, agentName } = req.body;
-      
+
       // Check if conversation is already under human control
       const currentConversation = await storage.getConversationWithMessages(conversationId);
       if (currentConversation?.isHumanTaken) {
         console.log('⚠️ Conversation already under human control, skipping takeover notification');
         return res.json({ success: true, conversation: currentConversation, message: 'Already under human control' });
       }
-      
+
       const updatedConversation = await storage.takeControlOfConversation(conversationId, agentId || 1);
-      
+
       // Send WebSocket notification to widget about human takeover (only if not already taken)
       if (updatedConversation && !currentConversation?.isHumanTaken) {
         const takeoverNotification = {
@@ -431,7 +431,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           agentName: agentName || 'Support Agent',
           timestamp: Date.now()
         };
-        
+
         // Broadcast only to widget connections (not dashboard)
         const connections = activeConnections.get(conversationId);
         if (connections && connections.size > 0) {
@@ -445,7 +445,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log('🚨 Sent human takeover notification to', widgetClients, 'widget clients for conversation:', conversationId);
         }
       }
-      
+
       res.json({ success: true, conversation: updatedConversation });
     } catch (error) {
       console.error('Error taking over conversation:', error);
@@ -457,9 +457,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/conversations/:conversationId/release", async (req, res) => {
     try {
       const conversationId = parseInt(req.params.conversationId);
-      
+
       const updatedConversation = await storage.releaseConversation(conversationId);
-      
+
       // Send WebSocket notification to widget about AI resuming control
       if (updatedConversation) {
         const releaseNotification = {
@@ -467,7 +467,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationId,
           sessionId: updatedConversation.sessionId
         };
-        
+
         // Broadcast only to widget connections (not dashboard)
         const connections = activeConnections.get(conversationId);
         if (connections && connections.size > 0) {
@@ -481,7 +481,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log('🤖 Sent AI resumed notification to', widgetClients, 'widget clients for conversation:', conversationId);
         }
       }
-      
+
       res.json({ success: true, conversation: updatedConversation });
     } catch (error) {
       console.error('Error releasing conversation:', error);
@@ -494,11 +494,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const conversationId = parseInt(req.params.conversationId);
       const conversation = await storage.getConversationWithMessages(conversationId);
-      
+
       if (!conversation) {
         return res.status(404).json({ message: "Conversation not found" });
       }
-      
+
       res.json(conversation);
     } catch (error) {
       console.error('Error fetching conversation:', error);
@@ -511,7 +511,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const conversationId = parseInt(req.params.conversationId);
       const { content, sender = 'human' } = req.body;
-      
+
       // Create the human message
       const message = await storage.createMessage({
         conversationId,
@@ -523,7 +523,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Get conversation details for WebSocket notification
       const conversation = await storage.getConversationWithMessages(conversationId);
-      
+
       // Broadcast the message via WebSocket to the widget and dashboard
       if (conversation) {
         const messageData = {
@@ -537,7 +537,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             timestamp: message.timestamp
           }
         };
-        
+
         // Broadcast to all connected clients for this conversation
         const connections = activeConnections.get(conversationId);
         if (connections && connections.size > 0) {
@@ -549,7 +549,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log('💬 Sent human message to', connections.size, 'clients for conversation:', conversationId);
         }
       }
-      
+
       res.json({ success: true, message });
     } catch (error) {
       console.error('Error sending human message:', error);
@@ -561,7 +561,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/webhook/conversation", async (req, res) => {
     try {
       const { assistantId, sessionId, userId, message, sender, messageType = 'text' } = req.body;
-      
+
       // Find or create conversation
       let conversation = await storage.getConversationBySessionId(assistantId, sessionId);
       if (!conversation) {
@@ -572,10 +572,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           status: 'active'
         });
       }
-      
+
       // Check if conversation is under human control
       const isHumanControlled = conversation.isHumanTaken;
-      
+
       // Create message
       const newMessage = await storage.createMessage({
         conversationId: conversation.id,
@@ -584,7 +584,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         messageType,
         metadata: req.body.metadata || {}
       });
-      
+
       // IMPORTANT: Always broadcast user messages immediately to dashboard
       if (sender === 'user') {
         console.log(`💬 Broadcasting user message for conversation ${conversation.id} (Human control: ${isHumanControlled})`);
@@ -600,13 +600,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
       }
-      
+
       // If under human control, don't send to N8N - let human handle it
       if (isHumanControlled) {
         console.log(`🎯 Message saved for human-controlled conversation ${conversation.id}`);
         return res.json({ success: true, conversationId: conversation.id, humanControlled: true });
       }
-      
+
       // If not under human control, continue with AI processing WITH widget configuration
       const assistant = await storage.getAssistant(assistantId);
       if (assistant && assistant.n8nWebhookUrl) {
@@ -622,88 +622,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
             responseDelaySeconds,
             maxResponseMessages
           });
-          
-          // Send to N8N webhook
+
+          const headers: HeadersInit = {
+            'Content-Type': 'application/json'
+          };
+
+          if (assistant.n8nWebhookSecret) {
+            headers['Authorization'] = `Bearer ${assistant.n8nWebhookSecret}`;
+          }
+
           const n8nResponse = await fetch(assistant.n8nWebhookUrl, {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
+            headers,
             body: JSON.stringify({
               message,
               sessionId,
-              assistantId: assistantId,
-              conversationId: conversation.id
+              timestamp: new Date().toISOString(),
+              type: "conversation",
+              sender: "user"
             })
           });
 
           if (n8nResponse.ok) {
-            const responseData = await n8nResponse.text();
+            const responseText = await n8nResponse.text();
+            let responseData;
 
-            // Apply humanized responses ONLY if enabled and response is very long
-            if (enableHumanizedResponses && responseData && responseData.length > 500) {
-              console.log(`🎭 Applying humanized responses for conversation ${conversation.id}`);
-              
-              // Split response into human-like messages
-              const humanizedResult = await splitResponseIntoHumanMessages(responseData, maxResponseMessages);
-              
-              // Send each message with delay
-              for (let i = 0; i < humanizedResult.messages.length; i++) {
-                const messageContent = humanizedResult.messages[i];
-                const delay = i * responseDelaySeconds * 1000; // Convert to milliseconds
-                
-                setTimeout(async () => {
-                  try {
-                    const aiMessage = await storage.createMessage({
-                      conversationId: conversation.id,
-                      content: messageContent,
-                      sender: 'ai',
-                      messageType: 'text'
-                    });
-
-                    // Broadcast each humanized message
-                    broadcastToConversation(conversation.id, {
-                      type: 'new_message',
-                      conversationId: conversation.id,
-                      sessionId: conversation.sessionId,
-                      message: {
-                        id: aiMessage.id,
-                        content: messageContent,
-                        sender: 'ai',
-                        timestamp: aiMessage.timestamp
-                      }
-                    });
-                    
-                    console.log(`📤 Sent humanized message ${i + 1}/${humanizedResult.messages.length} for conversation ${conversation.id}`);
-                  } catch (error) {
-                    console.error(`❌ Error sending humanized message ${i + 1}:`, error);
-                  }
-                }, delay);
-              }
-            } else {
-              // Send single AI response (no humanization)
-              console.log(`📤 Sending single AI response for conversation ${conversation.id}`);
-              
-              const aiMessage = await storage.createMessage({
-                conversationId: conversation.id,
-                content: responseData || 'Recibí tu mensaje, déjame procesarlo.',
-                sender: 'ai',
-                messageType: 'text'
-              });
-
-              // Broadcast AI response to connected clients
-              broadcastToConversation(conversation.id, {
-                type: 'new_message',
-                conversationId: conversation.id,
-                sessionId: conversation.sessionId,
-                message: {
-                  id: aiMessage.id,
-                  content: responseData || 'Recibí tu mensaje, déjame procesarlo.',
-                  sender: 'ai',
-                  timestamp: aiMessage.timestamp
-                }
-              });
+            try {
+              responseData = JSON.parse(responseText);
+            } catch {
+              responseData = responseText;
             }
+
+            // Extract the actual message content
+            let botMessage = '';
+            if (typeof responseData === 'string') {
+              botMessage = responseData;
+            } else if (Array.isArray(responseData) && responseData.length > 0) {
+              if (responseData[0].output) {
+                botMessage = responseData[0].output;
+              } else if (responseData[0].message) {
+                botMessage = responseData[0].message;
+              } else {
+                botMessage = JSON.stringify(responseData[0], null, 2);
+              }
+            } else if (responseData && responseData.output) {
+              botMessage = responseData.output;
+            } else if (responseData && responseData.message) {
+              botMessage = responseData.message;
+            } else {
+              botMessage = JSON.stringify(responseData, null, 2);
+            }
+
+            console.log(`📤 Sending single AI response for conversation ${conversation.id}`);
+
+            // Always send as single message - humanization happens in widget if enabled
+            const aiMessage = await storage.createMessage({
+              conversationId: conversation.id,
+              content: botMessage,
+              sender: 'ai',
+              messageType: 'text'
+            });
+
+            // Broadcast AI response to connected clients
+            broadcastToConversation(conversation.id, {
+              type: 'new_message',
+              conversationId: conversation.id,
+              sessionId: conversation.sessionId,
+              message: {
+                id: aiMessage.id,
+                content: botMessage,
+                sender: 'ai',
+                timestamp: aiMessage.timestamp
+              }
+            });
           }
         } catch (n8nError) {
           console.error('Error calling N8N webhook:', n8nError);
@@ -728,7 +719,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
       }
-      
+
       res.json({ success: true, conversationId: conversation.id });
     } catch (error) {
       console.error('Error processing webhook:', error);
@@ -741,11 +732,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const sessionId = req.params.sessionId;
       const conversation = await storage.getConversationBySession(sessionId);
-      
+
       if (!conversation) {
         return res.json({ isHumanTaken: false });
       }
-      
+
       res.json({ 
         isHumanTaken: conversation.isHumanTaken || false,
         status: conversation.status,
@@ -761,10 +752,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/messages/:messageId", async (req, res) => {
     try {
       const messageId = parseInt(req.params.messageId);
-      
+
       // Delete the message
       await storage.deleteMessage(messageId);
-      
+
       res.json({ success: true, message: "Message deleted successfully" });
     } catch (error) {
       console.error('Error deleting message:', error);
@@ -820,7 +811,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const id = parseInt(req.params.id);
       console.log('Updating widget:', id, 'with data:', req.body);
-      
+
       const data = widgetConfigSchema.parse(req.body);
 
       const widget = await storage.getWidget(id);
@@ -829,7 +820,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const embedCode = generateEmbedCode(widget.assistantId, data);
-      
+
       // Prepare update data with all fields from the schema
       const updateData = {
         configuration: JSON.stringify(data),
@@ -891,7 +882,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: 'Failed to update assistant', error: error instanceof Error ? error.message : error });
     }
   };
-  
+
   app.patch('/api/assistants/:id', updateAssistantHandler);
   app.put('/api/assistants/:id', updateAssistantHandler);
 
@@ -911,7 +902,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/assistants/:id/sync-n8n-conversations", async (req, res) => {
     try {
       const assistantId = parseInt(req.params.id);
-      
+
       // Get the assistant to retrieve webhook URL
       const assistant = await db.select().from(assistants).where(eq(assistants.id, assistantId)).limit(1);
       if (!assistant.length) {
@@ -924,11 +915,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       console.log(`Starting N8N conversation sync for assistant ${assistantId} with webhook: ${webhookUrl}`);
-      
+
       // Get client and agency for N8N credentials
       const client = assistant[0].clientId ? await storage.getClient(assistant[0].clientId) : null;
       const agency = client ? await storage.getAgency(client.agencyId) : null;
-      
+
       // Extract workflow ID from webhook URL
       const workflowId = extractWorkflowIdFromWebhook(webhookUrl);
       if (!workflowId) {
@@ -938,7 +929,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Initialize N8N service with agency-specific credentials
       const n8nServiceInstance = new N8NService(agency?.n8nApiKey, agency?.n8nBaseUrl);
       const syncedCount = await n8nServiceInstance.syncConversationsToDatabase(workflowId, assistantId);
-      
+
       res.json({ 
         success: true, 
         message: `Successfully synced ${syncedCount} conversations from N8N`,
@@ -1242,7 +1233,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/client/login", async (req, res) => {
     try {
       const { email, password } = req.body;
-      
+
       if (!email || !password) {
         return res.status(400).json({ 
           success: false, 
@@ -1297,7 +1288,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/clients/:clientId/conversations", async (req, res) => {
     try {
       const clientId = parseInt(req.params.clientId);
-      
+
       // Get all assistants for this client
       const clientAssistants = await db
         .select()
@@ -1348,7 +1339,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const clientId = parseInt(req.params.clientId);
       console.log(`🔄 Starting N8N sync for client ${clientId}`);
-      
+
       // Get client and agency for N8N credentials
       const client = await storage.getClient(clientId);
       if (!client) {
@@ -1358,7 +1349,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const agency = await storage.getAgency(client.agencyId);
       console.log(`📋 Agency: ${agency?.name}, N8N configured: ${agency?.n8nApiKey ? 'Yes' : 'No'}`);
-      
+
       // Get all assistants for this client
       const clientAssistants = await db
         .select()
@@ -1378,12 +1369,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       for (const assistant of clientAssistants) {
         console.log(`\n📡 Processing assistant: ${assistant.name}`);
         console.log(`   Webhook URL: ${assistant.n8nWebhookUrl || 'Not configured'}`);
-        
+
         if (assistant.n8nWebhookUrl) {
           // Extract workflow ID from webhook URL
           const workflowId = extractWorkflowIdFromWebhook(assistant.n8nWebhookUrl);
           console.log(`   Workflow ID: ${workflowId}`);
-          
+
           if (workflowId) {
             try {
               // Initialize N8N service with agency-specific credentials
@@ -1402,9 +1393,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log(`   ⚠️ No N8N webhook configured for ${assistant.name}`);
         }
       }
-      
+
       console.log(`\n🎉 Sync complete! Processed ${processedAssistants}/${clientAssistants.length} assistants, synced ${totalSynced} conversations`);
-      
+
       res.json({ 
         success: true, 
         message: `Processed ${processedAssistants} assistants and synced ${totalSynced} conversations from N8N`,
@@ -1439,7 +1430,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const agencyId = parseInt(req.params.agencyId);
       const updates = req.body;
-      
+
       const agency = await storage.updateAgency(agencyId, updates);
       res.json(agency);
     } catch (error) {
@@ -1498,7 +1489,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Multimedia processing endpoints
-  
+
   // Process image with AI analysis
   app.post('/api/multimedia/process-image', uploadMemory.single('file'), async (req, res) => {
     try {
@@ -1507,7 +1498,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const analysis = await analyzeImage(req.file.buffer, req.file.mimetype);
-      
+
       res.json({
         success: true,
         analysis,
@@ -1540,7 +1531,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('🎤 Starting audio transcription...');
       const transcription = await transcribeAudio(req.file.buffer, req.file.originalname);
       console.log('✅ Audio transcription successful:', transcription.text);
-      
+
       res.json({
         success: true,
         transcription,
@@ -1565,7 +1556,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       let content = '';
-      
+
       if (req.file.mimetype === 'text/plain') {
         content = req.file.buffer.toString('utf-8');
       } else {
@@ -1581,7 +1572,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const analysis = await analyzeDocument(content, req.file.originalname);
-      
+
       res.json({
         success: true,
         analysis,
@@ -1599,13 +1590,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/multimedia/split-response', async (req, res) => {
     try {
       const { response, maxMessages } = req.body;
-      
+
       if (!response || typeof response !== 'string') {
         return res.status(400).json({ message: 'Response is required' });
       }
 
       const result = await splitResponseIntoHumanMessages(response, maxMessages || 4);
-      
+
       res.json(result);
     } catch (error) {
       console.error("Error splitting response:", error);

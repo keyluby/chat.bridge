@@ -285,6 +285,10 @@ function ChatWidget({
                 });
                 console.log('👤 Human message added to widget:', humanMessage);
               } else if (data.message.sender === 'ai') {
+                // Stop any loading indicators
+                setIsLoading(false);
+                setIsTyping(false);
+                
                 const aiMessage: Message = {
                   id: data.message.id.toString(),
                   text: data.message.content,
@@ -625,8 +629,16 @@ function ChatWidget({
       if (response.ok) {
         const responseText = await response.text();
         console.log('✅ Webhook response received:', responseText);
-        let responseData;
+        
+        // For embedded widgets (not preview), don't process the response here
+        // The WebSocket will handle incoming AI messages to avoid duplicates
+        if (!isPreview) {
+          console.log('🔄 Embedded widget - waiting for WebSocket response');
+          return;
+        }
 
+        // Only process response directly in preview mode
+        let responseData;
         try {
           responseData = JSON.parse(responseText);
           console.log('✅ Parsed response data:', responseData);
@@ -675,22 +687,6 @@ function ChatWidget({
           sendHumanizedResponse(botMessage);
         } else {
           console.log('📝 Using single message response');
-
-          // Save single AI response to database (only for real conversations)
-          if (!isPreview && botMessage) {
-            await fetch('/api/webhook/conversation', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                assistantId: assistant.id,
-                sessionId: sessionIdRef.current,
-                userId: `user_${sessionIdRef.current}`,
-                message: botMessage,
-                sender: 'ai',
-                messageType: 'text'
-              })
-            }).catch(err => console.log('Error sending AI response to internal system:', err));
-          }
 
           // Send as single message
           const botResponse: Message = {
