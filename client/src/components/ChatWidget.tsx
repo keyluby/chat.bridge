@@ -304,11 +304,12 @@ function ChatWidget({
               // Show notification that human agent has taken control (solo una vez)
               console.log('🚨 Human takeover started');
               setMessages(prev => {
-                // Verificar si ya existe una notificación similar reciente (extendido a 60 segundos)
+                // Verificar si ya existe una notificación similar reciente (extendido a 2 minutos)
                 const recentNotification = prev.some(msg => 
                   msg.isNotification && 
-                  msg.text.includes('agente humano se ha hecho cargo') &&
-                  (Date.now() - new Date(msg.timestamp).getTime()) < 60000 // 60 segundos para evitar duplicados
+                  (msg.text.includes('agente humano se ha hecho cargo') || 
+                   msg.text.includes('agente humano se ha hecho cargo')) &&
+                  (Date.now() - new Date(msg.timestamp).getTime()) < 120000 // 2 minutos para evitar duplicados
                 );
                 if (recentNotification) {
                   console.log('⚠️ Skipping duplicate human takeover notification');
@@ -316,7 +317,7 @@ function ChatWidget({
                 }
 
                 const humanNotification: Message = {
-                  id: `takeover_${Date.now()}`,
+                  id: `takeover_${sessionIdRef.current}_${Date.now()}`,
                   text: '👤 Un agente humano se ha hecho cargo de esta conversación y te responderá pronto...',
                   sender: 'bot',
                   timestamp: new Date(),
@@ -328,11 +329,12 @@ function ChatWidget({
               // Show notification that AI has resumed control (solo una vez)
               console.log('🤖 Human takeover ended');
               setMessages(prev => {
-                // Verificar si ya existe una notificación similar reciente
+                // Verificar si ya existe una notificación similar reciente (2 minutos)
                 const recentNotification = prev.some(msg => 
                   msg.isNotification && 
-                  msg.text.includes('asistente IA ha retomado') &&
-                  (Date.now() - new Date(msg.timestamp).getTime()) < 30000 // 30 segundos
+                  (msg.text.includes('asistente IA ha retomado') || 
+                   msg.text.includes('asistente AI ha retomado')) &&
+                  (Date.now() - new Date(msg.timestamp).getTime()) < 120000 // 2 minutos
                 );
                 if (recentNotification) {
                   console.log('⚠️ Skipping duplicate AI resume notification');
@@ -340,31 +342,13 @@ function ChatWidget({
                 }
 
                 const aiResumeNotification: Message = {
-                  id: `resume_${Date.now()}`,
-                  text: '🤖 El asistente IA ha retomado el control de esta conversación.',
+                  id: `resume_${sessionIdRef.current}_${Date.now()}`,
+                  text: '🤖 El asistente IA ha retomado la conversación. ¡Estoy aquí para ayudarte!',
                   sender: 'bot',
                   timestamp: new Date(),
                   isNotification: true
                 };
                 return [...prev, aiResumeNotification];
-              });
-              setMessages(prev => {
-                // Verificar si ya existe una notificación similar reciente
-                const recentNotification = prev.some(msg => 
-                  msg.isNotification && 
-                  msg.text.includes('asistente AI ha retomado') &&
-                  (Date.now() - new Date(msg.timestamp).getTime()) < 5000 // 5 segundos
-                );
-                if (recentNotification) return prev;
-
-                const aiResumedNotification: Message = {
-                  id: `resumed_${Date.now()}`,
-                  text: '🤖 El asistente AI ha retomado la conversación. ¡Estoy aquí para ayudarte!',
-                  sender: 'bot',
-                  timestamp: new Date(),
-                  isNotification: true
-                };
-                return [...prev, aiResumedNotification];
               });
             }
           } catch (error) {

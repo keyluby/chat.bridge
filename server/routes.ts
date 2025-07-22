@@ -129,6 +129,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           activeConnections.get(message.conversationId)?.add(ws);
           
           console.log(`📡 ${(ws as any).clientType} connected to conversation ${message.conversationId}`);
+        } else if (message.type === 'join_client') {
+          // Join all conversations for a client (dashboard connection)
+          ws.clientId = message.clientId;
+          (ws as any).clientType = message.clientType || 'dashboard';
+          
+          console.log(`📡 ${(ws as any).clientType} connected for client ${message.clientId}`);
         } else if (message.type === 'join_session') {
           // Handle widget connections that only have sessionId
           ws.sessionId = message.sessionId;
@@ -191,6 +197,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   function broadcastToConversation(conversationId: number, data: any, targetClientType?: string) {
+    // Broadcast to specific conversation connections
     const connections = activeConnections.get(conversationId);
     if (connections) {
       connections.forEach((client: any) => {
@@ -199,6 +206,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (!targetClientType || client.clientType === targetClientType) {
             client.send(JSON.stringify(data));
           }
+        }
+      });
+    }
+
+    // Also broadcast to all client dashboard connections
+    if (data.conversationId) {
+      wss.clients.forEach((client: any) => {
+        if (client.readyState === WebSocket.OPEN && 
+            client.clientType === 'dashboard' && 
+            client.clientId) {
+          client.send(JSON.stringify(data));
         }
       });
     }
