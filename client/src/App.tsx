@@ -36,7 +36,8 @@ export default function App() {
           <Route path="/client-widgets" component={ClientWidgets} />
           <Route path="/client/:id/dashboard" component={ClientDashboard} />
           <Route path="/client/:id/widgets" component={ClientWidgets} />
-          <Route path="/client/:id" component={ClientDashboard} />
+          <Route path="/add-client" component={ClientConfig} />
+          <Route path="/client/:id" component={ClientConfig} />
           <Route path="/client/:id/settings" component={ClientConfig} />
           <Route path="/assistant/:id/configure" component={AssistantConfig} />
           {/* <Route path="/widget-builder/:assistantId?" component={WidgetBuilder} /> */}
