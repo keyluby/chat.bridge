@@ -1852,12 +1852,13 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
     input.value = '';
 
     // Send to webhook
-    fetch('/api/webhook/' + assistantId, {
+    fetch('/api/webhook/conversation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        assistantId: assistantId,
         sessionId: sessionId,
-        content: message,
+        message: message,
         sender: 'user'
       })
     });
