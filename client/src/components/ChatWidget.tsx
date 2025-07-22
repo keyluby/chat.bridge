@@ -95,19 +95,24 @@ function ChatWidget({
   const [isMinimized, setIsMinimized] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      text: welcomeMessage,
-      sender: 'bot',
-      timestamp: new Date()
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
+  const [conversationLoaded, setConversationLoaded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const sessionIdRef = useRef<string>(`session_${Math.random().toString(36).substr(2, 9)}`);
+  const getSessionId = () => {
+    // Try to get existing session from localStorage, or create new one
+    if (!isPreview) {
+      const existingSession = localStorage.getItem(`chatWidget_session_${assistant.id}`);
+      if (existingSession) {
+        return existingSession;
+      }
+    }
+    return `session_${Math.random().toString(36).substr(2, 9)}`;
+  };
+  
+  const sessionIdRef = useRef<string>(getSessionId());
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   // Sistema de Buffer de mensajes
@@ -120,6 +125,72 @@ function ChatWidget({
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  // Load existing conversation on mount
+  useEffect(() => {
+    if (isPreview || conversationLoaded) return;
+    
+    // Store session in localStorage for persistence
+    localStorage.setItem(`chatWidget_session_${assistant.id}`, sessionIdRef.current);
+    
+    // Load existing conversation
+    loadExistingConversation();
+  }, [assistant.id, isPreview, conversationLoaded]);
+
+  const loadExistingConversation = async () => {
+    try {
+      const response = await fetch(`/api/conversations/status/${sessionIdRef.current}`);
+      const data = await response.json();
+      
+      if (data.conversationId) {
+        // Load conversation with messages
+        const conversationResponse = await fetch(`/api/conversations/${data.conversationId}`);
+        const conversation = await conversationResponse.json();
+        
+        if (conversation && conversation.messages) {
+          const existingMessages: Message[] = conversation.messages.map((msg: any) => ({
+            id: msg.id.toString(),
+            text: msg.content,
+            sender: msg.sender === 'ai' ? 'bot' : msg.sender,
+            timestamp: new Date(msg.timestamp),
+            isNotification: msg.metadata?.isNotification || false
+          }));
+          
+          // Add welcome message if no messages exist
+          if (existingMessages.length === 0) {
+            existingMessages.unshift({
+              id: '1',
+              text: welcomeMessage,
+              sender: 'bot',
+              timestamp: new Date()
+            });
+          }
+          
+          setMessages(existingMessages);
+          console.log('📥 Loaded existing conversation with', existingMessages.length, 'messages');
+        }
+      } else {
+        // No existing conversation, show welcome message
+        setMessages([{
+          id: '1',
+          text: welcomeMessage,
+          sender: 'bot',
+          timestamp: new Date()
+        }]);
+      }
+    } catch (error) {
+      console.log('Error loading conversation:', error);
+      // Fallback to welcome message
+      setMessages([{
+        id: '1',
+        text: welcomeMessage,
+        sender: 'bot',
+        timestamp: new Date()
+      }]);
+    } finally {
+      setConversationLoaded(true);
+    }
   };
 
   useEffect(() => {
@@ -186,7 +257,7 @@ function ChatWidget({
             
             setMessages(prev => [...prev, humanMessage]);
             console.log('👤 Human message received via WebSocket:', humanMessage);
-          } else if (data.type === 'human_takeover_started' && data.sessionId === sessionIdRef.current) {
+          } else if (data.type === 'human_takeover_started') {
             // Show notification that human agent has taken control
             console.log('🚨 Human takeover started for session:', data.sessionId);
             const humanNotification: Message = {
@@ -197,7 +268,7 @@ function ChatWidget({
               isNotification: true
             };
             setMessages(prev => [...prev, humanNotification]);
-          } else if (data.type === 'human_takeover_ended' && data.sessionId === sessionIdRef.current) {
+          } else if (data.type === 'human_takeover_ended') {
             // Show notification that AI has resumed control
             console.log('🤖 Human takeover ended for session:', data.sessionId);
             const aiResumedNotification: Message = {

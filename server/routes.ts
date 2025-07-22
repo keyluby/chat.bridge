@@ -60,6 +60,7 @@ if (!fs.existsSync(uploadsDir)) {
 interface WebSocketWithMetadata extends WebSocket {
   conversationId?: number;
   agencyId?: number;
+  sessionId?: string;
 }
 
 // Configure multer for file uploads
@@ -119,11 +120,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (message.type === 'join_conversation') {
           ws.conversationId = message.conversationId;
           ws.agencyId = message.agencyId;
+          ws.sessionId = message.sessionId; // Store sessionId for widget connections
 
           if (!activeConnections.has(message.conversationId)) {
             activeConnections.set(message.conversationId, new Set());
           }
           activeConnections.get(message.conversationId)?.add(ws);
+        } else if (message.type === 'join_session') {
+          // Handle widget connections that only have sessionId
+          ws.sessionId = message.sessionId;
+          
+          // Try to find existing conversation for this session
+          try {
+            const conversation = await storage.getConversationBySession(message.sessionId);
+            if (conversation) {
+              ws.conversationId = conversation.id;
+              if (!activeConnections.has(conversation.id)) {
+                activeConnections.set(conversation.id, new Set());
+              }
+              activeConnections.get(conversation.id)?.add(ws);
+            }
+          } catch (error) {
+            console.log('Could not find conversation for session:', message.sessionId);
+          }
         }
 
         if (message.type === 'human_message' && ws.conversationId) {
@@ -370,13 +389,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           agentName: agentName || 'Support Agent'
         };
         
-        // Broadcast to all connected clients for this session
-        wss.clients.forEach((client: any) => {
-          if (client.readyState === WebSocket.OPEN && client.sessionId === updatedConversation.sessionId) {
-            client.send(JSON.stringify(takeoverNotification));
-            console.log('🚨 Sent human takeover notification to widget for session:', updatedConversation.sessionId);
-          }
-        });
+        // Broadcast to all connected clients for this conversation
+        const connections = activeConnections.get(conversationId);
+        if (connections) {
+          connections.forEach((client: any) => {
+            if (client.readyState === WebSocket.OPEN) {
+              client.send(JSON.stringify(takeoverNotification));
+              console.log('🚨 Sent human takeover notification to widget for conversation:', conversationId);
+            }
+          });
+        }
       }
       
       res.json({ success: true, conversation: updatedConversation });
@@ -401,13 +423,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           sessionId: updatedConversation.sessionId
         };
         
-        // Broadcast to all connected clients for this session
-        wss.clients.forEach((client: any) => {
-          if (client.readyState === WebSocket.OPEN && client.sessionId === updatedConversation.sessionId) {
-            client.send(JSON.stringify(releaseNotification));
-            console.log('🤖 Sent AI resumed notification to widget for session:', updatedConversation.sessionId);
-          }
-        });
+        // Broadcast to all connected clients for this conversation
+        const connections = activeConnections.get(conversationId);
+        if (connections) {
+          connections.forEach((client: any) => {
+            if (client.readyState === WebSocket.OPEN) {
+              client.send(JSON.stringify(releaseNotification));
+              console.log('🤖 Sent AI resumed notification to widget for conversation:', conversationId);
+            }
+          });
+        }
       }
       
       res.json({ success: true, conversation: updatedConversation });
@@ -449,12 +474,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         };
         
-        // Broadcast to all connected clients for this session
-        wss.clients.forEach((client: any) => {
-          if (client.readyState === WebSocket.OPEN && client.sessionId === conversation.sessionId) {
-            client.send(JSON.stringify(messageData));
-          }
-        });
+        // Broadcast to all connected clients for this conversation
+        const connections = activeConnections.get(conversationId);
+        if (connections) {
+          connections.forEach((client: any) => {
+            if (client.readyState === WebSocket.OPEN) {
+              client.send(JSON.stringify(messageData));
+              console.log('💬 Sent human message to widget for conversation:', conversationId);
+            }
+          });
+        }
       }
       
       res.json({ success: true, message });
