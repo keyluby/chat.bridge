@@ -443,6 +443,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get specific conversation with messages
+  app.get("/api/conversations/:conversationId", async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.conversationId);
+      const conversation = await storage.getConversationWithMessages(conversationId);
+      
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+      
+      res.json(conversation);
+    } catch (error) {
+      console.error('Error fetching conversation:', error);
+      res.status(500).json({ message: "Failed to fetch conversation", error });
+    }
+  });
+
   // Send human message to conversation
   app.post("/api/conversations/:conversationId/send-message", async (req, res) => {
     try {

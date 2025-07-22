@@ -378,13 +378,17 @@ export default function ClientConversations() {
           [conversationId]: ''
         }));
 
-        toast({
-          title: "✅ Mensaje enviado",
-          description: "Tu respuesta se ha enviado al usuario",
-        });
-
         // Refresh conversations to show the new message
         await queryClient.invalidateQueries({ queryKey: ['/api/clients', clientId, 'conversations'] });
+        
+        // If this is the selected conversation, update it immediately
+        if (selectedConversation?.id === conversationId) {
+          const updatedConversationResponse = await fetch(`/api/conversations/${conversationId}`);
+          if (updatedConversationResponse.ok) {
+            const updatedConversation = await updatedConversationResponse.json();
+            setSelectedConversation(updatedConversation);
+          }
+        }
       } else {
         throw new Error('Failed to send message');
       }
