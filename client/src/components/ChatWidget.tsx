@@ -304,17 +304,29 @@ function ChatWidget({
               // Show notification that human agent has taken control (solo una vez)
               console.log('🚨 Human takeover started');
               setMessages(prev => {
-                // Verificar si ya existe una notificación similar reciente (extendido a 2 minutos)
-                const recentNotification = prev.some(msg => 
-                  msg.isNotification && 
-                  (msg.text.includes('agente humano se ha hecho cargo') || 
-                   msg.text.includes('agente humano se ha hecho cargo')) &&
-                  (Date.now() - new Date(msg.timestamp).getTime()) < 120000 // 2 minutos para evitar duplicados
-                );
-                if (recentNotification) {
-                  console.log('⚠️ Skipping duplicate human takeover notification');
+                // Verificar si ya existe una notificación similar reciente (usar localStorage para persistencia)
+                const notificationKey = `takeover_${sessionIdRef.current}`;
+                const lastNotification = localStorage.getItem(notificationKey);
+                const fiveMinutesAgo = Date.now() - 300000; // 5 minutos
+                
+                if (lastNotification && parseInt(lastNotification) > fiveMinutesAgo) {
+                  console.log('⚠️ Skipping duplicate human takeover notification (localStorage check)');
                   return prev;
                 }
+                
+                // También verificar en mensajes actuales
+                const recentNotification = prev.some(msg => 
+                  msg.isNotification && 
+                  msg.text.includes('agente humano se ha hecho cargo') &&
+                  (Date.now() - new Date(msg.timestamp).getTime()) < 300000 // 5 minutos
+                );
+                if (recentNotification) {
+                  console.log('⚠️ Skipping duplicate human takeover notification (message check)');
+                  return prev;
+                }
+
+                // Guardar timestamp en localStorage
+                localStorage.setItem(notificationKey, Date.now().toString());
 
                 const humanNotification: Message = {
                   id: `takeover_${sessionIdRef.current}_${Date.now()}`,
@@ -329,17 +341,30 @@ function ChatWidget({
               // Show notification that AI has resumed control (solo una vez)
               console.log('🤖 Human takeover ended');
               setMessages(prev => {
-                // Verificar si ya existe una notificación similar reciente (2 minutos)
+                // Verificar si ya existe una notificación similar reciente (usar localStorage para persistencia)
+                const notificationKey = `resume_${sessionIdRef.current}`;
+                const lastNotification = localStorage.getItem(notificationKey);
+                const fiveMinutesAgo = Date.now() - 300000; // 5 minutos
+                
+                if (lastNotification && parseInt(lastNotification) > fiveMinutesAgo) {
+                  console.log('⚠️ Skipping duplicate AI resume notification (localStorage check)');
+                  return prev;
+                }
+                
+                // También verificar en mensajes actuales
                 const recentNotification = prev.some(msg => 
                   msg.isNotification && 
                   (msg.text.includes('asistente IA ha retomado') || 
                    msg.text.includes('asistente AI ha retomado')) &&
-                  (Date.now() - new Date(msg.timestamp).getTime()) < 120000 // 2 minutos
+                  (Date.now() - new Date(msg.timestamp).getTime()) < 300000 // 5 minutos
                 );
                 if (recentNotification) {
-                  console.log('⚠️ Skipping duplicate AI resume notification');
+                  console.log('⚠️ Skipping duplicate AI resume notification (message check)');
                   return prev;
                 }
+
+                // Guardar timestamp en localStorage
+                localStorage.setItem(notificationKey, Date.now().toString());
 
                 const aiResumeNotification: Message = {
                   id: `resume_${sessionIdRef.current}_${Date.now()}`,

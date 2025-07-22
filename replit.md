@@ -10,6 +10,14 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Human Takeover Message Delivery Fix (July 22, 2025)
+- **Instant Message Broadcasting**: Fixed 15-second delay in user messages by implementing immediate WebSocket broadcasting from `/api/webhook/conversation` endpoint
+- **Real-time Dashboard Updates**: Enhanced message visibility in client dashboard by adding proper WebSocket broadcasting for all user messages
+- **Human Control Detection**: Improved message routing logic to instantly recognize human-controlled conversations and skip AI processing
+- **Duplicate Notification Prevention**: Implemented localStorage-based notification tracking to prevent duplicate takeover notifications after page reloads
+- **Message Flow Optimization**: Streamlined message processing to ensure immediate delivery to dashboard while maintaining proper AI/human control flow
+- **Enhanced Error Handling**: Added comprehensive logging for message broadcasting to improve debugging and monitoring
+
 ### Human Takeover System Implementation (July 22, 2025)
 - **Real-time Human Control**: Implemented complete human takeover functionality allowing agents to manually control conversations
 - **Dashboard Control Interface**: Added "Tomar Control" and "Liberar al AI" buttons in client dashboard for seamless conversation management

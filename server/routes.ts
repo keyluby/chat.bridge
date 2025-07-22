@@ -565,14 +565,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      // Check if conversation is under human control
+      const isHumanControlled = conversation.isHumanTaken;
+      
       // Create message
-      await storage.createMessage({
+      const newMessage = await storage.createMessage({
         conversationId: conversation.id,
         content: message,
         sender, // 'user' or 'ai'
         messageType,
         metadata: req.body.metadata || {}
       });
+      
+      // IMPORTANT: Always broadcast user messages immediately to dashboard
+      if (sender === 'user') {
+        console.log(`💬 Broadcasting user message for conversation ${conversation.id} (Human control: ${isHumanControlled})`);
+        broadcastToConversation(conversation.id, {
+          type: 'new_message',
+          conversationId: conversation.id,
+          sessionId: conversation.sessionId,
+          message: {
+            id: newMessage.id,
+            content: message,
+            sender: 'user',
+            timestamp: newMessage.timestamp
+          }
+        });
+      }
+      
+      // If under human control, don't send to N8N - let human handle it
+      if (isHumanControlled) {
+        console.log(`🎯 Message saved for human-controlled conversation ${conversation.id}`);
+        return res.json({ success: true, conversationId: conversation.id, humanControlled: true });
+      }
+      
+      // If not under human control, continue with AI processing (existing logic from webhook/:assistantId)
+      const assistant = await storage.getAssistant(assistantId);
+      if (assistant && assistant.n8nWebhookUrl) {
+        try {
+          // Send to N8N webhook
+          const n8nResponse = await fetch(assistant.n8nWebhookUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              message,
+              sessionId,
+              assistantId: assistantId,
+              conversationId: conversation.id
+            })
+          });
+
+          if (n8nResponse.ok) {
+            const responseData = await n8nResponse.text();
+
+            // Create AI response message
+            const aiMessage = await storage.createMessage({
+              conversationId: conversation.id,
+              content: responseData || 'Recibí tu mensaje, déjame procesarlo.',
+              sender: 'ai',
+              messageType: 'text'
+            });
+
+            // Broadcast AI response to connected clients
+            broadcastToConversation(conversation.id, {
+              type: 'new_message',
+              conversationId: conversation.id,
+              sessionId: conversation.sessionId,
+              message: {
+                id: aiMessage.id,
+                content: responseData || 'Recibí tu mensaje, déjame procesarlo.',
+                sender: 'ai',
+                timestamp: aiMessage.timestamp
+              }
+            });
+          }
+        } catch (n8nError) {
+          console.error('Error calling N8N webhook:', n8nError);
+          // Send fallback message if N8N fails
+          const fallbackMessage = await storage.createMessage({
+            conversationId: conversation.id,
+            content: 'Lo siento, no pude procesar tu mensaje en este momento. Por favor, inténtalo de nuevo.',
+            sender: 'ai',
+            messageType: 'text'
+          });
+
+          broadcastToConversation(conversation.id, {
+            type: 'new_message',
+            conversationId: conversation.id,
+            sessionId: conversation.sessionId,
+            message: {
+              id: fallbackMessage.id,
+              content: 'Lo siento, no pude procesar tu mensaje en este momento. Por favor, inténtalo de nuevo.',
+              sender: 'ai',
+              timestamp: fallbackMessage.timestamp
+            }
+          });
+        }
+      }
       
       res.json({ success: true, conversationId: conversation.id });
     } catch (error) {
