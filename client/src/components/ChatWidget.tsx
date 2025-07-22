@@ -7,6 +7,7 @@ interface Message {
   sender: 'user' | 'bot';
   timestamp: Date;
   isLog?: boolean;
+  hasIframe?: boolean;
 }
 
 interface Assistant {
@@ -377,6 +378,105 @@ function ChatWidget({
       };
       setMessages(prev => [...prev, errorMessage]);
     }
+  };
+
+  // Function to render message content with iframe support
+  const renderMessageContent = (messageText: string) => {
+    // Detect iframe tags in the message
+    const iframeRegex = /<iframe[^>]*>.*?<\/iframe>/gi;
+    const iframes = messageText.match(iframeRegex);
+    
+    if (!iframes) {
+      // No iframes found, return normal text
+      return <div className="leading-relaxed text-gray-800 text-sm whitespace-pre-wrap">{messageText}</div>;
+    }
+    
+    // Split content by iframes and render them
+    const parts = messageText.split(iframeRegex);
+    const result = [];
+    
+    for (let i = 0; i < parts.length; i++) {
+      // Add text part if it exists
+      if (parts[i]) {
+        result.push(
+          <div key={`text-${i}`} className="leading-relaxed text-gray-800 text-sm whitespace-pre-wrap mb-2">
+            {parts[i]}
+          </div>
+        );
+      }
+      
+      // Add iframe if it exists
+      if (i < iframes.length) {
+        const iframeHtml = iframes[i];
+        
+        // Extract iframe attributes for security
+        const srcMatch = iframeHtml.match(/src=['"]([^'"]*)['"]/i);
+        const widthMatch = iframeHtml.match(/width=['"]([^'"]*)['"]/i);
+        const heightMatch = iframeHtml.match(/height=['"]([^'"]*)['"]/i);
+        
+        if (srcMatch) {
+          const src = srcMatch[1];
+          const width = widthMatch ? widthMatch[1] : '100%';
+          const height = heightMatch ? heightMatch[1] : '250';
+          
+          // Security check: only allow trusted domains
+          const allowedDomains = [
+            'youtube.com',
+            'www.youtube.com',
+            'youtu.be',
+            'vimeo.com',
+            'player.vimeo.com',
+            'codepen.io',
+            'codesandbox.io',
+            'stackblitz.com',
+            'replit.com',
+            'docs.google.com',
+            'forms.gle',
+            'calendly.com'
+          ];
+          
+          const url = new URL(src);
+          const isAllowed = allowedDomains.some(domain => 
+            url.hostname === domain || url.hostname.endsWith('.' + domain)
+          );
+          
+          if (isAllowed) {
+            result.push(
+              <div key={`iframe-${i}`} className="my-3">
+                <iframe
+                  src={src}
+                  width={width}
+                  height={height}
+                  frameBorder="0"
+                  allowFullScreen
+                  className="rounded-lg border border-gray-200 w-full max-w-full"
+                  style={{ maxWidth: '100%', height: height + 'px' }}
+                  title={`Contenido embebido ${i + 1}`}
+                />
+              </div>
+            );
+          } else {
+            result.push(
+              <div key={`iframe-warning-${i}`} className="my-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                <p className="text-yellow-800 text-sm">
+                  🔒 Contenido embebido bloqueado por seguridad. Dominio no permitido: {url.hostname}
+                </p>
+                <a 
+                  href={src} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-blue-600 hover:text-blue-800 text-sm underline"
+                >
+                  Abrir enlace en nueva ventana
+                </a>
+              </div>
+            );
+          }
+        }
+      }
+    }
+    
+    return <div>{result}</div>;
   };
 
   // Function to send humanized responses (split into multiple messages with delays)
@@ -1031,12 +1131,18 @@ function ChatWidget({
                         <span className="text-xs text-gray-500">{assistantSubtext}</span>
                       </div>
                     </div>
-                    <div className={`leading-relaxed ${
+                    <div className={`${
                       message.isLog 
                         ? 'text-gray-500 text-xs italic' 
-                        : 'text-gray-800 text-sm'
+                        : ''
                     }`}>
-                      {message.text}
+                      {message.isLog ? (
+                        <div className="leading-relaxed text-gray-500 text-xs italic">
+                          {message.text}
+                        </div>
+                      ) : (
+                        renderMessageContent(message.text)
+                      )}
                     </div>
                   </div>
                 </div>
