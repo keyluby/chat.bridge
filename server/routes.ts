@@ -1968,7 +1968,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!instance) {
         return res.status(404).json({ message: "WhatsApp instance not found" });
       }
+
+      // Try to delete from Evolution API first
+      try {
+        if (instance.instanceName) {
+          const deleteResponse = await fetch(`${instance.evolutionApiUrl}/instance/delete/${instance.instanceName}`, {
+            method: 'DELETE',
+            headers: {
+              'apikey': instance.apiKey
+            }
+          });
+          
+          if (deleteResponse.ok) {
+            console.log('Evolution API instance deleted successfully');
+          } else {
+            console.log('Evolution API instance deletion failed, but continuing with database cleanup');
+          }
+        }
+      } catch (evolutionError) {
+        console.error('Evolution API deletion error (continuing anyway):', evolutionError);
+      }
       
+      // Always delete from database regardless of Evolution API result
       await storage.deleteEvolutionWhatsappInstance(instance.id);
       res.json({ message: "WhatsApp instance deleted successfully" });
     } catch (error) {

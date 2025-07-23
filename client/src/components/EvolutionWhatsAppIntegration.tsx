@@ -176,8 +176,21 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
 
   // Delete WhatsApp instance mutation
   const deleteInstanceMutation = useMutation({
-    mutationFn: () => 
-      apiRequest(`/api/assistants/${assistantId}/whatsapp`, 'DELETE'),
+    mutationFn: async () => {
+      const response = await fetch(`/api/assistants/${assistantId}/whatsapp`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Error al desconectar WhatsApp');
+      }
+
+      return response.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
       toast({
@@ -186,6 +199,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       });
     },
     onError: (error: any) => {
+      console.error('Error disconnecting WhatsApp:', error);
       toast({
         title: "Error al desconectar",
         description: error.message || "No se pudo desconectar WhatsApp",
@@ -423,6 +437,36 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                 <p className="text-xs text-green-600 mt-1">
                   Tu número está conectado y listo para recibir mensajes. Las conversaciones aparecerán en tu Panel de Conversaciones.
                 </p>
+              </div>
+            )}
+
+            {(instance.connectionStatus === 'connecting' || instance.connectionStatus === 'error') && !instance.qrCode && (
+              <div className="mt-4 p-3 bg-yellow-100 border border-yellow-300 rounded-lg">
+                <div className="flex items-center gap-2 text-yellow-800">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-sm font-medium">
+                    {instance.connectionStatus === 'error' ? 'Error de conexión con Evolution API' : 'Conectando con Evolution API...'}
+                  </span>
+                </div>
+                <p className="text-xs text-yellow-600 mt-1">
+                  {instance.connectionStatus === 'error' 
+                    ? 'La instancia no existe en Evolution API. Haz click en "Desconectar" para eliminar la configuración corrupta y crear una nueva.'
+                    : 'Si esto toma mucho tiempo, haz click en "Refrescar" para obtener el código QR.'
+                  }
+                </p>
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  onClick={() => refreshQRMutation.mutate()}
+                  disabled={refreshQRMutation.isPending}
+                  className="mt-2 text-xs"
+                >
+                  {refreshQRMutation.isPending ? (
+                    <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  ) : (
+                    "🔄 Obtener código QR"
+                  )}
+                </Button>
               </div>
             )}
 
