@@ -14,7 +14,7 @@ Preferred communication style: Simple, everyday language.
 - **Enhanced WhatsApp Configuration**: Fully functional WhatsApp setup from client dashboard using Evolution API
 - **Environment Configuration**: Proper EVOLUTION_API_KEY environment variable setup for secure API access
 - **API Authentication**: Complete API credential verification and error handling for Evolution API connections
-- **QR Code Functionality**: Real-time QR code generation and refresh for WhatsApp connection
+- **QR Code Functionality**: Real-time QR code generation and refresh for WhatsApp connection via webhook events
 - **Automatic Configuration**: Streamlined setup process with pre-configured Evolution API server settings
 - **Connection Monitoring**: Live status updates with automatic polling for connection state changes
 - **Client-Focused UI**: Simplified interface for clients with automatic instance naming and setup
@@ -24,6 +24,9 @@ Preferred communication style: Simple, everyday language.
 - **Real-time Updates**: Live dashboard updates for WhatsApp conversations with proper WebSocket broadcasting
 - **Production Ready**: Comprehensive error handling and status management for stable WhatsApp operations
 - **Error Recovery**: Automatic cleanup of corrupted instances and proper reconnection handling
+- **QR Code Webhook Processing**: Real-time QR code capture from Evolution API qrcode.updated events
+- **Connection Status Webhooks**: Automatic connection status updates from Evolution API connection.update events
+- **Webhook Error Prevention**: Robust webhook processing that prevents database errors and returns proper HTTP responses
 
 ### Navigation and Error Resolution (July 23, 2025)
 - **Fixed Navigation Route**: Corrected assistant-config.tsx navigation to use proper client routes (/client/:clientId/widget/:id/configure)

@@ -1654,6 +1654,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Handle different webhook event types from Evolution API
       const { event, data } = req.body;
       
+      // Handle QR Code updates
+      if (event === 'qrcode.updated') {
+        console.log('📱 QR Code updated for assistant:', assistantId);
+        const { qrcode } = data;
+        
+        if (qrcode && qrcode.base64) {
+          try {
+            // Update QR code in database
+            const instance = await storage.getEvolutionWhatsappInstance(assistantId);
+            if (instance) {
+              await storage.updateEvolutionWhatsappInstance(instance.id, {
+                qrCode: qrcode.base64,
+                connectionStatus: 'connecting',
+                lastConnectionAt: new Date()
+              });
+              console.log('✅ QR Code updated in database');
+            }
+          } catch (error) {
+            console.error('❌ Error updating QR code:', error);
+          }
+        }
+        return res.json({ success: true, message: 'QR code updated' });
+      }
+      
+      // Handle connection status updates
+      if (event === 'connection.update') {
+        console.log(`ℹ️ Connection update for assistant ${assistantId}:`, data.state);
+        
+        try {
+          const instance = await storage.getEvolutionWhatsappInstance(assistantId);
+          if (instance) {
+            let newStatus = 'connecting';
+            if (data.state === 'open') {
+              newStatus = 'connected';
+            } else if (data.state === 'close') {
+              newStatus = 'disconnected';
+            }
+            
+            await storage.updateEvolutionWhatsappInstance(instance.id, {
+              connectionStatus: newStatus,
+              lastConnectionAt: new Date()
+            });
+            console.log(`✅ Connection status updated to: ${newStatus}`);
+          }
+        } catch (error) {
+          console.error('❌ Error updating connection status:', error);
+        }
+        
+        return res.json({ success: true, message: 'Connection status updated' });
+      }
+      
       // Only process message events
       if (event !== 'messages.upsert') {
         console.log(`ℹ️ Ignoring webhook event: ${event}`);
