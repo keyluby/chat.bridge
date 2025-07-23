@@ -86,9 +86,13 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   }, [assistant, formData.instanceName]);
 
   // Fetch WhatsApp instance status
-  const { data: whatsappInstance, isLoading: instanceLoading } = useQuery({
+  const { data: whatsappInstance, isLoading: instanceLoading, error: instanceError } = useQuery({
     queryKey: [`/api/assistants/${assistantId}/whatsapp`],
     enabled: !!assistantId,
+    retry: false,
+    onError: (error) => {
+      console.log('WhatsApp instance query error (this is normal if no instance exists):', error);
+    }
   });
 
   // Auto-configure mode for client view when no instance exists
@@ -100,8 +104,22 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
 
   // Create/Update WhatsApp instance mutation
   const createInstanceMutation = useMutation({
-    mutationFn: (instanceData: any) => 
-      apiRequest(`/api/assistants/${assistantId}/whatsapp`, 'POST', instanceData),
+    mutationFn: async (instanceData: any) => {
+      const response = await fetch(`/api/assistants/${assistantId}/whatsapp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(instanceData)
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Error al configurar WhatsApp');
+      }
+
+      return response.json();
+    },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
       setIsConfiguring(false);
@@ -112,6 +130,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       });
     },
     onError: (error: any) => {
+      console.error('Error creating WhatsApp instance:', error);
       toast({
         title: "❌ Error de configuración",
         description: error.message || "No se pudo configurar WhatsApp. Verifica tu conexión e inténtalo nuevamente.",
@@ -145,7 +164,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
     e.preventDefault();
     e.stopPropagation(); // Prevent event bubbling
     
-    if (!formData.instanceName) {
+    if (!formData.instanceName.trim()) {
       toast({
         title: "Campos requeridos",
         description: "Por favor ingresa el nombre de la instancia.",
@@ -156,15 +175,16 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
 
     // Use Evolution API configuration from environment variables or default values
     const instanceData = {
-      instanceName: formData.instanceName,
+      instanceName: formData.instanceName.trim(),
       evolutionApiUrl: import.meta.env.VITE_EVOLUTION_API_URL || 'https://personal-evolution-api.rcwlba.easypanel.host',
       apiKey: import.meta.env.VITE_EVOLUTION_API_KEY || 'B6D5F7E3-C4A2-4B1D-9E8F-A7C6D5E4F3B2',
-      displayName: formData.displayName || assistant?.client?.name || formData.instanceName,
+      displayName: formData.displayName.trim() || assistant?.client?.name || formData.instanceName.trim(),
       connectionStatus: "connecting",
       webhookUrl: `${window.location.origin}/api/webhook/whatsapp/${assistantId}`,
       webhookToken: crypto.randomUUID()
     };
 
+    console.log('Submitting WhatsApp configuration:', instanceData);
     createInstanceMutation.mutate(instanceData);
   };
 
@@ -457,6 +477,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                   type="submit"
                   disabled={createInstanceMutation.isPending || !formData.instanceName?.trim()}
                   className={`${isClientView ? 'w-full' : 'flex-1'} bg-green-600 hover:bg-green-700`}
+                  onClick={() => console.log('WhatsApp configuration button clicked', { formData, assistantId })}
                 >
                   {createInstanceMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />

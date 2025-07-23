@@ -1802,6 +1802,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/assistants/:assistantId/whatsapp", async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);
+      
+      if (!assistantId || isNaN(assistantId)) {
+        return res.status(400).json({ message: "Invalid assistant ID" });
+      }
+
       const {
         instanceName,
         instanceId,
@@ -1814,6 +1819,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         webhookUrl,
         webhookToken
       } = req.body;
+
+      if (!instanceName || !evolutionApiUrl || !apiKey) {
+        return res.status(400).json({ 
+          message: "Missing required fields: instanceName, evolutionApiUrl, and apiKey are required" 
+        });
+      }
+
+      console.log(`Creating/updating WhatsApp instance for assistant ${assistantId}:`, {
+        instanceName,
+        evolutionApiUrl: evolutionApiUrl.substring(0, 50) + '...',
+        displayName,
+        connectionStatus
+      });
 
       // Check if instance already exists
       const existingInstance = await storage.getEvolutionWhatsappInstance(assistantId);
@@ -1829,7 +1847,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           phoneNumber,
           displayName,
           qrCode,
-          connectionStatus: connectionStatus || "connected",
+          connectionStatus: connectionStatus || "connecting",
           webhookUrl,
           webhookToken,
           lastConnectionAt: new Date()
@@ -1845,18 +1863,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
           phoneNumber,
           displayName,
           qrCode,
-          connectionStatus: connectionStatus || "connected",
+          connectionStatus: connectionStatus || "connecting",
           webhookUrl,
           webhookToken,
           lastConnectionAt: new Date()
         });
       }
 
+      console.log('WhatsApp instance created/updated successfully:', instance.id);
+
       // Don't expose sensitive API keys
       const { apiKey: _, ...publicInstance } = instance;
       res.json(publicInstance);
     } catch (error) {
       console.error("Error creating/updating WhatsApp instance:", error);
+      res.status(500).json({ message: "Error creating/updating WhatsApp instance", error: error.message });
+    }
+  });r);r);
       res.status(500).json({ message: "Error creating/updating WhatsApp instance" });
     }
   });
