@@ -136,6 +136,8 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   // Handle form submission
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    console.log('🔧 [WhatsApp] Form submitted, isClientView:', isClientView);
+    console.log('🔧 [WhatsApp] Form data:', formData);
     
     if (!formData.instanceName) {
       toast({
@@ -464,6 +466,11 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                   type="submit"
                   disabled={createInstanceMutation.isPending}
                   className={`${isClientView ? 'w-full' : 'flex-1'} bg-green-600 hover:bg-green-700`}
+                  onClick={(e) => {
+                    console.log('🔧 [WhatsApp] Button clicked, isClientView:', isClientView);
+                    console.log('🔧 [WhatsApp] Button event:', e);
+                    // Let the form handle the submission
+                  }}
                 >
                   {createInstanceMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
