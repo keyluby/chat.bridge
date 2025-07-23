@@ -827,11 +827,11 @@ export default function AssistantConfig() {
                         type="button"
                         variant="default"
                         onClick={() => {
-                          // Always redirect to widget configuration, creating if necessary
+                          // Navigate to client widget configuration with proper routes
                           if (existingWidget) {
-                            setLocation(`/widget/${existingWidget.id}/configure`);
+                            setLocation(`/client/${selectedClient?.id}/widget/${existingWidget.id}/configure`);
                           } else {
-                            setLocation(`/widget/${existingAssistant.id}`);
+                            setLocation(`/client/${selectedClient?.id}/widget/${existingAssistant.id}`);
                           }
                         }}
                         className="flex items-center gap-2"
