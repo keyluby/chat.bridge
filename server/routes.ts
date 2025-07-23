@@ -1847,6 +1847,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let actualConnectionStatus = connectionStatus || "connecting";
       
       try {
+        // First, test connection to Evolution API
+        console.log('🔗 Testing Evolution API connection:', evolutionApiUrl);
+        try {
+          const testResponse = await fetch(evolutionApiUrl, { method: 'HEAD', timeout: 5000 });
+          console.log('🔗 Evolution API test status:', testResponse.status, testResponse.statusText);
+        } catch (testError) {
+          console.log('❌ Evolution API connection test failed:', testError);
+        }
+
         // First, create/check the instance in Evolution API
         console.log('📞 Calling Evolution API to create instance:', { instanceName, evolutionApiUrl });
         const createInstanceResponse = await fetch(`${evolutionApiUrl}/instance/create`, {
