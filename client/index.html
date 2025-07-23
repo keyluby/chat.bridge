@@ -34,8 +34,14 @@
             // For Replit, use the same host without specifying port
             wsUrl = `${protocol}//${host}/?token=ETJpkC5QGyOV`;
           } else {
-            // For localhost development
-            wsUrl = `${protocol}//${host}:${port}/?token=ETJpkC5QGyOV`;
+            // For localhost development - only add port if it's defined and not empty
+            if (port && port !== 'undefined' && port !== '') {
+              wsUrl = `${protocol}//${host}:${port}/?token=ETJpkC5QGyOV`;
+            } else {
+              // Fallback to default ports
+              const defaultPort = protocol === 'wss:' ? '443' : '80';
+              wsUrl = `${protocol}//${host}:${defaultPort}/?token=ETJpkC5QGyOV`;
+            }
           }
 
           console.log('Attempting WebSocket connection to:', wsUrl);
