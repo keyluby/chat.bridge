@@ -46,9 +46,10 @@ interface EvolutionWhatsAppInstance {
 
 interface EvolutionWhatsAppIntegrationProps {
   assistantId?: number;
+  isClientView?: boolean;
 }
 
-const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> = ({ assistantId }) => {
+const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> = ({ assistantId, isClientView = false }) => {
   const [isConfiguring, setIsConfiguring] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
   const [formData, setFormData] = useState({
@@ -69,10 +70,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   // Create/Update WhatsApp instance mutation
   const createInstanceMutation = useMutation({
     mutationFn: (instanceData: any) => 
-      apiRequest(`/api/assistants/${assistantId}/whatsapp`, {
-        method: 'POST',
-        body: JSON.stringify(instanceData),
-      }),
+      apiRequest(`/api/assistants/${assistantId}/whatsapp`, 'POST', instanceData),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
       setIsConfiguring(false);
@@ -94,9 +92,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   // Delete WhatsApp instance mutation
   const deleteInstanceMutation = useMutation({
     mutationFn: () => 
-      apiRequest(`/api/assistants/${assistantId}/whatsapp`, {
-        method: 'DELETE',
-      }),
+      apiRequest(`/api/assistants/${assistantId}/whatsapp`, 'DELETE'),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
       toast({
@@ -307,7 +303,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
               className="w-full bg-green-600 hover:bg-green-700 text-white"
             >
               <Plus className="h-4 w-4 mr-2" />
-              Configurar WhatsApp con Evolution API
+              {isClientView ? "Configurar WhatsApp con Evolution API" : "Configurar WhatsApp con Evolution API"}
             </Button>
           </CardContent>
         </Card>
