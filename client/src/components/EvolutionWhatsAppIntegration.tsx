@@ -44,6 +44,15 @@ interface EvolutionWhatsAppInstance {
   createdAt: string;
 }
 
+interface Assistant {
+  id: number;
+  name: string;
+  client?: {
+    id: number;
+    name: string;
+  };
+}
+
 interface EvolutionWhatsAppIntegrationProps {
   assistantId?: number;
   isClientView?: boolean;
@@ -54,12 +63,27 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   const [showApiKey, setShowApiKey] = useState(false);
   const [formData, setFormData] = useState({
     instanceName: '',
-    evolutionApiUrl: '',
-    apiKey: '',
     displayName: ''
   });
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Fetch assistant information
+  const { data: assistant } = useQuery<Assistant>({
+    queryKey: [`/api/assistants/${assistantId}`],
+    enabled: !!assistantId,
+  });
+
+  // Auto-populate instance name based on client name
+  React.useEffect(() => {
+    if (assistant?.client?.name && !formData.instanceName) {
+      const instanceName = assistant.client.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      setFormData(prev => ({
+        ...prev,
+        instanceName: instanceName
+      }));
+    }
+  }, [assistant, formData.instanceName]);
 
   // Fetch WhatsApp instance status
   const { data: whatsappInstance, isLoading: instanceLoading } = useQuery({
@@ -74,7 +98,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
       setIsConfiguring(false);
-      setFormData({ instanceName: '', evolutionApiUrl: '', apiKey: '', displayName: '' });
+      setFormData({ instanceName: '', displayName: '' });
       toast({
         title: "WhatsApp configurado exitosamente",
         description: "Tu asistente ahora está conectado con WhatsApp a través de Evolution API."
@@ -113,20 +137,21 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.instanceName || !formData.evolutionApiUrl || !formData.apiKey) {
+    if (!formData.instanceName) {
       toast({
         title: "Campos requeridos",
-        description: "Por favor completa todos los campos obligatorios.",
+        description: "Por favor ingresa el nombre de la instancia.",
         variant: "destructive"
       });
       return;
     }
 
+    // Use Evolution API configuration from environment variables
     const instanceData = {
       instanceName: formData.instanceName,
-      evolutionApiUrl: formData.evolutionApiUrl,
-      apiKey: formData.apiKey,
-      displayName: formData.displayName || formData.instanceName,
+      evolutionApiUrl: import.meta.env.VITE_EVOLUTION_API_URL,
+      apiKey: import.meta.env.VITE_EVOLUTION_API_KEY,
+      displayName: formData.displayName || assistant?.client?.name || formData.instanceName,
       connectionStatus: "connecting",
       webhookUrl: `${window.location.origin}/api/webhook/whatsapp/${assistantId}`,
       webhookToken: crypto.randomUUID()
@@ -332,84 +357,96 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="instanceName" className="text-sm font-medium">
-                  Nombre de la Instancia *
-                </Label>
-                <Input
-                  id="instanceName"
-                  value={formData.instanceName}
-                  onChange={(e) => handleInputChange('instanceName', e.target.value)}
-                  placeholder="mi-empresa-whatsapp"
-                  className="bg-white"
-                  required
-                />
-                <p className="text-xs text-gray-500">
-                  Identificador único para tu instancia de WhatsApp
-                </p>
-              </div>
+              {isClientView ? (
+                // Simplified form for clients
+                <>
+                  <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                    <h3 className="font-semibold text-blue-800 mb-2">🚀 Configuración Automática</h3>
+                    <p className="text-sm text-blue-700 mb-3">
+                      Tu WhatsApp se conectará automáticamente a nuestro servidor Evolution API. 
+                      Una vez configurado, podrás escanear un código QR para vincular tu número de WhatsApp.
+                    </p>
+                    <div className="text-xs text-blue-600 bg-blue-100 p-2 rounded">
+                      <strong>Servidor:</strong> {import.meta.env.VITE_EVOLUTION_API_URL || 'Configurado'}
+                    </div>
+                  </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="evolutionApiUrl" className="text-sm font-medium">
-                  URL del Servidor Evolution API *
-                </Label>
-                <Input
-                  id="evolutionApiUrl"
-                  value={formData.evolutionApiUrl}
-                  onChange={(e) => handleInputChange('evolutionApiUrl', e.target.value)}
-                  placeholder="https://api.mi-evolution.com"
-                  className="bg-white"
-                  required
-                />
-                <p className="text-xs text-gray-500">
-                  URL base de tu servidor Evolution API
-                </p>
-              </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="instanceName" className="text-sm font-medium">
+                      Nombre de la Instancia
+                    </Label>
+                    <Input
+                      id="instanceName"
+                      value={formData.instanceName}
+                      onChange={(e) => handleInputChange('instanceName', e.target.value)}
+                      placeholder="mi-empresa-whatsapp"
+                      className="bg-white"
+                      required
+                    />
+                    <p className="text-xs text-gray-500">
+                      Se generó automáticamente basado en tu empresa. Puedes modificarlo si lo deseas.
+                    </p>
+                  </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="apiKey" className="text-sm font-medium">
-                  API Key de Evolution *
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="apiKey"
-                    type={showApiKey ? "text" : "password"}
-                    value={formData.apiKey}
-                    onChange={(e) => handleInputChange('apiKey', e.target.value)}
-                    placeholder="tu-api-key-de-evolution"
-                    className="bg-white pr-10"
-                    required
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowApiKey(!showApiKey)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 p-0"
-                  >
-                    {showApiKey ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </Button>
-                </div>
-                <p className="text-xs text-gray-500">
-                  Clave de API para autenticarse con Evolution API
-                </p>
-              </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="displayName" className="text-sm font-medium">
+                      Nombre Comercial (Opcional)
+                    </Label>
+                    <Input
+                      id="displayName"
+                      value={formData.displayName}
+                      onChange={(e) => handleInputChange('displayName', e.target.value)}
+                      placeholder={assistant?.client?.name || "Mi Empresa"}
+                      className="bg-white"
+                    />
+                    <p className="text-xs text-gray-500">
+                      Nombre que aparecerá en WhatsApp. Si lo dejas vacío, se usará el nombre de tu empresa.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                // Full technical form for agencies  
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="instanceName" className="text-sm font-medium">
+                      Nombre de la Instancia *
+                    </Label>
+                    <Input
+                      id="instanceName"
+                      value={formData.instanceName}
+                      onChange={(e) => handleInputChange('instanceName', e.target.value)}
+                      placeholder="mi-empresa-whatsapp"
+                      className="bg-white"
+                      required
+                    />
+                    <p className="text-xs text-gray-500">
+                      Identificador único para la instancia de WhatsApp
+                    </p>
+                  </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="displayName" className="text-sm font-medium">
-                  Nombre Comercial
-                </Label>
-                <Input
-                  id="displayName"
-                  value={formData.displayName}
-                  onChange={(e) => handleInputChange('displayName', e.target.value)}
-                  placeholder="Mi Empresa"
-                  className="bg-white"
-                />
-                <p className="text-xs text-gray-500">
-                  Nombre que aparecerá en WhatsApp (opcional)
-                </p>
-              </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="displayName" className="text-sm font-medium">
+                      Nombre Comercial
+                    </Label>
+                    <Input
+                      id="displayName"
+                      value={formData.displayName}
+                      onChange={(e) => handleInputChange('displayName', e.target.value)}
+                      placeholder="Mi Empresa"
+                      className="bg-white"
+                    />
+                    <p className="text-xs text-gray-500">
+                      Nombre que aparecerá en WhatsApp (opcional)
+                    </p>
+                  </div>
+
+                  <div className="bg-yellow-50 p-3 rounded-lg border border-yellow-200">
+                    <p className="text-sm text-yellow-800">
+                      <strong>Nota:</strong> La URL del servidor y API Key se configuran desde las variables de entorno del sistema.
+                    </p>
+                  </div>
+                </>
+              )}
 
               <div className="flex gap-2 pt-4">
                 {!isClientView && (
