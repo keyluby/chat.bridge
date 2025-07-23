@@ -91,14 +91,14 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
     queryKey: [`/api/assistants/${assistantId}/whatsapp`],
     enabled: !!assistantId,
     retry: false,
-    refetchInterval: (data, query) => {
+    refetchInterval: (query) => {
+      const data = query.state.data as EvolutionWhatsAppInstance;
       // If we have an instance and it's connecting, poll every 3 seconds for QR updates
-      const instance = data as EvolutionWhatsAppInstance;
-      if (instance && (instance.connectionStatus === 'connecting' || instance.connectionStatus === 'disconnected') && pollingQR) {
+      if (data && (data.connectionStatus === 'connecting' || data.connectionStatus === 'disconnected') && pollingQR) {
         return 3000;
       }
       // If connected, check every 30 seconds for status updates
-      if (instance && instance.connectionStatus === 'connected') {
+      if (data && data.connectionStatus === 'connected') {
         return 30000;
       }
       return false;
