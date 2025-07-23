@@ -107,25 +107,22 @@ export const messages = pgTable("messages", {
   timestamp: timestamp("timestamp").defaultNow().notNull(),
 });
 
-// WhatsApp Business Integration tables
-export const whatsappBusinessAccounts = pgTable("whatsapp_business_accounts", {
+// Evolution API WhatsApp Integration tables
+export const evolutionWhatsappInstances = pgTable("evolution_whatsapp_instances", {
   id: serial("id").primaryKey(),
   assistantId: integer("assistant_id").references(() => assistants.id).notNull(),
-  wabaId: varchar("waba_id", { length: 255 }).notNull(),
-  businessPhoneNumberId: varchar("business_phone_number_id", { length: 255 }).notNull(),
-  phoneNumber: varchar("phone_number", { length: 50 }).notNull(),
+  instanceName: varchar("instance_name", { length: 255 }).notNull(),
+  instanceId: varchar("instance_id", { length: 255 }),
+  apiKey: text("api_key").notNull(),
+  evolutionApiUrl: text("evolution_api_url").notNull(),
+  phoneNumber: varchar("phone_number", { length: 50 }),
   displayName: varchar("display_name", { length: 255 }),
-  businessToken: text("business_token").notNull(),
-  tokenExpiresAt: timestamp("token_expires_at"),
-  status: varchar("status", { length: 50 }).default("active").notNull(),
-  verificationStatus: varchar("verification_status", { length: 50 }).default("pending").notNull(),
-  // META configuration
-  metaAppId: varchar("meta_app_id", { length: 255 }),
-  metaConfigurationId: varchar("meta_configuration_id", { length: 255 }),
-  // Webhook configuration for WhatsApp
+  qrCode: text("qr_code"),
+  connectionStatus: varchar("connection_status", { length: 50 }).default("disconnected").notNull(),
   webhookUrl: text("webhook_url"),
-  webhookVerifyToken: varchar("webhook_verify_token", { length: 255 }),
+  webhookToken: varchar("webhook_token", { length: 255 }),
   isActive: boolean("is_active").default(true).notNull(),
+  lastConnectionAt: timestamp("last_connection_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -168,7 +165,7 @@ export const assistantsRelations = relations(assistants, ({ one, many }) => ({
   }),
   widgets: many(widgets),
   conversations: many(conversations),
-  whatsappBusinessAccounts: many(whatsappBusinessAccounts),
+  evolutionWhatsappInstances: many(evolutionWhatsappInstances),
   socialMediaIntegrations: many(socialMediaIntegrations),
 }));
 
@@ -198,9 +195,9 @@ export const messagesRelations = relations(messages, ({ one }) => ({
   }),
 }));
 
-export const whatsappBusinessAccountsRelations = relations(whatsappBusinessAccounts, ({ one }) => ({
+export const evolutionWhatsappInstancesRelations = relations(evolutionWhatsappInstances, ({ one }) => ({
   assistant: one(assistants, {
-    fields: [whatsappBusinessAccounts.assistantId],
+    fields: [evolutionWhatsappInstances.assistantId],
     references: [assistants.id],
   }),
 }));
@@ -261,7 +258,7 @@ export const insertMessageSchema = createInsertSchema(messages).omit({
   timestamp: true,
 });
 
-export const insertWhatsappBusinessAccountSchema = createInsertSchema(whatsappBusinessAccounts).omit({
+export const insertEvolutionWhatsappInstanceSchema = createInsertSchema(evolutionWhatsappInstances).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -280,7 +277,7 @@ export type Assistant = typeof assistants.$inferSelect;
 export type Widget = typeof widgets.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;
-export type WhatsappBusinessAccount = typeof whatsappBusinessAccounts.$inferSelect;
+export type EvolutionWhatsappInstance = typeof evolutionWhatsappInstances.$inferSelect;
 export type SocialMediaIntegration = typeof socialMediaIntegrations.$inferSelect;
 
 export type InsertAgency = z.infer<typeof insertAgencySchema>;
@@ -289,7 +286,7 @@ export type InsertAssistant = z.infer<typeof insertAssistantSchema>;
 export type InsertWidget = z.infer<typeof insertWidgetSchema>;
 export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
-export type InsertWhatsappBusinessAccount = z.infer<typeof insertWhatsappBusinessAccountSchema>;
+export type InsertEvolutionWhatsappInstance = z.infer<typeof insertEvolutionWhatsappInstanceSchema>;
 export type InsertSocialMediaIntegration = z.infer<typeof insertSocialMediaIntegrationSchema>;
 
 // Additional schemas for API endpoints

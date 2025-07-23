@@ -1630,98 +1630,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Serve uploaded files
   app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
-  // WhatsApp Business Integration Routes
+  // Evolution API WhatsApp Integration Routes
   
-  // Get WhatsApp Business Account for assistant
+  // Get Evolution WhatsApp Instance for assistant
   app.get("/api/assistants/:assistantId/whatsapp", async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);
-      const account = await storage.getWhatsappBusinessAccount(assistantId);
+      const instance = await storage.getEvolutionWhatsappInstance(assistantId);
       
-      if (!account) {
-        return res.status(404).json({ message: "WhatsApp Business account not found" });
+      if (!instance) {
+        return res.status(404).json({ message: "WhatsApp instance not found" });
       }
       
-      // Don't expose sensitive tokens in response
-      const { businessToken, ...publicAccount } = account;
-      res.json(publicAccount);
+      // Don't expose sensitive API keys in response
+      const { apiKey, ...publicInstance } = instance;
+      res.json(publicInstance);
     } catch (error) {
-      console.error("Error fetching WhatsApp Business account:", error);
-      res.status(500).json({ message: "Error fetching WhatsApp Business account" });
+      console.error("Error fetching WhatsApp instance:", error);
+      res.status(500).json({ message: "Error fetching WhatsApp instance" });
     }
   });
 
-  // Create/Update WhatsApp Business Account
+  // Create/Update Evolution WhatsApp Instance
   app.post("/api/assistants/:assistantId/whatsapp", async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);
       const {
-        wabaId,
-        businessPhoneNumberId,
+        instanceName,
+        instanceId,
+        apiKey,
+        evolutionApiUrl,
         phoneNumber,
         displayName,
-        businessToken,
-        metaAppId,
-        metaConfigurationId
+        qrCode,
+        connectionStatus,
+        webhookUrl,
+        webhookToken
       } = req.body;
 
-      // Check if account already exists
-      const existingAccount = await storage.getWhatsappBusinessAccount(assistantId);
+      // Check if instance already exists
+      const existingInstance = await storage.getEvolutionWhatsappInstance(assistantId);
       
-      let account;
-      if (existingAccount) {
-        // Update existing account
-        account = await storage.updateWhatsappBusinessAccount(existingAccount.id, {
-          wabaId,
-          businessPhoneNumberId,
+      let instance;
+      if (existingInstance) {
+        // Update existing instance
+        instance = await storage.updateEvolutionWhatsappInstance(existingInstance.id, {
+          instanceName,
+          instanceId,
+          apiKey,
+          evolutionApiUrl,
           phoneNumber,
           displayName,
-          businessToken,
-          metaAppId,
-          metaConfigurationId,
-          status: "active",
-          verificationStatus: "verified"
+          qrCode,
+          connectionStatus: connectionStatus || "connected",
+          webhookUrl,
+          webhookToken,
+          lastConnectionAt: new Date()
         });
       } else {
-        // Create new account
-        account = await storage.createWhatsappBusinessAccount({
+        // Create new instance
+        instance = await storage.createEvolutionWhatsappInstance({
           assistantId,
-          wabaId,
-          businessPhoneNumberId,
+          instanceName,
+          instanceId,
+          apiKey,
+          evolutionApiUrl,
           phoneNumber,
           displayName,
-          businessToken,
-          metaAppId,
-          metaConfigurationId,
-          status: "active",
-          verificationStatus: "verified"
+          qrCode,
+          connectionStatus: connectionStatus || "connected",
+          webhookUrl,
+          webhookToken,
+          lastConnectionAt: new Date()
         });
       }
 
-      // Don't expose sensitive tokens
-      const { businessToken: _, ...publicAccount } = account;
-      res.json(publicAccount);
+      // Don't expose sensitive API keys
+      const { apiKey: _, ...publicInstance } = instance;
+      res.json(publicInstance);
     } catch (error) {
-      console.error("Error creating/updating WhatsApp Business account:", error);
-      res.status(500).json({ message: "Error creating/updating WhatsApp Business account" });
+      console.error("Error creating/updating WhatsApp instance:", error);
+      res.status(500).json({ message: "Error creating/updating WhatsApp instance" });
     }
   });
 
-  // Delete WhatsApp Business Account
+  // Delete Evolution WhatsApp Instance
   app.delete("/api/assistants/:assistantId/whatsapp", async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);
-      const account = await storage.getWhatsappBusinessAccount(assistantId);
+      const instance = await storage.getEvolutionWhatsappInstance(assistantId);
       
-      if (!account) {
-        return res.status(404).json({ message: "WhatsApp Business account not found" });
+      if (!instance) {
+        return res.status(404).json({ message: "WhatsApp instance not found" });
       }
       
-      await storage.deleteWhatsappBusinessAccount(account.id);
-      res.json({ message: "WhatsApp Business account deleted successfully" });
+      await storage.deleteEvolutionWhatsappInstance(instance.id);
+      res.json({ message: "WhatsApp instance deleted successfully" });
     } catch (error) {
-      console.error("Error deleting WhatsApp Business account:", error);
-      res.status(500).json({ message: "Error deleting WhatsApp Business account" });
+      console.error("Error deleting WhatsApp instance:", error);
+      res.status(500).json({ message: "Error deleting WhatsApp instance" });
     }
   });
 

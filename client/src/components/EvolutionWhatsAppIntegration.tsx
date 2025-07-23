@@ -1,0 +1,478 @@
+import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
+import { 
+  CheckCircle, 
+  XCircle, 
+  Phone, 
+  Settings, 
+  Trash2, 
+  AlertTriangle, 
+  MessageCircle,
+  Loader2,
+  ExternalLink,
+  Smartphone,
+  QrCode,
+  Server,
+  Key,
+  Globe,
+  Plus,
+  Eye,
+  EyeOff
+} from 'lucide-react';
+
+interface EvolutionWhatsAppInstance {
+  id: number;
+  instanceName: string;
+  instanceId?: string;
+  evolutionApiUrl: string;
+  phoneNumber?: string;
+  displayName?: string;
+  qrCode?: string;
+  connectionStatus: string;
+  webhookUrl?: string;
+  webhookToken?: string;
+  isActive: boolean;
+  lastConnectionAt?: string;
+  createdAt: string;
+}
+
+interface EvolutionWhatsAppIntegrationProps {
+  assistantId?: number;
+}
+
+const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> = ({ assistantId }) => {
+  const [isConfiguring, setIsConfiguring] = useState(false);
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [formData, setFormData] = useState({
+    instanceName: '',
+    evolutionApiUrl: '',
+    apiKey: '',
+    displayName: ''
+  });
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Fetch WhatsApp instance status
+  const { data: whatsappInstance, isLoading: instanceLoading } = useQuery({
+    queryKey: [`/api/assistants/${assistantId}/whatsapp`],
+    enabled: !!assistantId,
+  });
+
+  // Create/Update WhatsApp instance mutation
+  const createInstanceMutation = useMutation({
+    mutationFn: (instanceData: any) => 
+      apiRequest(`/api/assistants/${assistantId}/whatsapp`, {
+        method: 'POST',
+        body: JSON.stringify(instanceData),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
+      setIsConfiguring(false);
+      setFormData({ instanceName: '', evolutionApiUrl: '', apiKey: '', displayName: '' });
+      toast({
+        title: "WhatsApp configurado exitosamente",
+        description: "Tu asistente ahora está conectado con WhatsApp a través de Evolution API."
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error de configuración",
+        description: error.message || "No se pudo configurar WhatsApp",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Delete WhatsApp instance mutation
+  const deleteInstanceMutation = useMutation({
+    mutationFn: () => 
+      apiRequest(`/api/assistants/${assistantId}/whatsapp`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
+      toast({
+        title: "WhatsApp desconectado",
+        description: "La integración con WhatsApp ha sido eliminada."
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error al desconectar",
+        description: error.message || "No se pudo desconectar WhatsApp",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Handle form submission
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!formData.instanceName || !formData.evolutionApiUrl || !formData.apiKey) {
+      toast({
+        title: "Campos requeridos",
+        description: "Por favor completa todos los campos obligatorios.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const instanceData = {
+      instanceName: formData.instanceName,
+      evolutionApiUrl: formData.evolutionApiUrl,
+      apiKey: formData.apiKey,
+      displayName: formData.displayName || formData.instanceName,
+      connectionStatus: "connecting",
+      webhookUrl: `${window.location.origin}/api/webhook/whatsapp/${assistantId}`,
+      webhookToken: crypto.randomUUID()
+    };
+
+    createInstanceMutation.mutate(instanceData);
+  };
+
+  // Handle form input changes
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  // Handle instance deletion
+  const handleDeleteInstance = () => {
+    if (window.confirm('¿Estás seguro de que quieres desconectar WhatsApp? Esto eliminará toda la configuración.')) {
+      deleteInstanceMutation.mutate();
+    }
+  };
+
+  if (!assistantId) {
+    return (
+      <Alert>
+        <AlertTriangle className="h-4 w-4" />
+        <AlertDescription>
+          Selecciona un asistente para configurar WhatsApp.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  if (instanceLoading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-6 w-6 animate-spin" />
+        <span className="ml-2 text-sm text-gray-600">Verificando configuración...</span>
+      </div>
+    );
+  }
+
+  const instance = whatsappInstance as EvolutionWhatsAppInstance;
+
+  return (
+    <div className="space-y-4">
+      {instance ? (
+        // Instance is configured
+        <Card className="border-green-200 bg-green-50">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center justify-between text-sm">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-green-600" />
+                <span className="text-green-800">WhatsApp Conectado con Evolution API</span>
+              </div>
+              <Badge variant="secondary" className="bg-green-100 text-green-800">
+                {instance.connectionStatus === 'connected' ? 'Conectado' : 
+                 instance.connectionStatus === 'connecting' ? 'Conectando' : 'Desconectado'}
+              </Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 gap-3">
+              <div className="flex items-center gap-2">
+                <Server className="h-4 w-4 text-green-600" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-green-800">Instancia:</p>
+                  <p className="text-xs text-green-700">{instance.instanceName}</p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-green-600" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-green-800">Servidor Evolution API:</p>
+                  <p className="text-xs text-green-700 break-all">{instance.evolutionApiUrl}</p>
+                </div>
+              </div>
+
+              {instance.phoneNumber && (
+                <div className="flex items-center gap-2">
+                  <Phone className="h-4 w-4 text-green-600" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-green-800">Número de WhatsApp:</p>
+                    <p className="text-xs text-green-700">{instance.phoneNumber}</p>
+                  </div>
+                </div>
+              )}
+              
+              {instance.displayName && (
+                <div className="flex items-center gap-2">
+                  <Smartphone className="h-4 w-4 text-green-600" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-green-800">Nombre comercial:</p>
+                    <p className="text-xs text-green-700">{instance.displayName}</p>
+                  </div>
+                </div>
+              )}
+
+              {instance.lastConnectionAt && (
+                <div className="flex items-center gap-2">
+                  <MessageCircle className="h-4 w-4 text-green-600" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-green-800">Última conexión:</p>
+                    <p className="text-xs text-green-700">
+                      {new Date(instance.lastConnectionAt).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {instance.qrCode && (
+              <div className="mt-4 p-3 bg-white border border-green-200 rounded-lg">
+                <div className="flex items-center gap-2 mb-2">
+                  <QrCode className="h-4 w-4 text-green-600" />
+                  <span className="text-sm font-medium text-green-800">Código QR para conectar</span>
+                </div>
+                <div className="flex justify-center">
+                  <img 
+                    src={`data:image/png;base64,${instance.qrCode}`} 
+                    alt="QR Code para WhatsApp"
+                    className="max-w-48 h-auto border rounded"
+                  />
+                </div>
+                <p className="text-xs text-center text-green-600 mt-2">
+                  Escanea este código QR con WhatsApp para conectar
+                </p>
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsConfiguring(true)}
+                disabled={createInstanceMutation.isPending}
+                className="flex-1"
+              >
+                <Settings className="h-3 w-3 mr-2" />
+                Reconfigurar
+              </Button>
+              
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleDeleteInstance}
+                disabled={deleteInstanceMutation.isPending}
+              >
+                {deleteInstanceMutation.isPending ? (
+                  <Loader2 className="h-3 w-3 animate-spin mr-2" />
+                ) : (
+                  <Trash2 className="h-3 w-3 mr-2" />
+                )}
+                Desconectar
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        // Instance not configured
+        <Card className="border-orange-200 bg-orange-50">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <XCircle className="h-4 w-4 text-orange-600" />
+              <span className="text-orange-800">WhatsApp No Configurado</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-orange-700">
+              Tu asistente no está conectado con WhatsApp. Configúralo ahora usando Evolution API para que tus usuarios puedan chatear contigo directamente desde WhatsApp.
+            </p>
+            
+            <Button
+              onClick={() => setIsConfiguring(true)}
+              className="w-full bg-green-600 hover:bg-green-700 text-white"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Configurar WhatsApp con Evolution API
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Configuration Modal/Form */}
+      {isConfiguring && (
+        <Card className="border-blue-200 bg-blue-50">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center justify-between text-sm">
+              <div className="flex items-center gap-2">
+                <Settings className="h-4 w-4 text-blue-600" />
+                <span className="text-blue-800">Configurar Evolution API</span>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsConfiguring(false)}
+                className="text-blue-600 hover:text-blue-800"
+              >
+                ✕
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="instanceName" className="text-sm font-medium">
+                  Nombre de la Instancia *
+                </Label>
+                <Input
+                  id="instanceName"
+                  value={formData.instanceName}
+                  onChange={(e) => handleInputChange('instanceName', e.target.value)}
+                  placeholder="mi-empresa-whatsapp"
+                  className="bg-white"
+                  required
+                />
+                <p className="text-xs text-gray-500">
+                  Identificador único para tu instancia de WhatsApp
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="evolutionApiUrl" className="text-sm font-medium">
+                  URL del Servidor Evolution API *
+                </Label>
+                <Input
+                  id="evolutionApiUrl"
+                  value={formData.evolutionApiUrl}
+                  onChange={(e) => handleInputChange('evolutionApiUrl', e.target.value)}
+                  placeholder="https://api.mi-evolution.com"
+                  className="bg-white"
+                  required
+                />
+                <p className="text-xs text-gray-500">
+                  URL base de tu servidor Evolution API
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="apiKey" className="text-sm font-medium">
+                  API Key de Evolution *
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="apiKey"
+                    type={showApiKey ? "text" : "password"}
+                    value={formData.apiKey}
+                    onChange={(e) => handleInputChange('apiKey', e.target.value)}
+                    placeholder="tu-api-key-de-evolution"
+                    className="bg-white pr-10"
+                    required
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowApiKey(!showApiKey)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 p-0"
+                  >
+                    {showApiKey ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                  </Button>
+                </div>
+                <p className="text-xs text-gray-500">
+                  Clave de API para autenticarse con Evolution API
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="displayName" className="text-sm font-medium">
+                  Nombre Comercial
+                </Label>
+                <Input
+                  id="displayName"
+                  value={formData.displayName}
+                  onChange={(e) => handleInputChange('displayName', e.target.value)}
+                  placeholder="Mi Empresa"
+                  className="bg-white"
+                />
+                <p className="text-xs text-gray-500">
+                  Nombre que aparecerá en WhatsApp (opcional)
+                </p>
+              </div>
+
+              <div className="flex gap-2 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsConfiguring(false)}
+                  disabled={createInstanceMutation.isPending}
+                  className="flex-1"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createInstanceMutation.isPending}
+                  className="flex-1 bg-green-600 hover:bg-green-700"
+                >
+                  {createInstanceMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <MessageCircle className="h-4 w-4 mr-2" />
+                  )}
+                  Configurar WhatsApp
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Information about Evolution API */}
+      <Alert>
+        <ExternalLink className="h-4 w-4" />
+        <AlertDescription className="text-xs">
+          <strong>Evolution API:</strong> Necesitas un servidor Evolution API ejecutándose para usar esta integración. 
+          Puedes instalar Evolution API en tu propio servidor o usar un servicio hospedado. 
+          Visita <a href="https://github.com/EvolutionAPI/evolution-api" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">
+            GitHub Evolution API
+          </a> para más información.
+        </AlertDescription>
+      </Alert>
+
+      {/* Features included */}
+      <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+        <div className="flex items-start gap-2">
+          <CheckCircle className="h-4 w-4 text-green-600 mt-0.5" />
+          <div className="text-xs text-green-800">
+            <p className="font-medium mb-2">Funcionalidades incluidas automáticamente:</p>
+            <ul className="space-y-1 text-green-700">
+              <li>• Buffer de mensajes inteligente (configurado en Ajustes)</li>
+              <li>• Respuestas humanizadas (timing natural entre mensajes)</li>
+              <li>• Transcripción de audio con OpenAI Whisper</li>
+              <li>• Análisis de imágenes con GPT-4o Vision</li>
+              <li>• Integración completa con N8N webhooks</li>
+              <li>• Control humano en tiempo real desde dashboard</li>
+              <li>• Conexión estable y confiable con WhatsApp</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default EvolutionWhatsAppIntegration;

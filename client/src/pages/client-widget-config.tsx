@@ -21,7 +21,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertWidgetSchema } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
 import ClientSidebar from "@/components/ClientSidebar";
-import WhatsAppBusinessIntegration from "@/components/WhatsAppBusinessIntegration";
+import EvolutionWhatsAppIntegration from "@/components/EvolutionWhatsAppIntegration";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { MessageCircle, Share2, Facebook, Instagram } from "lucide-react";
 import { 
@@ -1782,23 +1782,23 @@ export default function ClientWidgetConfig() {
                               </CardContent>
                             </Card>
 
-                            {/* WhatsApp Business Integration with META Embedded Signup */}
+                            {/* WhatsApp Integration with Evolution API */}
                             <Card className="border-green-200">
                               <CardHeader className="pb-3">
                                 <CardTitle className="flex items-center gap-2 text-sm">
                                   <MessageCircle className="h-4 w-4 text-green-600" />
-                                  WhatsApp Business API
+                                  WhatsApp con Evolution API
                                 </CardTitle>
                               </CardHeader>
                               <CardContent className="space-y-4">
                                 <div className="space-y-4">
                                   <div className="space-y-1">
-                                    <p className="text-sm text-gray-700">Conecta tu asistente con WhatsApp Business usando META Embedded Signup</p>
-                                    <p className="text-xs text-gray-500">Configuración fácil y rápida con todas las funcionalidades avanzadas (buffer de mensajes, respuestas humanizadas, etc.)</p>
+                                    <p className="text-sm text-gray-700">Conecta tu asistente con WhatsApp usando Evolution API</p>
+                                    <p className="text-xs text-gray-500">Integración open source y fácil de configurar con todas las funcionalidades avanzadas (buffer de mensajes, respuestas humanizadas, etc.)</p>
                                   </div>
 
                                   {/* WhatsApp Status Check */}
-                                  <WhatsAppBusinessIntegration assistantId={selectedAssistant?.id} />
+                                  <EvolutionWhatsAppIntegration assistantId={selectedAssistant?.id} />
 
                                   <div className="bg-green-50 border border-green-200 rounded-lg p-4">
                                     <div className="flex items-start gap-2">
@@ -1823,10 +1823,10 @@ export default function ClientWidgetConfig() {
                                       <div className="text-xs text-blue-800">
                                         <p className="font-medium mb-1">Proceso de configuración:</p>
                                         <ol className="space-y-1 text-blue-700 list-decimal list-inside">
-                                          <li>Haz clic en "Configurar WhatsApp Business"</li>
-                                          <li>Autentica tu cuenta comercial de META</li>
-                                          <li>Selecciona o crea tu WhatsApp Business Account</li>
-                                          <li>Configura tu número de teléfono comercial</li>
+                                          <li>Haz clic en "Configurar WhatsApp con Evolution API"</li>
+                                          <li>Ingresa la URL de tu servidor Evolution API</li>
+                                          <li>Proporciona tu API Key de Evolution</li>
+                                          <li>Escanea el código QR con WhatsApp</li>
                                           <li>¡Listo! Tu asistente estará disponible en WhatsApp</li>
                                         </ol>
                                       </div>

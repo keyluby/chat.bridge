@@ -1,9 +1,9 @@
 import { 
-  agencies, clients, assistants, widgets, conversations, messages, whatsappBusinessAccounts, socialMediaIntegrations,
+  agencies, clients, assistants, widgets, conversations, messages, evolutionWhatsappInstances, socialMediaIntegrations,
   type Agency, type Client, type Assistant, type Widget, type Conversation, type Message, 
-  type WhatsappBusinessAccount, type SocialMediaIntegration,
+  type EvolutionWhatsappInstance, type SocialMediaIntegration,
   type InsertAgency, type InsertClient, type InsertAssistant, type InsertWidget, 
-  type InsertConversation, type InsertMessage, type InsertWhatsappBusinessAccount, type InsertSocialMediaIntegration
+  type InsertConversation, type InsertMessage, type InsertEvolutionWhatsappInstance, type InsertSocialMediaIntegration
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, count, or, inArray, isNull, sql, asc } from "drizzle-orm";
@@ -57,11 +57,11 @@ interface IStorage {
   deleteMessage(messageId: number): Promise<void>;
   getAllConversations(): Promise<Conversation[]>;
 
-  // WhatsApp Business methods
-  createWhatsappBusinessAccount(account: InsertWhatsappBusinessAccount): Promise<WhatsappBusinessAccount>;
-  getWhatsappBusinessAccount(assistantId: number): Promise<WhatsappBusinessAccount | undefined>;
-  updateWhatsappBusinessAccount(id: number, updates: Partial<WhatsappBusinessAccount>): Promise<WhatsappBusinessAccount>;
-  deleteWhatsappBusinessAccount(id: number): Promise<void>;
+  // Evolution WhatsApp methods
+  createEvolutionWhatsappInstance(instance: InsertEvolutionWhatsappInstance): Promise<EvolutionWhatsappInstance>;
+  getEvolutionWhatsappInstance(assistantId: number): Promise<EvolutionWhatsappInstance | undefined>;
+  updateEvolutionWhatsappInstance(id: number, updates: Partial<EvolutionWhatsappInstance>): Promise<EvolutionWhatsappInstance>;
+  deleteEvolutionWhatsappInstance(id: number): Promise<void>;
 
   // Social Media Integration methods
   createSocialMediaIntegration(integration: InsertSocialMediaIntegration): Promise<SocialMediaIntegration>;
@@ -589,36 +589,36 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(conversations.startedAt));
   }
 
-  // WhatsApp Business methods
-  async createWhatsappBusinessAccount(account: InsertWhatsappBusinessAccount): Promise<WhatsappBusinessAccount> {
-    const [newAccount] = await db
-      .insert(whatsappBusinessAccounts)
-      .values(account)
+  // Evolution WhatsApp methods
+  async createEvolutionWhatsappInstance(instance: InsertEvolutionWhatsappInstance): Promise<EvolutionWhatsappInstance> {
+    const [newInstance] = await db
+      .insert(evolutionWhatsappInstances)
+      .values(instance)
       .returning();
-    return newAccount;
+    return newInstance;
   }
 
-  async getWhatsappBusinessAccount(assistantId: number): Promise<WhatsappBusinessAccount | undefined> {
-    const [account] = await db
+  async getEvolutionWhatsappInstance(assistantId: number): Promise<EvolutionWhatsappInstance | undefined> {
+    const [instance] = await db
       .select()
-      .from(whatsappBusinessAccounts)
-      .where(eq(whatsappBusinessAccounts.assistantId, assistantId));
-    return account || undefined;
+      .from(evolutionWhatsappInstances)
+      .where(eq(evolutionWhatsappInstances.assistantId, assistantId));
+    return instance || undefined;
   }
 
-  async updateWhatsappBusinessAccount(id: number, updates: Partial<WhatsappBusinessAccount>): Promise<WhatsappBusinessAccount> {
-    const [updatedAccount] = await db
-      .update(whatsappBusinessAccounts)
+  async updateEvolutionWhatsappInstance(id: number, updates: Partial<EvolutionWhatsappInstance>): Promise<EvolutionWhatsappInstance> {
+    const [updatedInstance] = await db
+      .update(evolutionWhatsappInstances)
       .set({ ...updates, updatedAt: new Date() })
-      .where(eq(whatsappBusinessAccounts.id, id))
+      .where(eq(evolutionWhatsappInstances.id, id))
       .returning();
-    return updatedAccount;
+    return updatedInstance;
   }
 
-  async deleteWhatsappBusinessAccount(id: number): Promise<void> {
+  async deleteEvolutionWhatsappInstance(id: number): Promise<void> {
     await db
-      .delete(whatsappBusinessAccounts)
-      .where(eq(whatsappBusinessAccounts.id, id));
+      .delete(evolutionWhatsappInstances)
+      .where(eq(evolutionWhatsappInstances.id, id));
   }
 
   // Social Media Integration methods
