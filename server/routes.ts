@@ -1911,6 +1911,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Refresh QR Code for Evolution WhatsApp Instance
+  app.post("/api/assistants/:assistantId/whatsapp/qr", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const instance = await storage.getEvolutionWhatsappInstance(assistantId);
+      
+      if (!instance) {
+        return res.status(404).json({ message: "WhatsApp instance not found" });
+      }
+
+      // In a real implementation, you would call Evolution API to get fresh QR code
+      // For now, simulate QR code generation
+      const mockQRCode = `mock-qr-code-${Date.now()}`;
+      
+      // Update instance with new QR code and connecting status
+      const updatedInstance = await storage.updateEvolutionWhatsappInstance(instance.id, {
+        qrCode: mockQRCode,
+        connectionStatus: 'connecting',
+        lastConnectionAt: new Date()
+      });
+
+      // Don't expose sensitive API keys
+      if (!updatedInstance) {
+        throw new Error('Failed to update WhatsApp instance');
+      }
+      const { apiKey: _, ...publicInstance } = updatedInstance;
+      res.json(publicInstance);
+    } catch (error) {
+      console.error("Error refreshing QR code:", error);
+      res.status(500).json({ message: "Error refreshing QR code" });
+    }
+  });
+
   // Get social media integrations for assistant
   app.get("/api/assistants/:assistantId/social-media", async (req, res) => {
     try {

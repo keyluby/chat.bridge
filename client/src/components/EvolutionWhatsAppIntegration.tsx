@@ -61,6 +61,7 @@ interface EvolutionWhatsAppIntegrationProps {
 const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> = ({ assistantId, isClientView = false }) => {
   const [isConfiguring, setIsConfiguring] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
+  const [pollingQR, setPollingQR] = useState(false);
   const [formData, setFormData] = useState({
     instanceName: '',
     displayName: ''
@@ -85,11 +86,23 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
     }
   }, [assistant, formData.instanceName]);
 
-  // Fetch WhatsApp instance status
+  // Fetch WhatsApp instance status with automatic refetch for QR updates
   const { data: whatsappInstance, isLoading: instanceLoading, error: instanceError } = useQuery({
     queryKey: [`/api/assistants/${assistantId}/whatsapp`],
     enabled: !!assistantId,
-    retry: false
+    retry: false,
+    refetchInterval: (data, query) => {
+      // If we have an instance and it's connecting, poll every 3 seconds for QR updates
+      const instance = data as EvolutionWhatsAppInstance;
+      if (instance && (instance.connectionStatus === 'connecting' || instance.connectionStatus === 'disconnected') && pollingQR) {
+        return 3000;
+      }
+      // If connected, check every 30 seconds for status updates
+      if (instance && instance.connectionStatus === 'connected') {
+        return 30000;
+      }
+      return false;
+    }
   });
 
   // Auto-configure mode for client view when no instance exists
@@ -98,6 +111,26 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       setIsConfiguring(true);
     }
   }, [isClientView, instanceLoading, whatsappInstance]);
+
+  // Monitor connection status and show notifications
+  React.useEffect(() => {
+    const instance = whatsappInstance as EvolutionWhatsAppInstance;
+    if (instance && pollingQR) {
+      if (instance.connectionStatus === 'connected') {
+        setPollingQR(false);
+        toast({
+          title: "🎉 WhatsApp conectado exitosamente",
+          description: "Tu número de WhatsApp está ahora conectado. Las conversaciones aparecerán en tu panel.",
+        });
+      } else if (instance.connectionStatus === 'disconnected' && instance.qrCode) {
+        // QR code is available, user needs to scan it
+        toast({
+          title: "📱 Código QR generado",
+          description: "Escanea el código QR con tu WhatsApp para completar la conexión.",
+        });
+      }
+    }
+  }, [whatsappInstance, pollingQR, toast]);
 
   // Create/Update WhatsApp instance mutation
   const createInstanceMutation = useMutation({
@@ -121,6 +154,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
       setIsConfiguring(false);
       setFormData({ instanceName: '', displayName: '' });
+      setPollingQR(true); // Start polling for QR code and connection status
       toast({
         title: "✅ WhatsApp configurado exitosamente",
         description: "Ahora puedes escanear el código QR para conectar tu número de WhatsApp. Las conversaciones aparecerán automáticamente en tu Panel de Conversaciones."
@@ -156,6 +190,40 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
     }
   });
 
+  // Refresh QR Code mutation
+  const refreshQRMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/assistants/${assistantId}/whatsapp/qr`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Error al refrescar el código QR');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
+      setPollingQR(true);
+      toast({
+        title: "🔄 Código QR actualizado",
+        description: "Se ha generado un nuevo código QR. Escanéalo con tu WhatsApp para conectar."
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "❌ Error al refrescar QR",
+        description: error.message || "No se pudo refrescar el código QR.",
+        variant: "destructive"
+      });
+    }
+  });
+
   // Handle form submission
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,15 +238,16 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       return;
     }
 
-    // Use Evolution API configuration from environment variables or default values
+    // Use Evolution API configuration - in production, these should come from server environment
     const instanceData = {
       instanceName: formData.instanceName.trim(),
-      evolutionApiUrl: import.meta.env.VITE_EVOLUTION_API_URL || 'https://personal-evolution-api.rcwlba.easypanel.host',
-      apiKey: import.meta.env.VITE_EVOLUTION_API_KEY || 'B6D5F7E3-C4A2-4B1D-9E8F-A7C6D5E4F3B2',
+      evolutionApiUrl: 'https://personal-evolution-api.rcwlba.easypanel.host',
+      apiKey: 'B6D5F7E3-C4A2-4B1D-9E8F-A7C6D5E4F3B2',
       displayName: formData.displayName.trim() || assistant?.client?.name || formData.instanceName.trim(),
       connectionStatus: "connecting",
       webhookUrl: `${window.location.origin}/api/webhook/whatsapp/${assistantId}`,
-      webhookToken: crypto.randomUUID()
+      webhookToken: crypto.randomUUID(),
+      qrCode: `initial-qr-${Date.now()}` // Initial QR placeholder
     };
 
     console.log('Submitting WhatsApp configuration:', instanceData);
@@ -287,11 +356,26 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
               )}
             </div>
 
-            {instance.qrCode && (
+            {instance.qrCode && instance.connectionStatus !== 'connected' && (
               <div className="mt-4 p-3 bg-white border border-green-200 rounded-lg">
-                <div className="flex items-center gap-2 mb-2">
-                  <QrCode className="h-4 w-4 text-green-600" />
-                  <span className="text-sm font-medium text-green-800">Código QR para conectar</span>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <QrCode className="h-4 w-4 text-green-600" />
+                    <span className="text-sm font-medium text-green-800">Código QR para conectar</span>
+                  </div>
+                  <Button 
+                    size="sm" 
+                    variant="outline"
+                    onClick={() => refreshQRMutation.mutate()}
+                    disabled={refreshQRMutation.isPending}
+                    className="text-xs"
+                  >
+                    {refreshQRMutation.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                    ) : (
+                      "🔄 Refrescar"
+                    )}
+                  </Button>
                 </div>
                 <div className="flex justify-center">
                   <img 
@@ -302,6 +386,24 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                 </div>
                 <p className="text-xs text-center text-green-600 mt-2">
                   Escanea este código QR con WhatsApp para conectar
+                </p>
+                {pollingQR && (
+                  <div className="flex items-center justify-center gap-2 mt-2 text-xs text-green-600">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Esperando conexión...
+                  </div>
+                )}
+              </div>
+            )}
+
+            {instance.connectionStatus === 'connected' && (
+              <div className="mt-4 p-3 bg-green-100 border border-green-300 rounded-lg">
+                <div className="flex items-center gap-2 text-green-800">
+                  <CheckCircle className="h-4 w-4" />
+                  <span className="text-sm font-medium">WhatsApp conectado exitosamente</span>
+                </div>
+                <p className="text-xs text-green-600 mt-1">
+                  Tu número está conectado y listo para recibir mensajes. Las conversaciones aparecerán en tu Panel de Conversaciones.
                 </p>
               </div>
             )}
@@ -369,7 +471,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                       Una vez configurado, podrás escanear un código QR para vincular tu número de WhatsApp.
                     </p>
                     <div className="text-xs text-blue-600 bg-blue-100 p-2 rounded">
-                      <strong>Servidor:</strong> {import.meta.env.VITE_EVOLUTION_API_URL || 'Configurado'}
+                      <strong>Servidor:</strong> https://personal-evolution-api.rcwlba.easypanel.host
                     </div>
                   </div>
 
