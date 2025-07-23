@@ -254,7 +254,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   // Handle form submission
   const handleSubmit = () => {
     console.log('🚀 WhatsApp configuration form submitted:', { formData, assistantId });
-    
+
     if (!formData.instanceName.trim()) {
       toast({
         title: "Campos requeridos",
@@ -268,12 +268,11 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
     const instanceData = {
       instanceName: formData.instanceName.trim(),
       evolutionApiUrl: 'https://personal-evolution-api.rcwlba.easypanel.host',
-      apiKey: 'EVOLUTION_API_KEY', // This will be replaced by server with actual key
       displayName: formData.displayName.trim() || assistant?.client?.name || formData.instanceName.trim(),
       connectionStatus: "connecting",
       webhookUrl: `${window.location.origin}/api/webhook/whatsapp/${assistantId}`,
       webhookToken: crypto.randomUUID(),
-      // Don't send initial QR placeholder - let the server handle Evolution API integration
+      // Don't send API key from client - server will use env variable
     };
 
     console.log('Submitting WhatsApp configuration:', instanceData);

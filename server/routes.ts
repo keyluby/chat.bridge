@@ -1835,7 +1835,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Use server environment API key for Evolution API
-      const actualApiKey = process.env.EVOLUTION_API_KEY || 'B6D5F7E3-C4A2-4B1D-9E8F-A7C6D5E4F3B2';
+      const actualApiKey = process.env.EVOLUTION_API_KEY;
 
       console.log(`Creating/updating WhatsApp instance for assistant ${assistantId}:`, {
         instanceName,
