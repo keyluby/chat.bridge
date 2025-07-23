@@ -1643,13 +1643,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/webhook/whatsapp/:assistantId", async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);
-      const { message, from, key, messageType, timestamp } = req.body;
+      
+      // Quick validation - return 200 immediately for invalid requests to stop spam
+      if (!req.body || typeof req.body !== 'object') {
+        return res.status(200).json({ success: true, message: 'Invalid webhook data' });
+      }
+      
+      console.log('📱 WhatsApp webhook received - Full body:', JSON.stringify(req.body, null, 2));
 
-      console.log('📱 WhatsApp webhook received:', {
+      // Handle different webhook event types from Evolution API
+      const { event, data } = req.body;
+      
+      // Only process message events
+      if (event !== 'messages.upsert') {
+        console.log(`ℹ️ Ignoring webhook event: ${event}`);
+        return res.json({ success: true, message: 'Event ignored' });
+      }
+
+      // Extract data from Evolution API webhook format
+      const messageData = data;
+      const { key, message, messageTimestamp, pushName } = messageData;
+      const from = key?.remoteJid?.replace('@s.whatsapp.net', '') || key?.participant?.replace('@s.whatsapp.net', '');
+      
+      if (!from) {
+        console.log('❌ No sender information in webhook, ignoring...');
+        return res.status(200).json({ success: true, message: 'No sender info' });
+      }
+
+      console.log('📱 Processing WhatsApp message:', {
         assistantId,
         from,
-        messageType,
-        messageContent: message?.conversation || message?.extendedTextMessage?.text || 'No content'
+        pushName,
+        messageId: key?.id,
+        hasMessage: !!message
       });
 
       // Extract message content based on message type
@@ -1666,8 +1692,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         messageContent = '[Audio] Mensaje de voz enviado';
       } else if (message?.documentMessage) {
         messageContent = `[Documento] ${message.documentMessage.fileName || 'Documento enviado'}`;
+      } else if (message?.stickerMessage) {
+        messageContent = '[Sticker] Sticker enviado';
       } else {
         messageContent = '[Mensaje multimedia]';
+      }
+
+      if (!messageContent || messageContent === '[Mensaje multimedia]') {
+        console.log('❌ No valid message content found, ignoring...');
+        return res.status(200).json({ success: true, message: 'No content' });
       }
 
       // Find or create conversation
@@ -1690,8 +1723,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metadata: { 
           whatsapp: true,
           from,
+          pushName,
           messageId: key?.id,
-          timestamp: timestamp || Date.now()
+          timestamp: messageTimestamp || Date.now()
         }
       });
 
@@ -1729,7 +1763,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               sessionId,
               from,
               platform: 'whatsapp',
-              timestamp: timestamp || new Date().toISOString()
+              timestamp: messageTimestamp || new Date().toISOString()
             })
           });
 
@@ -1782,7 +1816,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (error) {
       console.error('WhatsApp webhook error:', error);
-      res.status(500).json({ error: 'Failed to process WhatsApp message' });
+      res.status(200).json({ success: true, message: 'Webhook processed with errors' });
     }
   });
 
