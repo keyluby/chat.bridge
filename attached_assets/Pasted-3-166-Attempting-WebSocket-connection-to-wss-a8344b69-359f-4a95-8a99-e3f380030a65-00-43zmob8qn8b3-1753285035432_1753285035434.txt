@@ -1,0 +1,137 @@
+3:166 Attempting WebSocket connection to: wss://a8344b69-359f-4a95-8a99-e3f380030a65-00-43zmob8qn8b3.janeway.replit.dev/?token=ETJpkC5QGyOV
+3:167 WebSocket connection to 'wss://a8344b69-359f-4a95-8a99-e3f380030a65-00-43zmob8qn8b3.janeway.replit.dev/?token=ETJpkC5QGyOV' failed: 
+setupWebSocket @ 3:167
+(anónimas) @ 3:188
+(anónimas) @ 3:189
+3:179 WebSocket connection failed, this is normal in production
+3:174 WebSocket disconnected: 1006 
+chunk-RPCDYKBN.js?v=8c4c063b:21551 Download the React DevTools for a better development experience: https://reactjs.org/link/react-devtools
+client:536 WebSocket connection to 'wss://a8344b69-359f-4a95-8a99-e3f380030a65-00-43zmob8qn8b3.janeway.replit.dev/?token=Vy_5EHGDQY8e' failed: 
+setupWebSocket @ client:536
+(anónimas) @ client:531
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+client-widget-config.tsx:196 Uncaught ReferenceError: React is not defined
+    at ClientWidgetConfig (client-widget-config.tsx:196:25)
+    at renderWithHooks (chunk-RPCDYKBN.js?v=8c4c063b:11548:26)
+    at mountIndeterminateComponent (chunk-RPCDYKBN.js?v=8c4c063b:14926:21)
+    at beginWork (chunk-RPCDYKBN.js?v=8c4c063b:15914:22)
+    at HTMLUnknownElement.callCallback2 (chunk-RPCDYKBN.js?v=8c4c063b:3674:22)
+    at Object.invokeGuardedCallbackDev (chunk-RPCDYKBN.js?v=8c4c063b:3699:24)
+    at invokeGuardedCallback (chunk-RPCDYKBN.js?v=8c4c063b:3733:39)
+    at beginWork$1 (chunk-RPCDYKBN.js?v=8c4c063b:19765:15)
+    at performUnitOfWork (chunk-RPCDYKBN.js?v=8c4c063b:19198:20)
+    at workLoopSync (chunk-RPCDYKBN.js?v=8c4c063b:19137:13)
+ClientWidgetConfig @ client-widget-config.tsx:196
+renderWithHooks @ chunk-RPCDYKBN.js?v=8c4c063b:11548
+mountIndeterminateComponent @ chunk-RPCDYKBN.js?v=8c4c063b:14926
+beginWork @ chunk-RPCDYKBN.js?v=8c4c063b:15914
+callCallback2 @ chunk-RPCDYKBN.js?v=8c4c063b:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=8c4c063b:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=8c4c063b:3733
+beginWork$1 @ chunk-RPCDYKBN.js?v=8c4c063b:19765
+performUnitOfWork @ chunk-RPCDYKBN.js?v=8c4c063b:19198
+workLoopSync @ chunk-RPCDYKBN.js?v=8c4c063b:19137
+renderRootSync @ chunk-RPCDYKBN.js?v=8c4c063b:19116
+performConcurrentWorkOnRoot @ chunk-RPCDYKBN.js?v=8c4c063b:18678
+workLoop @ chunk-RPCDYKBN.js?v=8c4c063b:197
+flushWork @ chunk-RPCDYKBN.js?v=8c4c063b:176
+performWorkUntilDeadline @ chunk-RPCDYKBN.js?v=8c4c063b:384
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+client-widget-config.tsx:196 Uncaught ReferenceError: React is not defined
+    at ClientWidgetConfig (client-widget-config.tsx:196:25)
+    at renderWithHooks (chunk-RPCDYKBN.js?v=8c4c063b:11548:26)
+    at mountIndeterminateComponent (chunk-RPCDYKBN.js?v=8c4c063b:14926:21)
+    at beginWork (chunk-RPCDYKBN.js?v=8c4c063b:15914:22)
+    at HTMLUnknownElement.callCallback2 (chunk-RPCDYKBN.js?v=8c4c063b:3674:22)
+    at Object.invokeGuardedCallbackDev (chunk-RPCDYKBN.js?v=8c4c063b:3699:24)
+    at invokeGuardedCallback (chunk-RPCDYKBN.js?v=8c4c063b:3733:39)
+    at beginWork$1 (chunk-RPCDYKBN.js?v=8c4c063b:19765:15)
+    at performUnitOfWork (chunk-RPCDYKBN.js?v=8c4c063b:19198:20)
+    at workLoopSync (chunk-RPCDYKBN.js?v=8c4c063b:19137:13)
+ClientWidgetConfig @ client-widget-config.tsx:196
+renderWithHooks @ chunk-RPCDYKBN.js?v=8c4c063b:11548
+mountIndeterminateComponent @ chunk-RPCDYKBN.js?v=8c4c063b:14926
+beginWork @ chunk-RPCDYKBN.js?v=8c4c063b:15914
+callCallback2 @ chunk-RPCDYKBN.js?v=8c4c063b:3674
+invokeGuardedCallbackDev @ chunk-RPCDYKBN.js?v=8c4c063b:3699
+invokeGuardedCallback @ chunk-RPCDYKBN.js?v=8c4c063b:3733
+beginWork$1 @ chunk-RPCDYKBN.js?v=8c4c063b:19765
+performUnitOfWork @ chunk-RPCDYKBN.js?v=8c4c063b:19198
+workLoopSync @ chunk-RPCDYKBN.js?v=8c4c063b:19137
+renderRootSync @ chunk-RPCDYKBN.js?v=8c4c063b:19116
+recoverFromConcurrentError @ chunk-RPCDYKBN.js?v=8c4c063b:18736
+performConcurrentWorkOnRoot @ chunk-RPCDYKBN.js?v=8c4c063b:18684
+workLoop @ chunk-RPCDYKBN.js?v=8c4c063b:197
+flushWork @ chunk-RPCDYKBN.js?v=8c4c063b:176
+performWorkUntilDeadline @ chunk-RPCDYKBN.js?v=8c4c063b:384
+chunk-RPCDYKBN.js?v=8c4c063b:14032 The above error occurred in the <ClientWidgetConfig> component:
+
+    at ClientWidgetConfig (https://a8344b69-359f-4a95-8a99-e3f380030a65-00-43zmob8qn8b3.janeway.replit.dev/src/pages/client-widget-config.tsx:108:18)
+    at Route (https://a8344b69-359f-4a95-8a99-e3f380030a65-00-43zmob8qn8b3.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=8c4c063b:323:16)
+    at Switch (https://a8344b69-359f-4a95-8a99-e3f380030a65-00-43zmob8qn8b3.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=8c4c063b:379:17)
+    at div
+    at QueryClientProvider (https://a8344b69-359f-4a95-8a99-e3f380030a65-00-43zmob8qn8b3.janeway.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@tanstack_react-query.js?v=8c4c063b:2805:3)
+    at App
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries.
+logCapturedError @ chunk-RPCDYKBN.js?v=8c4c063b:14032
+update.callback @ chunk-RPCDYKBN.js?v=8c4c063b:14052
+callCallback @ chunk-RPCDYKBN.js?v=8c4c063b:11248
+commitUpdateQueue @ chunk-RPCDYKBN.js?v=8c4c063b:11265
+commitLayoutEffectOnFiber @ chunk-RPCDYKBN.js?v=8c4c063b:17093
+commitLayoutMountEffects_complete @ chunk-RPCDYKBN.js?v=8c4c063b:17980
+commitLayoutEffects_begin @ chunk-RPCDYKBN.js?v=8c4c063b:17969
+commitLayoutEffects @ chunk-RPCDYKBN.js?v=8c4c063b:17920
+commitRootImpl @ chunk-RPCDYKBN.js?v=8c4c063b:19353
+commitRoot @ chunk-RPCDYKBN.js?v=8c4c063b:19277
+finishConcurrentRender @ chunk-RPCDYKBN.js?v=8c4c063b:18760
+performConcurrentWorkOnRoot @ chunk-RPCDYKBN.js?v=8c4c063b:18718
+workLoop @ chunk-RPCDYKBN.js?v=8c4c063b:197
+flushWork @ chunk-RPCDYKBN.js?v=8c4c063b:176
+performWorkUntilDeadline @ chunk-RPCDYKBN.js?v=8c4c063b:384
+chunk-RPCDYKBN.js?v=8c4c063b:19413 Uncaught ReferenceError: React is not defined
+    at ClientWidgetConfig (client-widget-config.tsx:196:25)
+    at renderWithHooks (chunk-RPCDYKBN.js?v=8c4c063b:11548:26)
+    at mountIndeterminateComponent (chunk-RPCDYKBN.js?v=8c4c063b:14926:21)
+    at beginWork (chunk-RPCDYKBN.js?v=8c4c063b:15914:22)
+    at beginWork$1 (chunk-RPCDYKBN.js?v=8c4c063b:19753:22)
+    at performUnitOfWork (chunk-RPCDYKBN.js?v=8c4c063b:19198:20)
+    at workLoopSync (chunk-RPCDYKBN.js?v=8c4c063b:19137:13)
+    at renderRootSync (chunk-RPCDYKBN.js?v=8c4c063b:19116:15)
+    at recoverFromConcurrentError (chunk-RPCDYKBN.js?v=8c4c063b:18736:28)
+    at performConcurrentWorkOnRoot (chunk-RPCDYKBN.js?v=8c4c063b:18684:30)
+ClientWidgetConfig @ client-widget-config.tsx:196
+renderWithHooks @ chunk-RPCDYKBN.js?v=8c4c063b:11548
+mountIndeterminateComponent @ chunk-RPCDYKBN.js?v=8c4c063b:14926
+beginWork @ chunk-RPCDYKBN.js?v=8c4c063b:15914
+beginWork$1 @ chunk-RPCDYKBN.js?v=8c4c063b:19753
+performUnitOfWork @ chunk-RPCDYKBN.js?v=8c4c063b:19198
+workLoopSync @ chunk-RPCDYKBN.js?v=8c4c063b:19137
+renderRootSync @ chunk-RPCDYKBN.js?v=8c4c063b:19116
+recoverFromConcurrentError @ chunk-RPCDYKBN.js?v=8c4c063b:18736
+performConcurrentWorkOnRoot @ chunk-RPCDYKBN.js?v=8c4c063b:18684
+workLoop @ chunk-RPCDYKBN.js?v=8c4c063b:197
+flushWork @ chunk-RPCDYKBN.js?v=8c4c063b:176
+performWorkUntilDeadline @ chunk-RPCDYKBN.js?v=8c4c063b:384
+client:536 Uncaught (in promise) SyntaxError: Failed to construct 'WebSocket': The URL 'wss://localhost:undefined/?token=Vy_5EHGDQY8e' is invalid.
+    at setupWebSocket (client:536:19)
+    at fallback (client:509:16)
+    at WebSocket.<anonymous> (client:555:7)
+setupWebSocket @ client:536
+fallback @ client:509
+(anónimas) @ client:555
