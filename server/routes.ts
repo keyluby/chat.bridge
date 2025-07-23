@@ -1873,6 +1873,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
 
+        if (testResponse.ok) {
+          const instances = await testResponse.json();
+          console.log('✅ Evolution API credentials verified, found instances:', instances.length);
+        } else {
+          console.log('❌ Evolution API credentials failed:', testResponse.status, await testResponse.text());
+          return res.status(500).json({
+            message: "Error de autenticación con Evolution API. Verifica la clave de API."
+          });
+        }
+
         if (!testResponse.ok) {
           console.log('❌ Evolution API authentication failed:', testResponse.status, testResponse.statusText);
           actualConnectionStatus = "error";
