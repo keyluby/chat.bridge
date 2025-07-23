@@ -5,9 +5,9 @@ import { storage } from "./storage";
 import { n8nService, N8NService } from "./n8nService";
 import { db } from "./db";
 import { 
-  agencies, clients, assistants, widgets, conversations, messages, whatsappBusinessAccounts, socialMediaIntegrations,
+  agencies, clients, assistants, widgets, conversations, messages, evolutionWhatsappInstances, socialMediaIntegrations,
   type Agency, type Client, type Assistant, type Widget, type Conversation, type Message,
-  type WhatsappBusinessAccount, type SocialMediaIntegration
+  type EvolutionWhatsappInstance, type SocialMediaIntegration
 } from "@shared/schema";
 import { eq, desc, and, count, isNull, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -62,6 +62,7 @@ interface WebSocketWithMetadata extends WebSocket {
   conversationId?: number;
   agencyId?: number;
   sessionId?: string;
+  clientId?: number;
 }
 
 // Configure multer for file uploads
@@ -928,7 +929,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Initialize N8N service with agency-specific credentials
-      const n8nServiceInstance = new N8NService(agency?.n8nApiKey, agency?.n8nBaseUrl);
+      const n8nServiceInstance = new N8NService(agency?.n8nApiKey || undefined, agency?.n8nBaseUrl || undefined);
       const syncedCount = await n8nServiceInstance.syncConversationsToDatabase(workflowId, assistantId);
 
       res.json({ 
@@ -1379,7 +1380,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (workflowId) {
             try {
               // Initialize N8N service with agency-specific credentials
-              const n8nServiceInstance = new N8NService(agency?.n8nApiKey, agency?.n8nBaseUrl);
+              const n8nServiceInstance = new N8NService(agency?.n8nApiKey || undefined, agency?.n8nBaseUrl || undefined);
               const syncedCount = await n8nServiceInstance.syncConversationsToDatabase(workflowId, assistant.id);
               totalSynced += syncedCount;
               processedAssistants++;
@@ -1467,11 +1468,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('Creating widget with data:', req.body);
       const data = insertWidgetSchema.parse(req.body);
 
+      // Prepare data with defaults for embed code generation
+      const preparedData = {
+        ...data,
+        isActive: data.isActive ?? true,
+        theme: (data.theme || 'blue') as 'blue' | 'green' | 'orange' | 'purple' | 'custom'
+      };
+      
       // Generate embed code
-      const embedCode = generateEmbedCode(data.assistantId, data);
+      const embedCode = generateEmbedCode(data.assistantId, preparedData);
       const widgetData = { 
         ...data, 
         embedCode,
+        isActive: data.isActive ?? true,
         theme: (data.theme || 'blue') as 'blue' | 'green' | 'orange' | 'purple' | 'custom',
         // Ensure all humanized response fields are included
         enableMessageBuffer: data.enableMessageBuffer ?? false,
@@ -1524,7 +1533,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const validAudioTypes = ['audio/', 'video/'];
-      if (!req.file || !validAudioTypes.some(type => req.file.mimetype.startsWith(type))) {
+      if (!req.file || !validAudioTypes.some(type => req.file!.mimetype.startsWith(type))) {
         console.log('❌ Invalid audio file:', req.file?.mimetype);
         return res.status(400).json({ error: 'Invalid audio file' });
       }
@@ -1544,7 +1553,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('❌ Error processing audio:', error);
       res.status(500).json({ 
         error: 'Failed to process audio',
-        details: error.message 
+        details: error instanceof Error ? error.message : String(error) 
       });
     }
   });
@@ -1870,17 +1879,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      console.log('WhatsApp instance created/updated successfully:', instance.id);
+      console.log('WhatsApp instance created/updated successfully:', instance?.id);
 
       // Don't expose sensitive API keys
+      if (!instance) {
+        throw new Error('Failed to create/update WhatsApp instance');
+      }
       const { apiKey: _, ...publicInstance } = instance;
       res.json(publicInstance);
     } catch (error) {
       console.error("Error creating/updating WhatsApp instance:", error);
-      res.status(500).json({ message: "Error creating/updating WhatsApp instance", error: error.message });
-    }
-  });r);r);
-      res.status(500).json({ message: "Error creating/updating WhatsApp instance" });
+      res.status(500).json({ message: "Error creating/updating WhatsApp instance", error: error instanceof Error ? error.message : String(error) });
     }
   });
 

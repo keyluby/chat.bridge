@@ -89,10 +89,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   const { data: whatsappInstance, isLoading: instanceLoading, error: instanceError } = useQuery({
     queryKey: [`/api/assistants/${assistantId}/whatsapp`],
     enabled: !!assistantId,
-    retry: false,
-    onError: (error) => {
-      console.log('WhatsApp instance query error (this is normal if no instance exists):', error);
-    }
+    retry: false
   });
 
   // Auto-configure mode for client view when no instance exists
