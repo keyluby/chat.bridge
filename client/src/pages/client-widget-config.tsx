@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -103,16 +103,16 @@ export default function ClientWidgetConfig() {
   const [location, setLocation] = useLocation();
   const { toast } = useToast();
   const [clientSession] = useSessionStorage("clientSession", null);
-  
+
   console.log('🔧 ClientWidgetConfig params:', params);
   console.log('🔧 Current location:', location);
-  
+
   // Get client ID from URL params (for agency view) or session (for client direct login)
   const clientId = params?.clientId ? parseInt(params.clientId as string) : (clientSession as any)?.clientId;
   const isAgencyView = !!params?.clientId;
-  
+
   console.log('🔧 isAgencyView:', isAgencyView, 'clientId from params:', params?.clientId, 'clientSession:', clientSession);
-  
+
   // Early return if no client ID
   if (!clientId) {
     console.error('🚨 No client ID found in params or session');
@@ -126,7 +126,7 @@ export default function ClientWidgetConfig() {
       </div>
     );
   }
-  
+
   // Handle different route patterns:
   // /client/:clientId/widget/:assistantId (new widget creation from client view)
   // /client/:clientId/widget/:id/configure (edit existing widget from client view)
@@ -134,7 +134,7 @@ export default function ClientWidgetConfig() {
   // /client-widget/:id/configure (direct client access - edit widget)
   const isEditMode = location.includes('/configure');
   const assistantId = params.assistantId ? parseInt(params.assistantId) : null;
-  
+
   // Extract widget ID
   let widgetId = null;
   if (isEditMode && params.id) {
@@ -142,7 +142,7 @@ export default function ClientWidgetConfig() {
     const numericId = idStr.replace('widget_', ''); // Remove 'widget_' prefix if present
     widgetId = parseInt(numericId);
   }
-  
+
   console.log('Edit mode:', isEditMode, 'Widget ID:', widgetId, 'Assistant ID:', assistantId, 'Client ID:', clientId);
 
   const [activeTab, setActiveTab] = useState("general");
@@ -184,7 +184,19 @@ export default function ClientWidgetConfig() {
     }
   }, [assistantId, isEditMode, form]);
 
-  // Fetch assistants for this specific client
+  // Fetch all clients to get assistants
+  const { data: clients = [] } = useQuery({
+    queryKey: [`/api/agencies/${AGENCY_ID}/clients`],
+    queryFn: async () => {
+      const response = await fetch(`/api/agencies/${AGENCY_ID}/clients`);
+      if (!response.ok) throw new Error('Error al cargar clientes');
+      return response.json();
+    },
+    staleTime: 0,
+    refetchOnMount: true
+  });
+
+  // Fetch specific client data
   const { data: client } = useQuery({
     queryKey: [`/api/clients/${clientId}`],
     queryFn: async () => {
@@ -192,20 +204,43 @@ export default function ClientWidgetConfig() {
       if (!response.ok) throw new Error('Error al cargar cliente');
       return response.json();
     },
-    enabled: !!clientId,
-    staleTime: 0,
-    refetchOnMount: true
+    enabled: !!clientId
   });
 
-  // Get assistants for this client
-  const assistants = client?.assistants?.map((assistant: any) => ({
-    ...assistant,
-    clientName: client.name,
-    clientId: client.id
-  })) || [];
+  // Get assistants - filter by client if in client view
+  const assistants = useMemo(() => {
+    console.log('🔧 All clients:', clients);
+    console.log('🔧 Current client:', client);
+    console.log('🔧 Client ID from params:', clientId);
 
-  console.log('Client:', client);
-  console.log('Client assistants:', assistants);
+    if (!clients || clients.length === 0) return [];
+
+    // Get all assistants from all clients
+    const allAssistants = clients.flatMap(clientData => {
+      if (!clientData.assistants || !Array.isArray(clientData.assistants)) {
+        return [];
+      }
+      return clientData.assistants.map(assistant => ({
+        ...assistant,
+        clientName: clientData.name,
+        clientId: clientData.id
+      }));
+    });
+
+    console.log('🔧 All assistants:', allAssistants);
+
+    // If we're in client view and have a clientId, filter by that client
+    if (clientId && !isAgencyView) {
+      const clientAssistants = allAssistants.filter(assistant => 
+        assistant.clientId === parseInt(clientId)
+      );
+      console.log('🔧 Filtered client assistants:', clientAssistants);
+      return clientAssistants;
+    }
+
+    // Otherwise return all assistants
+    return allAssistants;
+  }, [clients, client, clientId, isAgencyView]);
 
   // Fetch existing widget data if editing
   const { data: existingWidget, isLoading: loadingWidget } = useQuery({
@@ -265,9 +300,9 @@ export default function ClientWidgetConfig() {
         if (response.status === 404) return null;
         if (!response.ok) throw new Error('Error al cargar el widget');
         const data = await response.json();
-        
+
         console.log('Loaded assistant widget data:', data);
-        
+
         // Si hay un widget existente, actualizar el formulario
         if (data) {
           const config = data.configuration || {};
@@ -295,15 +330,15 @@ export default function ClientWidgetConfig() {
             responseDelaySeconds: config.responseDelaySeconds || 2,
             maxResponseMessages: config.maxResponseMessages || 4
           };
-          
+
           console.log('Assistant widget form data to set:', formData);
-          
+
           // Usar setTimeout para asegurar que el reset se ejecute después del render
           setTimeout(() => {
             form.reset(formData);
           }, 100);
         }
-        
+
         return data;
       } catch (error) {
         console.log('No existing widget found for assistant', assistantId);
@@ -317,7 +352,7 @@ export default function ClientWidgetConfig() {
   // Watch form values for preview
   const watchedValues = form.watch();
   const selectedAssistant = assistants.find((a: any) => a.id === watchedValues.assistantId);
-  
+
   // Ref para mantener el estado del widget persistente
   const [widgetExpanded, setWidgetExpanded] = useState(true);
 
@@ -338,12 +373,12 @@ export default function ClientWidgetConfig() {
           },
           body: JSON.stringify(data)
         });
-        
+
         if (!response.ok) {
           const errorData = await response.json();
           throw new Error(errorData.message || 'Error al actualizar widget');
         }
-        
+
         return response.json();
       } else {
         // Para crear, usar el formato correcto con assistantId y configuration
@@ -363,18 +398,18 @@ export default function ClientWidgetConfig() {
           },
           body: JSON.stringify(widgetData)
         });
-        
+
         if (!response.ok) {
           const errorData = await response.json();
           throw new Error(errorData.message || 'Error al crear widget');
         }
-        
+
         return response.json();
       }
     },
     onSuccess: (data) => {
       console.log('Widget saved successfully:', data);
-      
+
       // Invalidar queries específicas en lugar de limpiar todo
       queryClient.invalidateQueries({ queryKey: [`/api/widgets/${widgetId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/widget`] });
@@ -403,7 +438,7 @@ export default function ClientWidgetConfig() {
     }
   });
 
-  
+
 
   const handleSubmit = (data: WidgetConfigData) => {
     saveWidget.mutate(data);
@@ -649,7 +684,7 @@ export default function ClientWidgetConfig() {
     : assistantId 
       ? `Crear Widget - ${selectedAssistant?.name || 'Asistente'}` 
       : "Crear Widget";
-  
+
   const pageDescription = isEditMode 
     ? "Modifique la configuración del widget de chat" 
     : assistantId 
@@ -780,7 +815,7 @@ export default function ClientWidgetConfig() {
                                           <span className="font-medium text-blue-900">{selectedAssistant?.name}</span>
                                           <span className="text-sm text-blue-700 ml-2">({selectedAssistant?.clientName})</span>
                                         </div>
-                                      </div>
+                                      </div>```tool_code
                                       <div className={`w-2 h-2 rounded-full ${selectedAssistant?.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
                                     </div>
                                     <p className="text-xs text-blue-600 mt-1">Widget configurado para este asistente</p>
@@ -843,7 +878,7 @@ export default function ClientWidgetConfig() {
                                 <Globe className="h-4 w-4 text-gray-600" />
                                 <h4 className="text-sm font-medium text-gray-900">Información del Webhook</h4>
                               </div>
-                              
+
                               <div className="space-y-2">
                                 <Label className="text-xs text-gray-600">Webhook URL del Asistente</Label>
                                 <div className="p-2 bg-white border rounded text-sm font-mono text-gray-700 break-all">
@@ -863,7 +898,7 @@ export default function ClientWidgetConfig() {
                                 )}
                               </div>
 
-                              
+
                             </div>
                           )}
 
@@ -1017,7 +1052,7 @@ export default function ClientWidgetConfig() {
                             />
                           </div>
 
-                          
+
                         </div>
                       </TabsContent>
 
@@ -1069,7 +1104,7 @@ export default function ClientWidgetConfig() {
                                       </div>
                                     </div>
                                   ))}
-                                  
+
                                   {/* Custom color option */}
                                   <div
                                     className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
@@ -1273,7 +1308,7 @@ export default function ClientWidgetConfig() {
                             <div className="grid grid-cols-2 gap-4">
                               <FormField
                                 control={form.control}
-                                name="enableAudio"
+                               name="enableAudio"
                                 render={({ field }) => (
                                   <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                                     <div className="space-y-0.5">
@@ -1622,8 +1657,7 @@ export default function ClientWidgetConfig() {
                                 </CardContent>
                               </Card>
 
-                              {/* Configuración de Funcionalidades */}
-                              <Card>
+                              {/* Configuración de FuncionalidadesCard>
                                 <CardHeader className="pb-3">
                                   <CardTitle className="text-sm">Funcionalidades</CardTitle>
                                 </CardHeader>
@@ -1695,7 +1729,7 @@ export default function ClientWidgetConfig() {
                                     <span className="text-xs">Próximamente</span>
                                   </Button>
                                 </div>
-                                
+
                                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                                   <div className="flex items-start gap-2">
                                     <Info className="h-4 w-4 text-blue-600 mt-0.5" />
@@ -1730,7 +1764,7 @@ export default function ClientWidgetConfig() {
                                     <span className="text-xs">Próximamente</span>
                                   </Button>
                                 </div>
-                                
+
                                 <div className="bg-pink-50 border border-pink-200 rounded-lg p-3">
                                   <div className="flex items-start gap-2">
                                     <Info className="h-4 w-4 text-pink-600 mt-0.5" />
