@@ -1,0 +1,56 @@
+client:536 WebSocket connection to 'wss://a8344b69-359f-4a95-8a99-e3f380030a65-00-43zmob8qn8b3.janeway.replit.dev/?token=ETJpkC5QGyOV' failed: 
+setupWebSocket @ client:536
+(anonymous) @ client:531
+client:536 Uncaught (in promise) SyntaxError: Failed to construct 'WebSocket': The URL 'wss://localhost:undefined/?token=ETJpkC5QGyOV' is invalid.
+    at setupWebSocket (client:536:19)
+    at fallback (client:509:16)
+    at WebSocket.<anonymous> (client:555:7)
+setupWebSocket @ client:536
+fallback @ client:509
+(anonymous) @ client:555
+chunk-RPCDYKBN.js?v=8c4c063b:21551 Download the React DevTools for a better development experience: https://reactjs.org/link/react-devtools
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+client-widget-config.tsx:213 🔧 All clients: []
+client-widget-config.tsx:214 🔧 Current client: undefined
+client-widget-config.tsx:215 🔧 Client ID from params: 2
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+client-widget-config.tsx:213 🔧 All clients: []
+client-widget-config.tsx:214 🔧 Current client: undefined
+client-widget-config.tsx:215 🔧 Client ID from params: 2
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+client-widget-config.tsx:213 🔧 All clients: []
+client-widget-config.tsx:214 🔧 Current client: {id: 2, agencyId: 1, name: 'IKOMSOFT', domain: 'ikomsoft.com', email: 'admin@replyhub.io', …}
+client-widget-config.tsx:215 🔧 Client ID from params: 2
+client-widget-config.tsx:305 Loaded assistant widget data: {id: 3, assistantId: 3, embedCode: '\x3Cscript>\n(function() {\n  var chatbridge = {\n    as…ocument.head.appendChild(script);\n})();\n\x3C/script>', configuration: {…}, theme: 'orange', …}
+client-widget-config.tsx:335 Assistant widget form data to set: {assistantId: 3, theme: 'orange', customColor: '#3B82F6', position: 'bottom-right', size: 'large', …}
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+client-widget-config.tsx:213 🔧 All clients: []
+client-widget-config.tsx:214 🔧 Current client: {id: 2, agencyId: 1, name: 'IKOMSOFT', domain: 'ikomsoft.com', email: 'admin@replyhub.io', …}
+client-widget-config.tsx:215 🔧 Client ID from params: 2
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+client-widget-config.tsx:213 🔧 All clients: (2) [{…}, {…}]
+client-widget-config.tsx:214 🔧 Current client: {id: 2, agencyId: 1, name: 'IKOMSOFT', domain: 'ikomsoft.com', email: 'admin@replyhub.io', …}
+client-widget-config.tsx:215 🔧 Client ID from params: 2
+client-widget-config.tsx:231 🔧 All assistants: (2) [{…}, {…}]
+client-widget-config.tsx:238 🔧 Filtered client assistants: [{…}]
+ChatWidget.tsx:79 🔧 Widget config loaded: {enableHumanizedResponses: false, responseDelaySeconds: 2, maxResponseMessages: 4, fullConfig: {…}}
+client-widget-config.tsx:108 🔧 ClientWidgetConfig params: {0: '3', assistantId: '3'}
+client-widget-config.tsx:109 🔧 Current location: /client-widget/3
+client-widget-config.tsx:115 🔧 isAgencyView: false clientId from params: undefined clientSession: {clientId: 2, email: 'admin@replyhub.io', name: 'IKOMSOFT'}
+client-widget-config.tsx:147 Edit mode: false Widget ID: null Assistant ID: 3 Client ID: 2
+ChatWidget.tsx:79 🔧 Widget config loaded: {enableHumanizedResponses: true, responseDelaySeconds: 5, maxResponseMessages: 4, fullConfig: {…}}
