@@ -706,26 +706,42 @@ export default function WidgetConfig() {
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Asistente</FormLabel>
-                                {/* Si viene desde la configuración de un asistente específico, mostrar info fija */}
-                                {assistantId && !isEditMode ? (
-                                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                                    <div className="flex items-center justify-between">
-                                      <div className="flex items-center gap-2">
+                                {/* Si viene desde la configuración de un asistente específico o está en modo edición, mostrar info fija */}
+                                {(assistantId && !isEditMode) || (isEditMode && selectedAssistant) ? (
+                                  <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg shadow-sm">
+                                    <div className="flex items-center justify-between mb-2">
+                                      <div className="flex items-center gap-3">
                                         {selectedAssistant?.logo && (
-                                          <img 
-                                            src={selectedAssistant.logo} 
-                                            alt={selectedAssistant.name} 
-                                            className="w-6 h-6 rounded object-cover"
-                                          />
+                                          <div className="relative">
+                                            <img 
+                                              src={selectedAssistant.logo} 
+                                              alt={selectedAssistant.name} 
+                                              className="w-8 h-8 rounded-full object-cover border-2 border-white shadow-sm"
+                                            />
+                                            <div className={`absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-white ${selectedAssistant?.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
+                                          </div>
                                         )}
                                         <div>
-                                          <span className="font-medium text-blue-900">{selectedAssistant?.name}</span>
-                                          <span className="text-sm text-blue-700 ml-2">({selectedAssistant?.clientName})</span>
+                                          <h4 className="font-semibold text-blue-900 text-base">{selectedAssistant?.name}</h4>
+                                          <p className="text-sm text-blue-700">Cliente: {selectedAssistant?.clientName}</p>
                                         </div>
                                       </div>
-                                      <div className={`w-2 h-2 rounded-full ${selectedAssistant?.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
+                                      <div className="text-right">
+                                        <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${
+                                          selectedAssistant?.n8nWebhookUrl 
+                                            ? 'bg-green-100 text-green-800' 
+                                            : 'bg-red-100 text-red-800'
+                                        }`}>
+                                          <div className={`w-1.5 h-1.5 rounded-full ${selectedAssistant?.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
+                                          {selectedAssistant?.n8nWebhookUrl ? 'Activo' : 'Sin webhook'}
+                                        </div>
+                                      </div>
                                     </div>
-                                    <p className="text-xs text-blue-600 mt-1">Widget configurado para este asistente</p>
+                                    <div className="bg-white/70 rounded-md p-2 border border-blue-100">
+                                      <p className="text-xs text-blue-600 font-medium">
+                                        {isEditMode ? 'Editando widget para este asistente' : 'Configurando widget para este asistente'}
+                                      </p>
+                                    </div>
                                   </div>
                                 ) : (
                                   // Selector normal para otros casos
