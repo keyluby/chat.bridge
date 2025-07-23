@@ -136,10 +136,14 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   // Handle form submission
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('🔧 [WhatsApp] Form submitted, isClientView:', isClientView);
+    console.log('🔧 [WhatsApp] Form submitted, preventing default');
+    console.log('🔧 [WhatsApp] isClientView:', isClientView);
     console.log('🔧 [WhatsApp] Form data:', formData);
+    console.log('🔧 [WhatsApp] Event target:', e.target);
+    console.log('🔧 [WhatsApp] Current URL:', window.location.href);
     
     if (!formData.instanceName) {
+      console.log('🔧 [WhatsApp] Missing instance name, showing toast');
       toast({
         title: "Campos requeridos",
         description: "Por favor ingresa el nombre de la instancia.",
@@ -147,6 +151,8 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       });
       return;
     }
+    
+    console.log('🔧 [WhatsApp] About to call createInstanceMutation.mutate');
 
     // Use Evolution API configuration from environment variables
     const instanceData = {
@@ -159,7 +165,9 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       webhookToken: crypto.randomUUID()
     };
 
+    console.log('🔧 [WhatsApp] Calling createInstanceMutation.mutate with data:', instanceData);
     createInstanceMutation.mutate(instanceData);
+    console.log('🔧 [WhatsApp] createInstanceMutation.mutate called successfully');
   };
 
   // Handle form input changes
