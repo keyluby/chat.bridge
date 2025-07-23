@@ -48,7 +48,8 @@ import {
   Upload,
   X,
   Clock,
-  Users
+  Users,
+  AlertTriangle
 } from "lucide-react";
 import type { Agency, Client, Assistant } from "@shared/schema";
 
@@ -724,11 +725,12 @@ export default function ClientWidgetConfig() {
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
                     <Tabs value={activeTab} onValueChange={setActiveTab}>
-                      <TabsList className="grid w-full grid-cols-5">
+                      <TabsList className={`grid w-full ${isAgencyView ? 'grid-cols-5' : 'grid-cols-5'}`}>
                         <TabsTrigger value="general">General</TabsTrigger>
                         <TabsTrigger value="tema">Tema</TabsTrigger>
                         <TabsTrigger value="ajustes">Ajustes</TabsTrigger>
-                        <TabsTrigger value="canales">Canales</TabsTrigger>
+                        {isAgencyView && <TabsTrigger value="cliente">Cliente</TabsTrigger>}
+                        {!isAgencyView && <TabsTrigger value="canales">Canales</TabsTrigger>}
                         <TabsTrigger value="codigo">Código</TabsTrigger>
                       </TabsList>
 
@@ -1531,8 +1533,127 @@ export default function ClientWidgetConfig() {
                         </div>
                       </TabsContent>
 
-                      {/* Canales Tab */}
-                      <TabsContent value="canales" className="space-y-4">
+                      {/* Cliente Tab - Solo visible para Agencias */}
+                      {isAgencyView && (
+                        <TabsContent value="cliente" className="space-y-4">
+                          <div className="space-y-6">
+                            <div className="flex items-center gap-2">
+                              <Users className="h-4 w-4 text-gray-600" />
+                              <h3 className="text-sm font-medium text-gray-900">Permisos del Cliente</h3>
+                            </div>
+                            <p className="text-sm text-gray-600">
+                              Controla qué opciones de configuración puede modificar el cliente desde su dashboard.
+                            </p>
+
+                            <div className="space-y-4">
+                              {/* Configuración General */}
+                              <Card>
+                                <CardHeader className="pb-3">
+                                  <CardTitle className="text-sm">Configuración General</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Mensaje de bienvenida</p>
+                                      <p className="text-xs text-gray-500">Permitir al cliente modificar el mensaje de bienvenida</p>
+                                    </div>
+                                    <Switch />
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Subtexto del asistente</p>
+                                      <p className="text-xs text-gray-500">Permitir al cliente cambiar el subtexto que aparece debajo del nombre</p>
+                                    </div>
+                                    <Switch />
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Logotipo del asistente</p>
+                                      <p className="text-xs text-gray-500">Permitir al cliente subir y cambiar el logo del asistente</p>
+                                    </div>
+                                    <Switch />
+                                  </div>
+                                </CardContent>
+                              </Card>
+
+                              {/* Configuración de Tema */}
+                              <Card>
+                                <CardHeader className="pb-3">
+                                  <CardTitle className="text-sm">Configuración de Tema</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Esquema de colores</p>
+                                      <p className="text-xs text-gray-500">Permitir al cliente cambiar los colores del widget</p>
+                                    </div>
+                                    <Switch />
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Posición del widget</p>
+                                      <p className="text-xs text-gray-500">Permitir al cliente cambiar la posición del widget en su sitio</p>
+                                    </div>
+                                    <Switch />
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Tamaño del widget</p>
+                                      <p className="text-xs text-gray-500">Permitir al cliente ajustar el tamaño del widget</p>
+                                    </div>
+                                    <Switch />
+                                  </div>
+                                </CardContent>
+                              </Card>
+
+                              {/* Configuración de Funcionalidades */}
+                              <Card>
+                                <CardHeader className="pb-3">
+                                  <CardTitle className="text-sm">Funcionalidades</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Respuestas humanizadas</p>
+                                      <p className="text-xs text-gray-500">Permitir al cliente activar/desactivar respuestas humanizadas</p>
+                                    </div>
+                                    <Switch />
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Carga de archivos</p>
+                                      <p className="text-xs text-gray-500">Permitir al cliente activar/desactivar la función de carga de archivos</p>
+                                    </div>
+                                    <Switch />
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-medium">Grabación de audio</p>
+                                      <p className="text-xs text-gray-500">Permitir al cliente activar/desactivar la grabación de voz</p>
+                                    </div>
+                                    <Switch />
+                                  </div>
+                                </CardContent>
+                              </Card>
+
+                              {/* Nota informativa */}
+                              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                                <div className="flex items-start gap-2">
+                                  <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5" />
+                                  <div className="text-sm text-amber-800">
+                                    <p className="font-medium mb-1">Importante:</p>
+                                    <p>Los cambios en estos permisos afectarán inmediatamente lo que el cliente puede ver y modificar en su dashboard. Las configuraciones que desactives aquí no serán visibles para el cliente.</p>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </TabsContent>
+                      )}
+
+                      {/* Canales Tab - Solo visible para Clientes */}
+                      {!isAgencyView && (
+                        <TabsContent value="canales" className="space-y-4">
                         <div className="space-y-6">
                           <div className="flex items-center gap-2">
                             <Share2 className="h-4 w-4 text-gray-600" />
@@ -1641,7 +1762,8 @@ export default function ClientWidgetConfig() {
                             </AlertDescription>
                           </Alert>
                         </div>
-                      </TabsContent>
+                        </TabsContent>
+                      )}
 
                       {/* Code Tab */}
                       <TabsContent value="codigo" className="space-y-4">

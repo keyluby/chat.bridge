@@ -72,6 +72,16 @@ export const widgets = pgTable("widgets", {
   enableHumanizedResponses: boolean("enable_humanized_responses").default(false).notNull(),
   responseDelaySeconds: integer("response_delay_seconds").default(2).notNull(),
   maxResponseMessages: integer("max_response_messages").default(4).notNull(),
+  // Client permissions - what clients can modify
+  clientCanEditWelcomeMessage: boolean("client_can_edit_welcome_message").default(true).notNull(),
+  clientCanEditSubtext: boolean("client_can_edit_subtext").default(true).notNull(),
+  clientCanEditLogo: boolean("client_can_edit_logo").default(true).notNull(),
+  clientCanEditColors: boolean("client_can_edit_colors").default(true).notNull(),
+  clientCanEditPosition: boolean("client_can_edit_position").default(true).notNull(),
+  clientCanEditSize: boolean("client_can_edit_size").default(true).notNull(),
+  clientCanEditHumanizedResponses: boolean("client_can_edit_humanized_responses").default(true).notNull(),
+  clientCanEditFileUpload: boolean("client_can_edit_file_upload").default(true).notNull(),
+  clientCanEditAudio: boolean("client_can_edit_audio").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -247,7 +257,17 @@ export const widgetConfigSchema = z.object({
   bufferDelaySeconds: z.number().min(3).max(30).default(5),
   enableHumanizedResponses: z.boolean().default(false),
   responseDelaySeconds: z.number().min(1).max(10).default(2),
-  maxResponseMessages: z.number().min(1).max(6).default(4)
+  maxResponseMessages: z.number().min(1).max(6).default(4),
+  // Client permissions
+  clientCanEditWelcomeMessage: z.boolean().default(true),
+  clientCanEditSubtext: z.boolean().default(true),
+  clientCanEditLogo: z.boolean().default(true),
+  clientCanEditColors: z.boolean().default(true),
+  clientCanEditPosition: z.boolean().default(true),
+  clientCanEditSize: z.boolean().default(true),
+  clientCanEditHumanizedResponses: z.boolean().default(true),
+  clientCanEditFileUpload: z.boolean().default(true),
+  clientCanEditAudio: z.boolean().default(true)
 });
 
 export type WebhookMessage = z.infer<typeof webhookMessageSchema>;
