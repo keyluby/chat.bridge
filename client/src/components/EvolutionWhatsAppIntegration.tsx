@@ -271,8 +271,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       displayName: formData.displayName.trim() || assistant?.client?.name || formData.instanceName.trim(),
       connectionStatus: "connecting",
       webhookUrl: `${window.location.origin}/api/webhook/whatsapp/${assistantId}`,
-      webhookToken: crypto.randomUUID(),
-      // Don't send API key from client - server will use env variable
+      webhookToken: crypto.randomUUID()
     };
 
     console.log('Submitting WhatsApp configuration:', instanceData);
