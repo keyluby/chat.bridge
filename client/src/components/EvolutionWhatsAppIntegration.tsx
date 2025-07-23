@@ -50,7 +50,7 @@ interface EvolutionWhatsAppIntegrationProps {
 }
 
 const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> = ({ assistantId, isClientView = false }) => {
-  const [isConfiguring, setIsConfiguring] = useState(false);
+  const [isConfiguring, setIsConfiguring] = useState(isClientView); // Auto-abrir en vista cliente
   const [showApiKey, setShowApiKey] = useState(false);
   const [formData, setFormData] = useState({
     instanceName: '',
@@ -171,7 +171,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
 
   return (
     <div className="space-y-4">
-      {instance ? (
+      {instance && !isConfiguring ? (
         // Instance is configured
         <Card className="border-green-200 bg-green-50">
           <CardHeader className="pb-3">
@@ -284,8 +284,8 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
             </div>
           </CardContent>
         </Card>
-      ) : (
-        // Instance not configured
+      ) : !isConfiguring && !isClientView ? (
+        // Instance not configured and not in client view - show button to configure
         <Card className="border-orange-200 bg-orange-50">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-sm">
@@ -303,14 +303,14 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
               className="w-full bg-green-600 hover:bg-green-700 text-white"
             >
               <Plus className="h-4 w-4 mr-2" />
-              {isClientView ? "Configurar WhatsApp con Evolution API" : "Configurar WhatsApp con Evolution API"}
+              Configurar WhatsApp con Evolution API
             </Button>
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
       {/* Configuration Modal/Form */}
-      {isConfiguring && (
+      {(isConfiguring || (isClientView && !instance)) && (
         <Card className="border-blue-200 bg-blue-50">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center justify-between text-sm">
@@ -318,14 +318,16 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                 <Settings className="h-4 w-4 text-blue-600" />
                 <span className="text-blue-800">Configurar Evolution API</span>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsConfiguring(false)}
-                className="text-blue-600 hover:text-blue-800"
-              >
-                ✕
-              </Button>
+              {!isClientView && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsConfiguring(false)}
+                  className="text-blue-600 hover:text-blue-800"
+                >
+                  ✕
+                </Button>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -410,19 +412,21 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
               </div>
 
               <div className="flex gap-2 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsConfiguring(false)}
-                  disabled={createInstanceMutation.isPending}
-                  className="flex-1"
-                >
-                  Cancelar
-                </Button>
+                {!isClientView && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsConfiguring(false)}
+                    disabled={createInstanceMutation.isPending}
+                    className="flex-1"
+                  >
+                    Cancelar
+                  </Button>
+                )}
                 <Button
                   type="submit"
                   disabled={createInstanceMutation.isPending}
-                  className="flex-1 bg-green-600 hover:bg-green-700"
+                  className={`${isClientView ? 'w-full' : 'flex-1'} bg-green-600 hover:bg-green-700`}
                 >
                   {createInstanceMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
