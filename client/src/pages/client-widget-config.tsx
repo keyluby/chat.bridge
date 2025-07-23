@@ -21,6 +21,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertWidgetSchema } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
 import ClientSidebar from "@/components/ClientSidebar";
+import WhatsAppBusinessIntegration from "@/components/WhatsAppBusinessIntegration";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { MessageCircle, Share2, Facebook, Instagram } from "lucide-react";
 import { 
@@ -1781,23 +1782,56 @@ export default function ClientWidgetConfig() {
                               </CardContent>
                             </Card>
 
-                            {/* WhatsApp Integration - Future */}
-                            <Card className="border-green-200 opacity-75">
+                            {/* WhatsApp Business Integration with META Embedded Signup */}
+                            <Card className="border-green-200">
                               <CardHeader className="pb-3">
                                 <CardTitle className="flex items-center gap-2 text-sm">
                                   <MessageCircle className="h-4 w-4 text-green-600" />
-                                  WhatsApp Business
+                                  WhatsApp Business API
                                 </CardTitle>
                               </CardHeader>
                               <CardContent className="space-y-4">
-                                <div className="flex items-center justify-between">
+                                <div className="space-y-4">
                                   <div className="space-y-1">
-                                    <p className="text-sm text-gray-700">Integración con WhatsApp Business API</p>
-                                    <p className="text-xs text-gray-500">Funcionalidad planificada para futuras versiones</p>
+                                    <p className="text-sm text-gray-700">Conecta tu asistente con WhatsApp Business usando META Embedded Signup</p>
+                                    <p className="text-xs text-gray-500">Configuración fácil y rápida con todas las funcionalidades avanzadas (buffer de mensajes, respuestas humanizadas, etc.)</p>
                                   </div>
-                                  <Badge variant="secondary" className="text-xs">
-                                    En desarrollo
-                                  </Badge>
+
+                                  {/* WhatsApp Status Check */}
+                                  <WhatsAppBusinessIntegration assistantId={selectedAssistant?.id} />
+
+                                  <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                                    <div className="flex items-start gap-2">
+                                      <CheckCircle className="h-4 w-4 text-green-600 mt-0.5" />
+                                      <div className="text-xs text-green-800">
+                                        <p className="font-medium mb-2">Funcionalidades incluidas automáticamente:</p>
+                                        <ul className="space-y-1 text-green-700">
+                                          <li>• Buffer de mensajes inteligente (configurado en Ajustes)</li>
+                                          <li>• Respuestas humanizadas (timing natural entre mensajes)</li>
+                                          <li>• Transcripción de audio con OpenAI Whisper</li>
+                                          <li>• Análisis de imágenes con GPT-4o Vision</li>
+                                          <li>• Integración completa con N8N webhooks</li>
+                                          <li>• Control humano en tiempo real desde dashboard</li>
+                                        </ul>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                                    <div className="flex items-start gap-2">
+                                      <Info className="h-4 w-4 text-blue-600 mt-0.5" />
+                                      <div className="text-xs text-blue-800">
+                                        <p className="font-medium mb-1">Proceso de configuración:</p>
+                                        <ol className="space-y-1 text-blue-700 list-decimal list-inside">
+                                          <li>Haz clic en "Configurar WhatsApp Business"</li>
+                                          <li>Autentica tu cuenta comercial de META</li>
+                                          <li>Selecciona o crea tu WhatsApp Business Account</li>
+                                          <li>Configura tu número de teléfono comercial</li>
+                                          <li>¡Listo! Tu asistente estará disponible en WhatsApp</li>
+                                        </ol>
+                                      </div>
+                                    </div>
+                                  </div>
                                 </div>
                               </CardContent>
                             </Card>

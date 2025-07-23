@@ -1,8 +1,9 @@
 import { 
-  agencies, clients, assistants, widgets, conversations, messages,
-  type Agency, type Client, type Assistant, type Widget, type Conversation, type Message,
+  agencies, clients, assistants, widgets, conversations, messages, whatsappBusinessAccounts, socialMediaIntegrations,
+  type Agency, type Client, type Assistant, type Widget, type Conversation, type Message, 
+  type WhatsappBusinessAccount, type SocialMediaIntegration,
   type InsertAgency, type InsertClient, type InsertAssistant, type InsertWidget, 
-  type InsertConversation, type InsertMessage 
+  type InsertConversation, type InsertMessage, type InsertWhatsappBusinessAccount, type InsertSocialMediaIntegration
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, count, or, inArray, isNull, sql, asc } from "drizzle-orm";
@@ -55,6 +56,19 @@ interface IStorage {
   getMessagesByConversation(conversationId: number): Promise<Message[]>;
   deleteMessage(messageId: number): Promise<void>;
   getAllConversations(): Promise<Conversation[]>;
+
+  // WhatsApp Business methods
+  createWhatsappBusinessAccount(account: InsertWhatsappBusinessAccount): Promise<WhatsappBusinessAccount>;
+  getWhatsappBusinessAccount(assistantId: number): Promise<WhatsappBusinessAccount | undefined>;
+  updateWhatsappBusinessAccount(id: number, updates: Partial<WhatsappBusinessAccount>): Promise<WhatsappBusinessAccount>;
+  deleteWhatsappBusinessAccount(id: number): Promise<void>;
+
+  // Social Media Integration methods
+  createSocialMediaIntegration(integration: InsertSocialMediaIntegration): Promise<SocialMediaIntegration>;
+  getSocialMediaIntegrations(assistantId: number): Promise<SocialMediaIntegration[]>;
+  getSocialMediaIntegration(id: number): Promise<SocialMediaIntegration | undefined>;
+  updateSocialMediaIntegration(id: number, updates: Partial<SocialMediaIntegration>): Promise<SocialMediaIntegration>;
+  deleteSocialMediaIntegration(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -575,7 +589,77 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(conversations.startedAt));
   }
 
+  // WhatsApp Business methods
+  async createWhatsappBusinessAccount(account: InsertWhatsappBusinessAccount): Promise<WhatsappBusinessAccount> {
+    const [newAccount] = await db
+      .insert(whatsappBusinessAccounts)
+      .values(account)
+      .returning();
+    return newAccount;
+  }
 
+  async getWhatsappBusinessAccount(assistantId: number): Promise<WhatsappBusinessAccount | undefined> {
+    const [account] = await db
+      .select()
+      .from(whatsappBusinessAccounts)
+      .where(eq(whatsappBusinessAccounts.assistantId, assistantId));
+    return account || undefined;
+  }
+
+  async updateWhatsappBusinessAccount(id: number, updates: Partial<WhatsappBusinessAccount>): Promise<WhatsappBusinessAccount> {
+    const [updatedAccount] = await db
+      .update(whatsappBusinessAccounts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(whatsappBusinessAccounts.id, id))
+      .returning();
+    return updatedAccount;
+  }
+
+  async deleteWhatsappBusinessAccount(id: number): Promise<void> {
+    await db
+      .delete(whatsappBusinessAccounts)
+      .where(eq(whatsappBusinessAccounts.id, id));
+  }
+
+  // Social Media Integration methods
+  async createSocialMediaIntegration(integration: InsertSocialMediaIntegration): Promise<SocialMediaIntegration> {
+    const [newIntegration] = await db
+      .insert(socialMediaIntegrations)
+      .values(integration)
+      .returning();
+    return newIntegration;
+  }
+
+  async getSocialMediaIntegrations(assistantId: number): Promise<SocialMediaIntegration[]> {
+    return await db
+      .select()
+      .from(socialMediaIntegrations)
+      .where(eq(socialMediaIntegrations.assistantId, assistantId))
+      .orderBy(desc(socialMediaIntegrations.createdAt));
+  }
+
+  async getSocialMediaIntegration(id: number): Promise<SocialMediaIntegration | undefined> {
+    const [integration] = await db
+      .select()
+      .from(socialMediaIntegrations)
+      .where(eq(socialMediaIntegrations.id, id));
+    return integration || undefined;
+  }
+
+  async updateSocialMediaIntegration(id: number, updates: Partial<SocialMediaIntegration>): Promise<SocialMediaIntegration> {
+    const [updatedIntegration] = await db
+      .update(socialMediaIntegrations)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(socialMediaIntegrations.id, id))
+      .returning();
+    return updatedIntegration;
+  }
+
+  async deleteSocialMediaIntegration(id: number): Promise<void> {
+    await db
+      .delete(socialMediaIntegrations)
+      .where(eq(socialMediaIntegrations.id, id));
+  }
 }
 
 export const storage = new DatabaseStorage();

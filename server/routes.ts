@@ -5,8 +5,9 @@ import { storage } from "./storage";
 import { n8nService, N8NService } from "./n8nService";
 import { db } from "./db";
 import { 
-  agencies, clients, assistants, widgets, conversations, messages,
-  type Agency, type Client, type Assistant, type Widget, type Conversation, type Message 
+  agencies, clients, assistants, widgets, conversations, messages, whatsappBusinessAccounts, socialMediaIntegrations,
+  type Agency, type Client, type Assistant, type Widget, type Conversation, type Message,
+  type WhatsappBusinessAccount, type SocialMediaIntegration
 } from "@shared/schema";
 import { eq, desc, and, count, isNull, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -1628,6 +1629,217 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Serve uploaded files
   app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
+  // WhatsApp Business Integration Routes
+  
+  // Get WhatsApp Business Account for assistant
+  app.get("/api/assistants/:assistantId/whatsapp", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const account = await storage.getWhatsappBusinessAccount(assistantId);
+      
+      if (!account) {
+        return res.status(404).json({ message: "WhatsApp Business account not found" });
+      }
+      
+      // Don't expose sensitive tokens in response
+      const { businessToken, ...publicAccount } = account;
+      res.json(publicAccount);
+    } catch (error) {
+      console.error("Error fetching WhatsApp Business account:", error);
+      res.status(500).json({ message: "Error fetching WhatsApp Business account" });
+    }
+  });
+
+  // Create/Update WhatsApp Business Account
+  app.post("/api/assistants/:assistantId/whatsapp", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const {
+        wabaId,
+        businessPhoneNumberId,
+        phoneNumber,
+        displayName,
+        businessToken,
+        metaAppId,
+        metaConfigurationId
+      } = req.body;
+
+      // Check if account already exists
+      const existingAccount = await storage.getWhatsappBusinessAccount(assistantId);
+      
+      let account;
+      if (existingAccount) {
+        // Update existing account
+        account = await storage.updateWhatsappBusinessAccount(existingAccount.id, {
+          wabaId,
+          businessPhoneNumberId,
+          phoneNumber,
+          displayName,
+          businessToken,
+          metaAppId,
+          metaConfigurationId,
+          status: "active",
+          verificationStatus: "verified"
+        });
+      } else {
+        // Create new account
+        account = await storage.createWhatsappBusinessAccount({
+          assistantId,
+          wabaId,
+          businessPhoneNumberId,
+          phoneNumber,
+          displayName,
+          businessToken,
+          metaAppId,
+          metaConfigurationId,
+          status: "active",
+          verificationStatus: "verified"
+        });
+      }
+
+      // Don't expose sensitive tokens
+      const { businessToken: _, ...publicAccount } = account;
+      res.json(publicAccount);
+    } catch (error) {
+      console.error("Error creating/updating WhatsApp Business account:", error);
+      res.status(500).json({ message: "Error creating/updating WhatsApp Business account" });
+    }
+  });
+
+  // Delete WhatsApp Business Account
+  app.delete("/api/assistants/:assistantId/whatsapp", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const account = await storage.getWhatsappBusinessAccount(assistantId);
+      
+      if (!account) {
+        return res.status(404).json({ message: "WhatsApp Business account not found" });
+      }
+      
+      await storage.deleteWhatsappBusinessAccount(account.id);
+      res.json({ message: "WhatsApp Business account deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting WhatsApp Business account:", error);
+      res.status(500).json({ message: "Error deleting WhatsApp Business account" });
+    }
+  });
+
+  // Get social media integrations for assistant
+  app.get("/api/assistants/:assistantId/social-media", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const integrations = await storage.getSocialMediaIntegrations(assistantId);
+      
+      // Don't expose sensitive tokens
+      const publicIntegrations = integrations.map(({ accessToken, refreshToken, ...integration }) => integration);
+      res.json(publicIntegrations);
+    } catch (error) {
+      console.error("Error fetching social media integrations:", error);
+      res.status(500).json({ message: "Error fetching social media integrations" });
+    }
+  });
+
+  // Create social media integration
+  app.post("/api/assistants/:assistantId/social-media", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const {
+        platform,
+        platformAccountId,
+        accessToken,
+        refreshToken,
+        pageId,
+        pageName,
+        configuration
+      } = req.body;
+
+      const integration = await storage.createSocialMediaIntegration({
+        assistantId,
+        platform,
+        platformAccountId,
+        accessToken,
+        refreshToken,
+        pageId,
+        pageName,
+        configuration,
+        status: "active"
+      });
+
+      // Don't expose sensitive tokens
+      const { accessToken: _, refreshToken: __, ...publicIntegration } = integration;
+      res.json(publicIntegration);
+    } catch (error) {
+      console.error("Error creating social media integration:", error);
+      res.status(500).json({ message: "Error creating social media integration" });
+    }
+  });
+
+  // Update social media integration
+  app.put("/api/social-media/:integrationId", async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      const updates = req.body;
+
+      const integration = await storage.updateSocialMediaIntegration(integrationId, updates);
+      
+      // Don't expose sensitive tokens
+      const { accessToken, refreshToken, ...publicIntegration } = integration;
+      res.json(publicIntegration);
+    } catch (error) {
+      console.error("Error updating social media integration:", error);
+      res.status(500).json({ message: "Error updating social media integration" });
+    }
+  });
+
+  // Delete social media integration
+  app.delete("/api/social-media/:integrationId", async (req, res) => {
+    try {
+      const integrationId = parseInt(req.params.integrationId);
+      await storage.deleteSocialMediaIntegration(integrationId);
+      res.json({ message: "Social media integration deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting social media integration:", error);
+      res.status(500).json({ message: "Error deleting social media integration" });
+    }
+  });
+
+  // Handle WhatsApp Embedded Signup completion
+  app.post("/api/whatsapp/embedded-signup", async (req, res) => {
+    try {
+      const { code, assistantId } = req.body;
+      
+      if (!code || !assistantId) {
+        return res.status(400).json({ message: "Code and assistantId are required" });
+      }
+
+      // Here you would exchange the code for a business token with Facebook Graph API
+      // For now, we'll return a success response
+      // In production, implement the actual token exchange:
+      /*
+      const response = await fetch(`https://graph.facebook.com/v18.0/oauth/access_token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: process.env.META_APP_ID,
+          client_secret: process.env.META_APP_SECRET,
+          code: code
+        })
+      });
+      const tokenData = await response.json();
+      */
+
+      res.json({ 
+        success: true, 
+        message: "WhatsApp Embedded Signup completed successfully",
+        // In production, return the actual account data
+        nextSteps: "Configure your business phone number and webhook"
+      });
+    } catch (error) {
+      console.error("Error handling WhatsApp Embedded Signup:", error);
+      res.status(500).json({ message: "Error processing WhatsApp signup" });
+    }
+  });
 
   return httpServer;
 }
