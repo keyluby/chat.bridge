@@ -666,9 +666,9 @@ export default function ClientWidgetConfig() {
   }
 
   const content = (
-    <div className="min-h-screen bg-gray-50">
+    <div className="flex-1 flex flex-col bg-gray-50">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200">
+      <div className="bg-white border-b border-gray-200 flex-shrink-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center space-x-4">
@@ -708,8 +708,9 @@ export default function ClientWidgetConfig() {
       </div>
 
       {/* Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="flex-1 overflow-auto">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Configuration Panel */}
           <div>
             <Card>
@@ -1772,12 +1773,13 @@ export default function ClientWidgetConfig() {
           </div>
 
           {/* Preview Panel */}
-          <div className="sticky top-8 self-start">
+          <div className="self-start">
             <Card>
               <CardContent className="p-1">
                 <WidgetPreview />
               </CardContent>
             </Card>
+            </div>
           </div>
         </div>
       </div>
@@ -1791,9 +1793,7 @@ export default function ClientWidgetConfig() {
     return (
       <div className="flex h-screen bg-gray-50">
         <ClientSidebar agency={client?.agency} client={client} />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {content}
-        </div>
+        {content}
       </div>
     );
   }
