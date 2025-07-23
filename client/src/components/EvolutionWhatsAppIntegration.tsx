@@ -379,13 +379,15 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                     </Label>
                     <Input
                       id="instanceName"
+                      name="instanceName"
                       value={formData.instanceName}
                       onChange={(e) => handleInputChange('instanceName', e.target.value)}
                       placeholder="mi-empresa-whatsapp"
                       className="bg-white"
                       required
+                      aria-describedby="instanceName-help"
                     />
-                    <p className="text-xs text-gray-500">
+                    <p id="instanceName-help" className="text-xs text-gray-500">
                       Se generó automáticamente basado en tu empresa. Puedes modificarlo si lo deseas.
                     </p>
                   </div>
@@ -396,12 +398,14 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                     </Label>
                     <Input
                       id="displayName"
+                      name="displayName"
                       value={formData.displayName}
                       onChange={(e) => handleInputChange('displayName', e.target.value)}
                       placeholder={assistant?.client?.name || "Mi Empresa"}
                       className="bg-white"
+                      aria-describedby="displayName-help"
                     />
-                    <p className="text-xs text-gray-500">
+                    <p id="displayName-help" className="text-xs text-gray-500">
                       Nombre que aparecerá en WhatsApp. Si lo dejas vacío, se usará el nombre de tu empresa.
                     </p>
                   </div>
@@ -410,34 +414,38 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                 // Full technical form for agencies  
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="instanceName" className="text-sm font-medium">
+                    <Label htmlFor="agencyInstanceName" className="text-sm font-medium">
                       Nombre de la Instancia *
                     </Label>
                     <Input
-                      id="instanceName"
+                      id="agencyInstanceName"
+                      name="instanceName"
                       value={formData.instanceName}
                       onChange={(e) => handleInputChange('instanceName', e.target.value)}
                       placeholder="mi-empresa-whatsapp"
                       className="bg-white"
                       required
+                      aria-describedby="agencyInstanceName-help"
                     />
-                    <p className="text-xs text-gray-500">
+                    <p id="agencyInstanceName-help" className="text-xs text-gray-500">
                       Identificador único para la instancia de WhatsApp
                     </p>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="displayName" className="text-sm font-medium">
+                    <Label htmlFor="agencyDisplayName" className="text-sm font-medium">
                       Nombre Comercial
                     </Label>
                     <Input
-                      id="displayName"
+                      id="agencyDisplayName"
+                      name="displayName"
                       value={formData.displayName}
                       onChange={(e) => handleInputChange('displayName', e.target.value)}
                       placeholder="Mi Empresa"
                       className="bg-white"
+                      aria-describedby="agencyDisplayName-help"
                     />
-                    <p className="text-xs text-gray-500">
+                    <p id="agencyDisplayName-help" className="text-xs text-gray-500">
                       Nombre que aparecerá en WhatsApp (opcional)
                     </p>
                   </div>
