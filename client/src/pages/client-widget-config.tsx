@@ -765,7 +765,7 @@ export default function ClientWidgetConfig() {
                               <FormItem>
                                 <FormLabel>Asistente</FormLabel>
                                 {/* Si viene desde la configuración de un asistente específico, mostrar info fija */}
-                                {assistantId && !isEditMode ? (
+                                {assistantId ? (
                                   <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
                                     <div className="flex items-center justify-between">
                                       <div className="flex items-center gap-2">
@@ -798,7 +798,7 @@ export default function ClientWidgetConfig() {
                                     </FormControl>
                                     <SelectContent>
                                       {assistants.length === 0 ? (
-                                        <SelectItem value="" disabled>
+                                        <SelectItem value="no-assistants" disabled>
                                           No hay asistentes disponibles
                                         </SelectItem>
                                       ) : (
