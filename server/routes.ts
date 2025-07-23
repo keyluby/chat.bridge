@@ -1837,6 +1837,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use server environment API key for Evolution API
       const actualApiKey = process.env.EVOLUTION_API_KEY;
 
+      if (!actualApiKey) {
+        console.log('❌ EVOLUTION_API_KEY not found in environment variables');
+        return res.status(500).json({ 
+          message: "EVOLUTION_API_KEY no está configurada en las variables de entorno del servidor" 
+        });
+      }
+
+      console.log('🔑 Using Evolution API key:', actualApiKey.substring(0, 8) + '...');
       console.log(`Creating/updating WhatsApp instance for assistant ${assistantId}:`, {
         instanceName,
         evolutionApiUrl: evolutionApiUrl.substring(0, 50) + '...',
@@ -1849,17 +1857,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let actualConnectionStatus = connectionStatus || "connecting";
       
       try {
-        // First, test connection to Evolution API
-        console.log('🔗 Testing Evolution API connection:', evolutionApiUrl);
-        try {
-          const testResponse = await fetch(evolutionApiUrl, { method: 'HEAD', timeout: 5000 });
-          console.log('🔗 Evolution API test status:', testResponse.status, testResponse.statusText);
-        } catch (testError) {
-          console.log('❌ Evolution API connection test failed:', testError);
+        // First, verify the API key with Evolution API
+        console.log('🔑 Verifying Evolution API connection and credentials...');
+        const testResponse = await fetch(`${evolutionApiUrl}/instance/fetchInstances`, {
+          method: 'GET',
+          headers: {
+            'apikey': actualApiKey
+          }
+        });
+
+        if (!testResponse.ok) {
+          console.log('❌ Evolution API authentication failed:', testResponse.status, testResponse.statusText);
+          actualConnectionStatus = "error";
+          throw new Error(`Error de autenticación con Evolution API: ${testResponse.status} ${testResponse.statusText}`);
         }
 
-        // First, create/check the instance in Evolution API
-        console.log('📞 Calling Evolution API to create instance:', { instanceName, evolutionApiUrl });
+        console.log('✅ Evolution API authentication successful');
+
+        // Create/check the instance in Evolution API
+        console.log('📞 Creating Evolution API instance:', { instanceName, evolutionApiUrl: evolutionApiUrl.substring(0, 50) + '...' });
         const createInstanceResponse = await fetch(`${evolutionApiUrl}/instance/create`, {
           method: 'POST',
           headers: {
@@ -1882,9 +1898,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         if (createInstanceResponse.ok) {
           const instanceResult = await createInstanceResponse.json();
-          console.log('Evolution API instance created/exists:', instanceResult);
+          console.log('✅ Evolution API instance created:', instanceResult.instance?.instanceName || 'Instance created');
+
+          // Wait a moment before trying to connect
+          await new Promise(resolve => setTimeout(resolve, 1000));
 
           // Now connect to get QR code
+          console.log('🔗 Connecting instance to get QR code...');
           const connectResponse = await fetch(`${evolutionApiUrl}/instance/connect/${instanceName}`, {
             method: 'GET',
             headers: {
@@ -1894,25 +1914,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           if (connectResponse.ok) {
             const connectResult = await connectResponse.json();
-            console.log('Evolution API connect result:', connectResult);
+            console.log('📱 Evolution API connect response type:', typeof connectResult, connectResult ? 'Has data' : 'No data');
             
             // Extract QR code from response
             if (connectResult.base64) {
               actualQrCode = connectResult.base64;
+              console.log('✅ QR Code obtained from base64 field');
             } else if (connectResult.qrcode?.base64) {
               actualQrCode = connectResult.qrcode.base64;
+              console.log('✅ QR Code obtained from qrcode.base64 field');
+            } else if (connectResult.qr) {
+              actualQrCode = connectResult.qr;
+              console.log('✅ QR Code obtained from qr field');
+            } else {
+              console.log('⚠️ No QR code found in connect response, will retry...');
+              actualConnectionStatus = "connecting";
             }
             
             if (actualQrCode) {
-              console.log('QR Code obtained from Evolution API');
               actualConnectionStatus = "connecting";
             }
           } else {
-            console.log('Evolution API connect failed:', await connectResponse.text());
+            const errorText = await connectResponse.text();
+            console.log('❌ Evolution API connect failed:', connectResponse.status, errorText);
+            actualConnectionStatus = "error";
           }
         } else {
           const errorText = await createInstanceResponse.text();
-          console.log('Evolution API create instance failed:', errorText);
+          console.log('❌ Evolution API create instance failed:', createInstanceResponse.status, errorText);
+          actualConnectionStatus = "error";
+          throw new Error(`Error al crear instancia en Evolution API: ${createInstanceResponse.status}`);
         }
       } catch (evolutionError) {
         console.error('Evolution API error:', evolutionError);
@@ -2024,6 +2055,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let newConnectionStatus = 'connecting';
       
       try {
+        console.log('🔄 Refreshing QR code for instance:', instance.instanceName);
+        
+        // First try to get existing QR
         const connectResponse = await fetch(`${instance.evolutionApiUrl}/instance/connect/${instance.instanceName}`, {
           method: 'GET',
           headers: {
@@ -2033,25 +2067,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         if (connectResponse.ok) {
           const connectResult = await connectResponse.json();
-          console.log('Evolution API fresh QR result:', connectResult);
+          console.log('📱 Evolution API fresh QR response:', typeof connectResult, connectResult ? 'Has data' : 'No data');
           
           // Extract QR code from response
           if (connectResult.base64) {
             newQRCode = connectResult.base64;
+            console.log('✅ Fresh QR Code obtained from base64 field');
           } else if (connectResult.qrcode?.base64) {
             newQRCode = connectResult.qrcode.base64;
-          }
-          
-          if (newQRCode) {
-            console.log('Fresh QR Code obtained from Evolution API');
+            console.log('✅ Fresh QR Code obtained from qrcode.base64 field');
+          } else if (connectResult.qr) {
+            newQRCode = connectResult.qr;
+            console.log('✅ Fresh QR Code obtained from qr field');
+          } else {
+            console.log('⚠️ No QR code in response, trying to restart instance...');
+            
+            // Try to restart the instance to force QR generation
+            const restartResponse = await fetch(`${instance.evolutionApiUrl}/instance/restart/${instance.instanceName}`, {
+              method: 'PUT',
+              headers: {
+                'apikey': instance.apiKey
+              }
+            });
+            
+            if (restartResponse.ok) {
+              console.log('🔄 Instance restarted, waiting for QR...');
+              await new Promise(resolve => setTimeout(resolve, 2000));
+              
+              // Try again after restart
+              const retryConnectResponse = await fetch(`${instance.evolutionApiUrl}/instance/connect/${instance.instanceName}`, {
+                method: 'GET',
+                headers: {
+                  'apikey': instance.apiKey
+                }
+              });
+              
+              if (retryConnectResponse.ok) {
+                const retryResult = await retryConnectResponse.json();
+                if (retryResult.base64) {
+                  newQRCode = retryResult.base64;
+                  console.log('✅ QR Code obtained after restart');
+                } else if (retryResult.qrcode?.base64) {
+                  newQRCode = retryResult.qrcode.base64;
+                  console.log('✅ QR Code obtained after restart from qrcode field');
+                }
+              }
+            }
           }
         } else {
           const errorText = await connectResponse.text();
-          console.log('Evolution API connect failed:', errorText);
+          console.log('❌ Evolution API connect failed:', connectResponse.status, errorText);
           
           // If instance doesn't exist (404), delete from database
           if (connectResponse.status === 404) {
-            console.log('Instance not found in Evolution API, deleting from database...');
+            console.log('🗑️ Instance not found in Evolution API, deleting from database...');
             await storage.deleteEvolutionWhatsappInstance(instance.id);
             return res.status(404).json({ 
               message: "La instancia no existe en Evolution API. La configuración ha sido eliminada.",
@@ -2062,7 +2131,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           newConnectionStatus = 'error';
         }
       } catch (evolutionError) {
-        console.error('Evolution API error getting fresh QR:', evolutionError);
+        console.error('❌ Evolution API error getting fresh QR:', evolutionError);
         newConnectionStatus = 'error';
       }
       
