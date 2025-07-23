@@ -1981,6 +1981,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           body: JSON.stringify({
             instanceName: instanceName,
             integration: "WHATSAPP-BAILEYS",
+            qrcode: true,
             webhook: {
               url: webhookUrl,
               webhook_by_events: false,
@@ -2180,17 +2181,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           } else {
             console.log('⚠️ No QR code in response, trying to restart instance...');
             
-            // Try to restart the instance to force QR generation
-            const restartResponse = await fetch(`${instance.evolutionApiUrl}/instance/restart/${instance.instanceName}`, {
-              method: 'PUT',
+            // Try to logout and reconnect the instance to force QR generation
+            const logoutResponse = await fetch(`${instance.evolutionApiUrl}/instance/logout/${instance.instanceName}`, {
+              method: 'DELETE',
               headers: {
                 'apikey': instance.apiKey
               }
             });
             
-            if (restartResponse.ok) {
-              console.log('🔄 Instance restarted, waiting for QR...');
-              await new Promise(resolve => setTimeout(resolve, 2000));
+            if (logoutResponse.ok) {
+              console.log('🔄 Instance logged out, waiting for reconnection and QR...');
+              await new Promise(resolve => setTimeout(resolve, 3000));
               
               // Try again after restart
               const retryConnectResponse = await fetch(`${instance.evolutionApiUrl}/instance/connect/${instance.instanceName}`, {
@@ -2204,10 +2205,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const retryResult = await retryConnectResponse.json();
                 if (retryResult.base64) {
                   newQRCode = retryResult.base64;
-                  console.log('✅ QR Code obtained after restart');
+                  console.log('✅ QR Code obtained after logout/reconnect');
                 } else if (retryResult.qrcode?.base64) {
                   newQRCode = retryResult.qrcode.base64;
-                  console.log('✅ QR Code obtained after restart from qrcode field');
+                  console.log('✅ QR Code obtained after logout/reconnect from qrcode field');
                 }
               }
             }
