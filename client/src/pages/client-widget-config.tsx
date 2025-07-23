@@ -1,0 +1,1771 @@
+import { useState, useEffect } from "react";
+import { useParams, useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { insertWidgetSchema } from "@shared/schema";
+import ChatWidget from "@/components/ChatWidget";
+import ClientSidebar from "@/components/ClientSidebar";
+import { useSessionStorage } from "@/hooks/useSessionStorage";
+import { MessageCircle, Share2, Facebook, Instagram } from "lucide-react";
+import { 
+  Bot, 
+  Save, 
+  ArrowLeft,
+  Settings,
+  Palette,
+  Monitor,
+  Code,
+  Eye,
+  MessageSquare,
+  Smartphone,
+  Tablet,
+  Laptop,
+  Info,
+  Copy,
+  Check,
+  CheckCircle,
+  XCircle,
+  Globe,
+  Image,
+  Mic,
+  Paperclip,
+  Upload,
+  X,
+  Clock,
+  Users
+} from "lucide-react";
+import type { Agency, Client, Assistant } from "@shared/schema";
+
+const AGENCY_ID = 1;
+
+// Widget configuration schema
+const widgetConfigSchema = z.object({
+  assistantId: z.number().min(1, "Debe seleccionar un asistente"),
+  theme: z.enum(["blue", "green", "orange", "purple", "custom"]).default("blue"),
+  customColor: z.string().optional(),
+  position: z.enum(["bottom-right", "bottom-left"]).default("bottom-right"),
+  size: z.enum(["small", "medium", "large"]).default("medium"),
+  welcomeMessage: z.string().min(1, "El mensaje de bienvenida es requerido"),
+  isActive: z.boolean().default(true),
+  poweredByText: z.string().optional(),
+  brandName: z.string().optional(),
+  showPoweredBy: z.boolean().default(true),
+  assistantSubtext: z.string().default("AI Agent"),
+  logoUrl: z.string().optional(),
+  headerBackgroundColor: z.string().optional(),
+  headerTextColor: z.string().default("#ffffff"),
+  enableAudio: z.boolean().default(false),
+  enableFileUpload: z.boolean().default(false),
+  assistantIconUrl: z.string().optional(),
+  enableMessageBuffer: z.boolean().default(false),
+  bufferDelaySeconds: z.number().min(3).max(30).default(5),
+  enableHumanizedResponses: z.boolean().default(false),
+  responseDelaySeconds: z.number().min(1).max(10).default(2),
+  maxResponseMessages: z.number().min(1).max(6).default(4)
+});
+
+type WidgetConfigData = z.infer<typeof widgetConfigSchema>;
+
+// Color palette for themes
+const themeColors = {
+  blue: { primary: "#3b82f6", secondary: "#dbeafe", accent: "#1e40af" },
+  green: { primary: "#10b981", secondary: "#d1fae5", accent: "#047857" },
+  orange: { primary: "#f59e0b", secondary: "#fef3c7", accent: "#d97706" },
+  purple: { primary: "#8b5cf6", secondary: "#e9d5ff", accent: "#7c3aed" }
+};
+
+// Size configurations
+const sizeConfigs = {
+  small: { width: "300px", height: "400px" },
+  medium: { width: "350px", height: "500px" },
+  large: { width: "400px", height: "600px" }
+};
+
+export default function ClientWidgetConfig() {
+  const params = useParams();
+  const [location, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [clientSession] = useSessionStorage("clientSession", null);
+  
+  console.log('ClientWidgetConfig params:', params);
+  console.log('Current location:', location);
+  
+  // Get client ID from URL params (for agency view) or session (for client direct login)
+  const clientId = params?.clientId ? parseInt(params.clientId as string) : (clientSession as any)?.clientId;
+  const isAgencyView = !!params?.clientId;
+  
+  // Handle different route patterns:
+  // /client/:clientId/widget/:assistantId (new widget creation from client view)
+  // /client/:clientId/widget/:id/configure (edit existing widget from client view)
+  // /client-widget/:assistantId (direct client access - new widget)
+  // /client-widget/:id/configure (direct client access - edit widget)
+  const isEditMode = location.includes('/configure');
+  const assistantId = params.assistantId ? parseInt(params.assistantId) : null;
+  
+  // Extract widget ID
+  let widgetId = null;
+  if (isEditMode && params.id) {
+    const idStr = params.id.toString();
+    const numericId = idStr.replace('widget_', ''); // Remove 'widget_' prefix if present
+    widgetId = parseInt(numericId);
+  }
+  
+  console.log('Edit mode:', isEditMode, 'Widget ID:', widgetId, 'Assistant ID:', assistantId, 'Client ID:', clientId);
+
+  const [activeTab, setActiveTab] = useState("general");
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState<string | null>(null);
+
+  const form = useForm<WidgetConfigData>({
+    resolver: zodResolver(widgetConfigSchema),
+    defaultValues: {
+      assistantId: assistantId || 0,
+      theme: "blue",
+      customColor: "#3B82F6",
+      position: "bottom-right",
+      size: "medium",
+      welcomeMessage: "¡Hola! ¿Cómo puedo ayudarte hoy?",
+      isActive: true,
+      poweredByText: "Powered by",
+      brandName: "AI Assistant",
+      showPoweredBy: true,
+      assistantSubtext: "AI Agent",
+      logoUrl: "",
+      headerBackgroundColor: "",
+      headerTextColor: "#ffffff",
+      enableAudio: false,
+      enableFileUpload: false,
+      assistantIconUrl: "",
+      enableMessageBuffer: false,
+      bufferDelaySeconds: 5,
+      enableHumanizedResponses: false,
+      responseDelaySeconds: 2,
+      maxResponseMessages: 4
+    }
+  });
+
+  // Efecto para establecer el assistantId cuando se viene desde configuración
+  useEffect(() => {
+    if (assistantId && !isEditMode) {
+      form.setValue('assistantId', assistantId);
+    }
+  }, [assistantId, isEditMode, form]);
+
+  // Fetch assistants for this specific client
+  const { data: client } = useQuery({
+    queryKey: [`/api/clients/${clientId}`],
+    queryFn: async () => {
+      const response = await fetch(`/api/clients/${clientId}`);
+      if (!response.ok) throw new Error('Error al cargar cliente');
+      return response.json();
+    },
+    enabled: !!clientId,
+    staleTime: 0,
+    refetchOnMount: true
+  });
+
+  // Get assistants for this client
+  const assistants = client?.assistants?.map(assistant => ({
+    ...assistant,
+    clientName: client.name,
+    clientId: client.id
+  })) || [];
+
+  console.log('Client:', client);
+  console.log('Client assistants:', assistants);
+
+  // Fetch existing widget data if editing
+  const { data: existingWidget, isLoading: loadingWidget } = useQuery({
+    queryKey: [`/api/widgets/${widgetId}`],
+    queryFn: async () => {
+      const response = await fetch(`/api/widgets/${widgetId}`);
+      if (!response.ok) throw new Error('Error al cargar el widget');
+      const data = await response.json();
+
+      console.log('Loaded widget data:', data);
+
+      return data;
+    },
+    enabled: isEditMode && !!widgetId
+  });
+
+  // Efecto para actualizar el formulario cuando se cargan los datos
+  useEffect(() => {
+    if (existingWidget && isEditMode) {
+      const config = existingWidget.configuration || {};
+      const formData = {
+        assistantId: existingWidget.assistantId || 0,
+        theme: config.theme || existingWidget.theme || 'blue',
+        customColor: config.customColor || '#3B82F6',
+        position: config.position || existingWidget.position || 'bottom-right',
+        size: config.size || existingWidget.size || 'medium',
+        welcomeMessage: config.welcomeMessage || existingWidget.welcomeMessage || '¡Hola! ¿Cómo puedo ayudarte hoy?',
+        isActive: config.isActive !== undefined ? config.isActive : (existingWidget.isActive !== undefined ? existingWidget.isActive : true),
+        poweredByText: config.poweredByText || 'Powered by',
+        brandName: config.brandName || 'AI Assistant',
+        showPoweredBy: config.showPoweredBy !== undefined ? config.showPoweredBy : true,
+        assistantSubtext: config.assistantSubtext || 'AI Agent',
+        logoUrl: config.logoUrl || '',
+        headerBackgroundColor: config.headerBackgroundColor || '',
+        headerTextColor: config.headerTextColor || '#ffffff',
+        enableAudio: config.enableAudio || false,
+        enableFileUpload: config.enableFileUpload || false,
+        assistantIconUrl: config.assistantIconUrl || '',
+        enableMessageBuffer: config.enableMessageBuffer || false,
+        bufferDelaySeconds: config.bufferDelaySeconds || 5,
+        enableHumanizedResponses: config.enableHumanizedResponses || false,
+        responseDelaySeconds: config.responseDelaySeconds || 2,
+        maxResponseMessages: config.maxResponseMessages || 4
+      };
+
+      console.log('Updating form with loaded data:', formData);
+      form.reset(formData);
+    }
+  }, [existingWidget, isEditMode, form]);
+
+  // Fetch widget by assistant if creating new
+  const { data: existingWidgetByAssistant } = useQuery({
+    queryKey: [`/api/assistants/${assistantId}/widget`],
+    queryFn: async () => {
+      try {
+        const response = await fetch(`/api/assistants/${assistantId}/widget`);
+        if (response.status === 404) return null;
+        if (!response.ok) throw new Error('Error al cargar el widget');
+        const data = await response.json();
+        
+        console.log('Loaded assistant widget data:', data);
+        
+        // Si hay un widget existente, actualizar el formulario
+        if (data) {
+          const config = data.configuration || {};
+          const formData = {
+            assistantId: data.assistantId || assistantId,
+            theme: data.theme || config.theme || 'blue',
+            customColor: config.customColor || '#3B82F6',
+            position: data.position || config.position || 'bottom-right',
+            size: data.size || config.size || 'medium',
+            welcomeMessage: data.welcomeMessage || config.welcomeMessage || '¡Hola! ¿Cómo puedo ayudarte hoy?',
+            isActive: data.isActive !== undefined ? data.isActive : true,
+            poweredByText: config.poweredByText || 'Powered by',
+            brandName: config.brandName || 'AI Assistant',
+            showPoweredBy: config.showPoweredBy !== undefined ? config.showPoweredBy : true,
+            assistantSubtext: config.assistantSubtext || 'AI Agent',
+            logoUrl: config.logoUrl || '',
+            headerBackgroundColor: config.headerBackgroundColor || '',
+            headerTextColor: config.headerTextColor || '#ffffff',
+            enableAudio: config.enableAudio || false,
+            enableFileUpload: config.enableFileUpload || false,
+            assistantIconUrl: config.assistantIconUrl || '',
+            enableMessageBuffer: config.enableMessageBuffer || false,
+            bufferDelaySeconds: config.bufferDelaySeconds || 5,
+            enableHumanizedResponses: config.enableHumanizedResponses || false,
+            responseDelaySeconds: config.responseDelaySeconds || 2,
+            maxResponseMessages: config.maxResponseMessages || 4
+          };
+          
+          console.log('Assistant widget form data to set:', formData);
+          
+          // Usar setTimeout para asegurar que el reset se ejecute después del render
+          setTimeout(() => {
+            form.reset(formData);
+          }, 100);
+        }
+        
+        return data;
+      } catch (error) {
+        console.log('No existing widget found for assistant', assistantId);
+        return null;
+      }
+    },
+    enabled: !isEditMode && !!assistantId,
+    retry: false
+  });
+
+  // Watch form values for preview
+  const watchedValues = form.watch();
+  const selectedAssistant = assistants.find(a => a.id === watchedValues.assistantId);
+  
+  // Ref para mantener el estado del widget persistente
+  const [widgetExpanded, setWidgetExpanded] = useState(true);
+
+  // Save widget mutation
+  const saveWidget = useMutation({
+    mutationFn: async (data: WidgetConfigData) => {
+      const url = isEditMode ? `/api/widgets/${widgetId}` : '/api/widgets';
+      const method = isEditMode ? 'PUT' : 'POST';
+
+      console.log('Saving widget with data:', data);
+
+      // Para editar, enviar toda la configuración
+      if (isEditMode) {
+        const response = await fetch(url, {
+          method: method,
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(data)
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Error al actualizar widget');
+        }
+        
+        return response.json();
+      } else {
+        // Para crear, usar el formato correcto con assistantId y configuration
+        const widgetData = {
+          assistantId: data.assistantId,
+          configuration: data,
+          theme: data.theme,
+          position: data.position,
+          size: data.size,
+          welcomeMessage: data.welcomeMessage,
+          isActive: data.isActive
+        };
+        const response = await fetch(url, {
+          method: method,
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(widgetData)
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Error al crear widget');
+        }
+        
+        return response.json();
+      }
+    },
+    onSuccess: (data) => {
+      console.log('Widget saved successfully:', data);
+      
+      // Invalidar queries específicas en lugar de limpiar todo
+      queryClient.invalidateQueries({ queryKey: [`/api/widgets/${widgetId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/widget`] });
+
+      toast({
+        title: isEditMode ? "Widget actualizado" : "Widget creado",
+        description: isEditMode 
+          ? "Los cambios han sido guardados correctamente." 
+          : "El widget ha sido creado exitosamente."
+      });
+
+      // Navigate back to assistant configuration
+      if (selectedAssistant) {
+        setLocation(`/assistant/${selectedAssistant.id}/configure`);
+      } else {
+        setLocation('/assistants');
+      }
+    },
+    onError: (error) => {
+      console.error('Error saving widget:', error);
+      toast({
+        title: "Error",
+        description: error.message || "No se pudo guardar el widget. Intenta nuevamente.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  
+
+  const handleSubmit = (data: WidgetConfigData) => {
+    saveWidget.mutate(data);
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2000);
+    toast({
+      title: "Código copiado",
+      description: "El código de inserción ha sido copiado al portapapeles."
+    });
+  };
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>, type: 'logo' | 'assistant', onChange: (value: string) => void) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: "Error",
+        description: "El archivo es demasiado grande. El tamaño máximo es 5MB.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: "Error",
+        description: "Solo se permiten archivos de imagen.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setUploadingImage(type);
+
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+
+      const response = await fetch('/api/widgets/upload-image', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error('Error al subir la imagen');
+      }
+
+      const data = await response.json();
+      onChange(data.imageUrl);
+
+      toast({
+        title: "Imagen subida",
+        description: "La imagen se ha subido correctamente."
+      });
+    } catch (error) {
+      console.error('Error uploading image:', error);
+      toast({
+        title: "Error",
+        description: "No se pudo subir la imagen. Intenta nuevamente.",
+        variant: "destructive"
+      });
+    } finally {
+      setUploadingImage(null);
+      // Clear the input
+      event.target.value = '';
+    }
+  };
+
+  const generateEmbedCode = () => {
+    if (!selectedAssistant) return "";
+
+    return `<script>
+  (function() {
+    var script = document.createElement('script');
+    script.src = '${window.location.origin}/widget.js';
+    script.async = true;
+    script.onload = function() {
+      ChatBridge.init({
+        assistantId: ${selectedAssistant.id},
+        theme: '${watchedValues.theme}',
+        position: '${watchedValues.position}',
+        size: '${watchedValues.size}',
+        welcomeMessage: '${watchedValues.welcomeMessage}'
+      });
+    };
+    document.head.appendChild(script);
+  })();
+</script>`;
+  };
+
+  // Widget Preview Component
+  const WidgetPreview = () => {
+    // El widget siempre debe estar expandido por defecto
+    // Solo se minimiza cuando el usuario hace clic explícitamente
+    const [isWidgetOpen, setIsWidgetOpen] = useState(true);
+
+    if (!selectedAssistant) {
+      return (
+        <div className="relative bg-gray-100 rounded-lg p-4 min-h-[600px] flex items-center justify-center">
+          <div className="text-center text-gray-500">
+            <Bot className="w-12 h-12 mx-auto mb-3 text-gray-400" />
+            <p className="text-sm">Selecciona un asistente para ver la vista previa</p>
+          </div>
+        </div>
+      );
+    }
+
+    const themeColors = {
+      blue: '#3b82f6',
+      green: '#10b981',
+      orange: '#f59e0b',
+      purple: '#8b5cf6'
+    };
+
+    const primaryColor = watchedValues.theme === 'custom' && watchedValues.customColor 
+      ? watchedValues.customColor 
+      : themeColors[watchedValues.theme as keyof typeof themeColors] || themeColors.blue;
+
+    // Calcular altura mínima basada en el tamaño del widget
+    const getMinHeight = () => {
+      const sizes = {
+        small: 500,
+        medium: 600,
+        large: 750
+      };
+      return sizes[watchedValues.size as keyof typeof sizes] || 600;
+    };
+
+    // Vista previa contenida en la tarjeta con overflow controlado
+    return (
+      <div 
+        className="bg-gray-50 rounded-lg relative border border-gray-200" 
+        style={{ 
+          minHeight: `${getMinHeight()}px`,
+          maxWidth: '100%',
+          padding: '1.5rem',
+          paddingBottom: widgetExpanded ? 
+            (watchedValues.size === 'small' ? '400px' : 
+             watchedValues.size === 'large' ? '500px' : '450px') : '1.5rem'
+        }}
+      >
+        {/* Simulación de página web de fondo */}
+        <div className="absolute inset-6 bg-white rounded-lg">
+          <div className="p-4 space-y-3">
+            <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+            <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+            <div className="h-4 bg-gray-200 rounded w-2/3"></div>
+            <div className="h-20 bg-gray-100 rounded"></div>
+          </div>
+        </div>
+
+        {/* Widget flotante contenido */}
+        <div className={`absolute z-10 ${watchedValues.position === 'bottom-right' ? 'bottom-6 right-6' : 'bottom-6 left-6'}`}>
+          <button
+            onClick={() => setWidgetExpanded(!widgetExpanded)}
+            className="w-14 h-14 rounded-full shadow-lg hover:scale-105 transition-all duration-200 flex items-center justify-center text-white relative"
+            style={{ backgroundColor: primaryColor }}
+            title={`${widgetExpanded ? 'Minimizar' : 'Expandir'} chat con ${selectedAssistant.name}`}
+          >
+            {watchedValues.assistantIconUrl ? (
+              <img 
+                src={watchedValues.assistantIconUrl} 
+                alt={selectedAssistant.name}
+                className="w-10 h-10 rounded-full object-cover"
+              />
+            ) : watchedValues.logoUrl ? (
+              <img 
+                src={watchedValues.logoUrl} 
+                alt={selectedAssistant.name}
+                className="w-10 h-10 rounded-full object-cover"
+              />
+            ) : (
+              <MessageCircle className="w-5 h-5" />
+            )}
+            {/* Indicador de estado en línea */}
+            <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
+          </button>
+
+          {/* Widget expandido con ChatWidget original */}
+          {widgetExpanded && (
+            <div 
+              className={`absolute z-20 ${
+                watchedValues.position === 'bottom-right' ? 'right-0' : 'left-0'
+              }`}
+              style={{ 
+                width: watchedValues.size === 'small' ? '320px' : 
+                       watchedValues.size === 'large' ? '448px' : '384px',
+                height: watchedValues.size === 'small' ? '450px' : 
+                        watchedValues.size === 'large' ? '600px' : '512px',
+                bottom: '4rem'
+              }}
+            >
+              <ChatWidget
+                assistant={{
+                  id: selectedAssistant.id,
+                  name: selectedAssistant.name,
+                  logo: selectedAssistant.logo,
+                  n8nWebhookUrl: selectedAssistant.n8nWebhookUrl,
+                  n8nWebhookSecret: selectedAssistant.n8nWebhookSecret
+                }}
+                config={{
+                  theme: watchedValues.theme,
+                  customColor: watchedValues.customColor,
+                  position: watchedValues.position,
+                  size: watchedValues.size,
+                  welcomeMessage: watchedValues.welcomeMessage,
+                  isActive: watchedValues.isActive,
+                  poweredByText: watchedValues.poweredByText,
+                  brandName: watchedValues.brandName,
+                  showPoweredBy: watchedValues.showPoweredBy,
+                  assistantSubtext: watchedValues.assistantSubtext,
+                  logoUrl: watchedValues.logoUrl,
+                  headerBackgroundColor: watchedValues.headerBackgroundColor,
+                  headerTextColor: watchedValues.headerTextColor,
+                  enableAudio: watchedValues.enableAudio,
+                  enableFileUpload: watchedValues.enableFileUpload,
+                  assistantIconUrl: watchedValues.assistantIconUrl,
+                  enableMessageBuffer: watchedValues.enableMessageBuffer,
+                  bufferDelaySeconds: watchedValues.bufferDelaySeconds,
+                  enableHumanizedResponses: watchedValues.enableHumanizedResponses,
+                  responseDelaySeconds: watchedValues.responseDelaySeconds,
+                  maxResponseMessages: watchedValues.maxResponseMessages
+                }}
+                isPreview={true}
+                onClose={() => setWidgetExpanded(false)}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const pageTitle = isEditMode 
+    ? "Configurar Widget" 
+    : assistantId 
+      ? `Crear Widget - ${selectedAssistant?.name || 'Asistente'}` 
+      : "Crear Widget";
+  
+  const pageDescription = isEditMode 
+    ? "Modifique la configuración del widget de chat" 
+    : assistantId 
+      ? `Configure el widget de chat para el asistente ${selectedAssistant?.name || ''}`
+      : "Configure un nuevo widget de chat para su asistente";
+
+  const content = (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center space-x-4">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (isAgencyView) {
+                    setLocation(`/client/${clientId}/settings`);
+                  } else {
+                    setLocation('/client-assistants');
+                  }
+                }}
+                className="flex items-center gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Volver
+              </Button>
+
+              <div className="flex items-center space-x-2">
+                <Monitor className="h-5 w-5 text-blue-600" />
+                <div>
+                  <h1 className="text-lg font-semibold text-gray-900">{pageTitle}</h1>
+                  <p className="text-sm text-gray-500">{pageDescription}</p>
+                </div>
+              </div>
+            </div>
+
+            {selectedAssistant && (
+              <div className="flex items-center space-x-2">
+                <Bot className="h-4 w-4 text-gray-400" />
+                <span className="text-sm font-medium text-gray-700">{selectedAssistant.name}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Configuration Panel */}
+          <div>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Settings className="h-5 w-5" />
+                  Configuración del Widget
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+                    <Tabs value={activeTab} onValueChange={setActiveTab}>
+                      <TabsList className="grid w-full grid-cols-5">
+                        <TabsTrigger value="general">General</TabsTrigger>
+                        <TabsTrigger value="tema">Tema</TabsTrigger>
+                        <TabsTrigger value="ajustes">Ajustes</TabsTrigger>
+                        <TabsTrigger value="canales">Canales</TabsTrigger>
+                        <TabsTrigger value="codigo">Código</TabsTrigger>
+                      </TabsList>
+
+                      {/* General Tab */}
+                      <TabsContent value="general" className="space-y-4">
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-2">
+                            <Info className="h-4 w-4 text-gray-600" />
+                            <h3 className="text-sm font-medium text-gray-900">Información General</h3>
+                          </div>
+
+                          <FormField
+                            control={form.control}
+                            name="assistantId"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Asistente</FormLabel>
+                                {/* Si viene desde la configuración de un asistente específico, mostrar info fija */}
+                                {assistantId && !isEditMode ? (
+                                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <div className="flex items-center justify-between">
+                                      <div className="flex items-center gap-2">
+                                        {selectedAssistant?.logo && (
+                                          <img 
+                                            src={selectedAssistant.logo} 
+                                            alt={selectedAssistant.name} 
+                                            className="w-6 h-6 rounded object-cover"
+                                          />
+                                        )}
+                                        <div>
+                                          <span className="font-medium text-blue-900">{selectedAssistant?.name}</span>
+                                          <span className="text-sm text-blue-700 ml-2">({selectedAssistant?.clientName})</span>
+                                        </div>
+                                      </div>
+                                      <div className={`w-2 h-2 rounded-full ${selectedAssistant?.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
+                                    </div>
+                                    <p className="text-xs text-blue-600 mt-1">Widget configurado para este asistente</p>
+                                  </div>
+                                ) : (
+                                  // Selector normal para otros casos
+                                  <Select 
+                                    onValueChange={(value) => field.onChange(parseInt(value))}
+                                    value={field.value ? field.value.toString() : ''}
+                                  >
+                                    <FormControl>
+                                      <SelectTrigger>
+                                        <SelectValue placeholder="Seleccione un asistente" />
+                                      </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                      {assistants.length === 0 ? (
+                                        <SelectItem value="" disabled>
+                                          No hay asistentes disponibles
+                                        </SelectItem>
+                                      ) : (
+                                        assistants.map((assistant) => (
+                                          <SelectItem key={`assistant-${assistant.id}`} value={assistant.id.toString()}>
+                                            <div className="flex items-center justify-between w-full">
+                                              <div className="flex items-center gap-2">
+                                                {assistant.logo && (
+                                                  <img 
+                                                    src={assistant.logo} 
+                                                    alt={assistant.name} 
+                                                    className="w-4 h-4 rounded object-cover"
+                                                  />
+                                                )}
+                                                <span>{assistant.name}</span>
+                                                <span className="text-xs text-gray-500">({assistant.clientName})</span>
+                                              </div>
+                                              <div className={`w-2 h-2 rounded-full ${assistant.n8nWebhookUrl ? 'bg-green-500' : 'bg-red-500'}`} />
+                                            </div>
+                                          </SelectItem>
+                                        ))
+                                      )}
+                                    </SelectContent>
+                                  </Select>
+                                )}
+                                {selectedAssistant && !selectedAssistant.n8nWebhookUrl && (
+                                  <Alert className="mt-2">
+                                    <AlertDescription className="text-sm">
+                                      ⚠️ Este asistente no tiene un webhook configurado. Los mensajes no se enviarán.
+                                    </AlertDescription>
+                                  </Alert>
+                                )}
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          {/* Webhook Information */}
+                          {selectedAssistant && (
+                            <div className="p-4 bg-gray-50 rounded-lg border space-y-3">
+                              <div className="flex items-center gap-2">
+                                <Globe className="h-4 w-4 text-gray-600" />
+                                <h4 className="text-sm font-medium text-gray-900">Información del Webhook</h4>
+                              </div>
+                              
+                              <div className="space-y-2">
+                                <Label className="text-xs text-gray-600">Webhook URL del Asistente</Label>
+                                <div className="p-2 bg-white border rounded text-sm font-mono text-gray-700 break-all">
+                                  {selectedAssistant.n8nWebhookUrl || "No configurado"}
+                                </div>
+                                {selectedAssistant.n8nWebhookUrl && (
+                                  <div className="flex items-center gap-2 text-xs text-green-600">
+                                    <CheckCircle className="h-3 w-3" />
+                                    <span>Webhook configurado correctamente</span>
+                                  </div>
+                                )}
+                                {!selectedAssistant.n8nWebhookUrl && (
+                                  <div className="flex items-center gap-2 text-xs text-red-600">
+                                    <XCircle className="h-3 w-3" />
+                                    <span>Webhook no configurado</span>
+                                  </div>
+                                )}
+                              </div>
+
+                              
+                            </div>
+                          )}
+
+                          <FormField
+                            control={form.control}
+                            name="welcomeMessage"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Mensaje de Bienvenida</FormLabel>
+                                <FormControl>
+                                  <Textarea 
+                                    placeholder="¡Hola! ¿Cómo puedo ayudarte hoy?"
+                                    className="resize-none"
+                                    rows={3}
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="assistantSubtext"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Subtexto del Asistente</FormLabel>
+                                <FormControl>
+                                  <Input 
+                                    placeholder="AI Agent"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <p className="text-xs text-gray-500">Texto que aparece debajo del nombre del asistente</p>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <Image className="h-4 w-4 text-gray-600" />
+                              <h4 className="text-sm font-medium text-gray-900">Imágenes y Logos</h4>
+                            </div>
+
+                            <FormField
+                              control={form.control}
+                              name="logoUrl"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Logo del Header</FormLabel>
+                                  <div className="space-y-2">
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={(e) => handleImageUpload(e, 'logo', field.onChange)}
+                                        disabled={uploadingImage === 'logo'}
+                                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => field.onChange('')}
+                                        disabled={uploadingImage === 'logo' || !field.value}
+                                        className="whitespace-nowrap"
+                                      >
+                                        <X className="h-3 w-3" />
+                                      </Button>
+                                    </div>
+                                    {uploadingImage === 'logo' && (
+                                      <div className="flex items-center gap-2 text-sm text-blue-600">
+                                        <Upload className="h-4 w-4 animate-spin" />
+                                        <span>Subiendo imagen...</span>
+                                      </div>
+                                    )}
+                                    {field.value && (
+                                      <div className="flex items-center gap-2 p-2 bg-gray-50 rounded border">
+                                        <img 
+                                          src={field.value} 
+                                          alt="Logo preview" 
+                                          className="w-8 h-8 object-cover rounded"
+                                        />
+                                        <span className="text-xs text-gray-600 truncate flex-1">
+                                          {field.value.split('/').pop()}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-gray-500">
+                                    Logo que aparece en el header del widget. <strong>Tamaño recomendado: 120x40px (formato PNG o SVG)</strong>
+                                  </p>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+
+                            <FormField
+                              control={form.control}
+                              name="assistantIconUrl"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Icono del Asistente</FormLabel>
+                                  <div className="space-y-2">
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={(e) => handleImageUpload(e, 'assistant', field.onChange)}
+                                        disabled={uploadingImage === 'assistant'}
+                                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 disabled:opacity-50"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => field.onChange('')}
+                                        disabled={uploadingImage === 'assistant' || !field.value}
+                                        className="whitespace-nowrap"
+                                      >
+                                        <X className="h-3 w-3" />
+                                      </Button>
+                                    </div>
+                                    {uploadingImage === 'assistant' && (
+                                      <div className="flex items-center gap-2 text-sm text-blue-600">
+                                        <Upload className="h-4 w-4 animate-spin" />
+                                        <span>Subiendo imagen...</span>
+                                      </div>
+                                    )}
+                                    {field.value && (
+                                      <div className="flex items-center gap-2 p-2 bg-gray-50 rounded border">
+                                        <img 
+                                          src={field.value} 
+                                          alt="Assistant icon preview" 
+                                          className="w-8 h-8 object-cover rounded-full"
+                                        />
+                                        <span className="text-xs text-gray-600 truncate flex-1">
+                                          {field.value.split('/').pop()}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-gray-500">
+                                    Icono que aparece en los mensajes del asistente. <strong>Tamaño recomendado: 32x32px (formato PNG, cuadrado)</strong>
+                                  </p>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+
+                          
+                        </div>
+                      </TabsContent>
+
+                      {/* Theme Tab */}
+                      <TabsContent value="tema" className="space-y-4">
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-2">
+                            <Palette className="h-4 w-4 text-gray-600" />
+                            <h3 className="text-sm font-medium text-gray-900">Personalización del Color</h3>
+                          </div>
+
+                          <FormField
+                            control={form.control}
+                            name="theme"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Tema de Color</FormLabel>
+                                <div className="grid grid-cols-2 gap-3">
+                                  {Object.entries(themeColors).map(([theme, colors]) => (
+                                    <div
+                                      key={theme}
+                                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                                        field.value === theme 
+                                          ? 'border-blue-500 bg-blue-50' 
+                                          : 'border-gray-200 hover:border-gray-300'
+                                      }`}
+                                      onClick={() => field.onChange(theme)}
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <div 
+                                          className="w-4 h-4 rounded-full"
+                                          style={{ backgroundColor: colors.primary }}
+                                        />
+                                        <span className="text-sm font-medium capitalize">{theme}</span>
+                                      </div>
+                                      <div className="flex gap-1 mt-2">
+                                        <div 
+                                          className="w-6 h-2 rounded"
+                                          style={{ backgroundColor: colors.primary }}
+                                        />
+                                        <div 
+                                          className="w-6 h-2 rounded"
+                                          style={{ backgroundColor: colors.secondary }}
+                                        />
+                                        <div 
+                                          className="w-6 h-2 rounded"
+                                          style={{ backgroundColor: colors.accent }}
+                                        />
+                                      </div>
+                                    </div>
+                                  ))}
+                                  
+                                  {/* Custom color option */}
+                                  <div
+                                    className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                                      field.value === 'custom' 
+                                        ? 'border-blue-500 bg-blue-50' 
+                                        : 'border-gray-200 hover:border-gray-300'
+                                    }`}
+                                    onClick={() => field.onChange('custom')}
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <div 
+                                        className="w-4 h-4 rounded-full border-2 border-gray-300"
+                                        style={{ backgroundColor: watchedValues.customColor || '#3B82F6' }}
+                                      />
+                                      <span className="text-sm font-medium">Personalizado</span>
+                                    </div>
+                                    <div className="text-xs text-gray-500 mt-1">Tu color personalizado</div>
+                                  </div>
+                                </div>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          {watchedValues.theme === 'custom' && (
+                            <FormField
+                              control={form.control}
+                              name="customColor"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Color Personalizado</FormLabel>
+                                  <div className="flex items-center gap-2">
+                                    <FormControl>
+                                      <input
+                                        type="color"
+                                        value={field.value || '#3B82F6'}
+                                        onChange={field.onChange}
+                                        className="w-12 h-10 rounded border border-gray-300 cursor-pointer"
+                                      />
+                                    </FormControl>
+                                    <FormControl>
+                                      <Input
+                                        placeholder="#3B82F6"
+                                        value={field.value || ''}
+                                        onChange={field.onChange}
+                                        className="flex-1"
+                                      />
+                                    </FormControl>
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          )}
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <FormField
+                              control={form.control}
+                              name="headerBackgroundColor"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Color de Fondo del Header</FormLabel>
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="color"
+                                      value={field.value || (watchedValues.theme === 'custom' ? watchedValues.customColor : themeColors[watchedValues.theme as keyof typeof themeColors]?.primary) || '#3B82F6'}
+                                      onChange={field.onChange}
+                                      className="w-12 h-10 rounded border border-gray-300 cursor-pointer"
+                                    />
+                                    <FormControl>
+                                      <Input
+                                        placeholder="Por defecto del tema"
+                                        value={field.value || ''}
+                                        onChange={field.onChange}
+                                        className="flex-1"
+                                      />
+                                    </FormControl>
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+
+                            <FormField
+                              control={form.control}
+                              name="headerTextColor"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Color del Texto del Header</FormLabel>
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="color"
+                                      value={field.value || '#ffffff'}
+                                      onChange={field.onChange}
+                                      className="w-12 h-10 rounded border border-gray-300 cursor-pointer"
+                                    />
+                                    <FormControl>
+                                      <Input
+                                        placeholder="#ffffff"
+                                        value={field.value || ''}
+                                        onChange={field.onChange}
+                                        className="flex-1"
+                                      />
+                                    </FormControl>
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+                        </div>
+                      </TabsContent>
+
+                      {/* Settings Tab */}
+                      <TabsContent value="ajustes" className="space-y-4">
+                        <div className="space-y-6">
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <Monitor className="h-4 w-4 text-gray-600" />
+                              <h3 className="text-sm font-medium text-gray-900">Ajustes de Visualización</h3>
+                            </div>
+
+                            <FormField
+                              control={form.control}
+                              name="position"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Posición del Widget</FormLabel>
+                                  <div className="grid grid-cols-2 gap-3">
+                                    <div
+                                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                                        field.value === 'bottom-left' 
+                                          ? 'border-blue-500 bg-blue-50' 
+                                          : 'border-gray-200 hover:border-gray-300'
+                                      }`}
+                                      onClick={() => field.onChange('bottom-left')}
+                                    >
+                                      <div className="text-sm font-medium">Inferior Izquierda</div>
+                                      <div className="text-xs text-gray-500 mt-1">Posición alternativa</div>
+                                    </div>
+                                    <div
+                                      className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                                        field.value === 'bottom-right' 
+                                          ? 'border-blue-500 bg-blue-50' 
+                                          : 'border-gray-200 hover:border-gray-300'
+                                      }`}
+                                      onClick={() => field.onChange('bottom-right')}
+                                    >
+                                      <div className="text-sm font-medium">Inferior Derecha</div>
+                                      <div className="text-xs text-gray-500 mt-1">Posición estándar</div>
+                                    </div>
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+
+                            <FormField
+                              control={form.control}
+                              name="size"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Tamaño del Widget</FormLabel>
+                                  <div className="grid grid-cols-3 gap-3">
+                                    {Object.entries(sizeConfigs).map(([size, config]) => (
+                                      <div
+                                        key={size}
+                                        className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                                          field.value === size 
+                                            ? 'border-blue-500 bg-blue-50' 
+                                            : 'border-gray-200 hover:border-gray-300'
+                                        }`}
+                                        onClick={() => field.onChange(size)}
+                                      >
+                                        <div className="flex items-center justify-center mb-2">
+                                          {size === 'small' && <Smartphone className="h-5 w-5 text-gray-600" />}
+                                          {size === 'medium' && <Tablet className="h-5 w-5 text-gray-600" />}
+                                          {size === 'large' && <Laptop className="h-5 w-5 text-gray-600" />}
+                                        </div>
+                                        <div className="text-sm font-medium capitalize text-center">{size}</div>
+                                        <div className="text-xs text-gray-500 text-center mt-1">
+                                          {config.width} × {config.height}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+
+                          <Separator />
+
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <Settings className="h-4 w-4 text-gray-600" />
+                              <h3 className="text-sm font-medium text-gray-900">Funcionalidades</h3>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
+                              <FormField
+                                control={form.control}
+                                name="enableAudio"
+                                render={({ field }) => (
+                                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                    <div className="space-y-0.5">
+                                      <FormLabel className="text-sm font-medium">
+                                        Habilitar Audio
+                                      </FormLabel>
+                                      <div className="flex items-center gap-1">
+                                        <Mic className="h-3 w-3 text-gray-500" />
+                                        <span className="text-xs text-gray-500">Mensajes de voz</span>
+                                      </div>
+                                    </div>
+                                    <FormControl>
+                                      <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                      />
+                                    </FormControl>
+                                  </FormItem>
+                                )}
+                              />
+
+                              <FormField
+                                control={form.control}
+                                name="enableFileUpload"
+                                render={({ field }) => (
+                                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                    <div className="space-y-0.5">
+                                      <FormLabel className="text-sm font-medium">
+                                        Habilitar Archivos
+                                      </FormLabel>
+                                      <div className="flex items-center gap-1">
+                                        <Paperclip className="h-3 w-3 text-gray-500" />
+                                        <span className="text-xs text-gray-500">Adjuntar documentos</span>
+                                      </div>
+                                    </div>
+                                    <FormControl>
+                                      <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                      />
+                                    </FormControl>
+                                  </FormItem>
+                                )}
+                              />
+                            </div>
+                          </div>
+
+                          <Separator />
+
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <MessageSquare className="h-4 w-4 text-gray-600" />
+                              <h3 className="text-sm font-medium text-gray-900">Mensajería</h3>
+                            </div>
+
+                            <FormField
+                              control={form.control}
+                              name="enableMessageBuffer"
+                              render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                  <div className="space-y-0.5">
+                                    <FormLabel className="text-sm font-medium">
+                                      Buffer de mensajes salientes
+                                    </FormLabel>
+                                    <div className="flex items-start gap-1">
+                                      <Clock className="h-3 w-3 text-gray-500 mt-0.5" />
+                                      <div className="text-xs text-gray-500">
+                                        Agrupa múltiples mensajes consecutivos antes de enviarlos
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <FormControl>
+                                    <Switch
+                                      checked={field.value}
+                                      onCheckedChange={field.onChange}
+                                    />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+
+                            {/* Buffer delay configuration */}
+                            {watchedValues.enableMessageBuffer && (
+                              <FormField
+                                control={form.control}
+                                name="bufferDelaySeconds"
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>Tiempo de espera del buffer (segundos)</FormLabel>
+                                    <div className="flex items-center gap-3">
+                                      <FormControl>
+                                        <Input
+                                          type="number"
+                                          min={3}
+                                          max={30}
+                                          value={field.value}
+                                          onChange={(e) => field.onChange(parseInt(e.target.value) || 5)}
+                                          className="w-20"
+                                        />
+                                      </FormControl>
+                                      <div className="text-xs text-gray-500 flex-1">
+                                        Los mensajes se agruparán durante este tiempo antes de enviarlos. 
+                                        Mínimo 3 segundos, máximo 30 segundos.
+                                      </div>
+                                    </div>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            )}
+                          </div>
+
+                          <Separator />
+
+                          {/* Humanized Responses Section */}
+                          <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                              <MessageSquare className="h-4 w-4 text-gray-600" />
+                              <h3 className="text-sm font-medium text-gray-900">Respuestas Humanizadas</h3>
+                            </div>
+
+                            <FormField
+                              control={form.control}
+                              name="enableHumanizedResponses"
+                              render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                  <div className="space-y-0.5">
+                                    <FormLabel className="text-sm font-medium">
+                                      Respuestas humanizadas
+                                    </FormLabel>
+                                    <div className="flex items-start gap-1">
+                                      <Users className="h-3 w-3 text-gray-500 mt-0.5" />
+                                      <div className="text-xs text-gray-500">
+                                        Divide las respuestas largas (&gt;500 caracteres) en múltiples mensajes para simular conversación humana
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <FormControl>
+                                    <Switch
+                                      checked={field.value}
+                                      onCheckedChange={field.onChange}
+                                    />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+
+                            {/* Response delay configuration */}
+                            {watchedValues.enableHumanizedResponses && (
+                              <>
+                                <FormField
+                                  control={form.control}
+                                  name="responseDelaySeconds"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Intervalo entre mensajes (segundos)</FormLabel>
+                                      <div className="flex items-center gap-3">
+                                        <FormControl>
+                                          <Input
+                                            type="number"
+                                            min={1}
+                                            max={10}
+                                            value={field.value}
+                                            onChange={(e) => field.onChange(parseInt(e.target.value) || 2)}
+                                            className="w-20"
+                                          />
+                                        </FormControl>
+                                        <div className="text-xs text-gray-500 flex-1">
+                                          Tiempo de espera entre cada mensaje para simular escritura humana.
+                                          Mínimo 1 segundo, máximo 10 segundos.
+                                        </div>
+                                      </div>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+
+                                <FormField
+                                  control={form.control}
+                                  name="maxResponseMessages"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Máximo de mensajes por respuesta</FormLabel>
+                                      <div className="flex items-center gap-3">
+                                        <FormControl>
+                                          <Input
+                                            type="number"
+                                            min={1}
+                                            max={6}
+                                            value={field.value}
+                                            onChange={(e) => field.onChange(parseInt(e.target.value) || 4)}
+                                            className="w-20"
+                                          />
+                                        </FormControl>
+                                        <div className="text-xs text-gray-500 flex-1">
+                                          Número máximo de mensajes en que se puede dividir una respuesta.
+                                          Mínimo 1, máximo 6 mensajes.
+                                        </div>
+                                      </div>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              </>
+                            )}
+                          </div>
+
+                          <Separator />
+
+                          <div className="space-y-4">
+                            <FormField
+                              control={form.control}
+                              name="showPoweredBy"
+                              render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                                  <div className="space-y-0.5">
+                                    <FormLabel className="text-sm font-medium">
+                                      Mostrar "Powered by"
+                                    </FormLabel>
+                                    <span className="text-xs text-gray-500">
+                                      Mostrar el footer con branding en el widget
+                                    </span>
+                                  </div>
+                                  <FormControl>
+                                    <Switch
+                                      checked={field.value}
+                                      onCheckedChange={field.onChange}
+                                    />
+                                  </FormControl>
+                                </FormItem>
+                              )}
+                            />
+
+                            {/* Campos condicionales para "Powered by" */}
+                            {watchedValues.showPoweredBy && (
+                              <div className="grid grid-cols-2 gap-4">
+                                <FormField
+                                  control={form.control}
+                                  name="poweredByText"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Texto "Powered by"</FormLabel>
+                                      <FormControl>
+                                        <Input 
+                                          placeholder="Powered by"
+                                          {...field}
+                                        />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+
+                                <FormField
+                                  control={form.control}
+                                  name="brandName"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>Nombre de la Marca</FormLabel>
+                                      <FormControl>
+                                        <Input 
+                                          placeholder="AI Assistant"
+                                          {...field}
+                                        />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </TabsContent>
+
+                      {/* Canales Tab */}
+                      <TabsContent value="canales" className="space-y-4">
+                        <div className="space-y-6">
+                          <div className="flex items-center gap-2">
+                            <Share2 className="h-4 w-4 text-gray-600" />
+                            <h3 className="text-sm font-medium text-gray-900">Integración con Redes Sociales</h3>
+                          </div>
+
+                          <div className="space-y-4">
+                            {/* Facebook/Meta Integration */}
+                            <Card className="border-blue-200">
+                              <CardHeader className="pb-3">
+                                <CardTitle className="flex items-center gap-2 text-sm">
+                                  <Facebook className="h-4 w-4 text-blue-600" />
+                                  Facebook Messenger
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                  <div className="space-y-1">
+                                    <p className="text-sm text-gray-700">Conectar este asistente con Facebook Messenger</p>
+                                    <p className="text-xs text-gray-500">Permite que los usuarios chateen con tu asistente directamente desde Facebook</p>
+                                  </div>
+                                  <Button variant="outline" size="sm" disabled>
+                                    <span className="text-xs">Próximamente</span>
+                                  </Button>
+                                </div>
+                                
+                                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                                  <div className="flex items-start gap-2">
+                                    <Info className="h-4 w-4 text-blue-600 mt-0.5" />
+                                    <div className="text-xs text-blue-800">
+                                      <p className="font-medium mb-1">Configuración requerida:</p>
+                                      <ul className="space-y-1 text-blue-700">
+                                        <li>• Token de acceso de página de Facebook</li>
+                                        <li>• Configuración de webhook verificado</li>
+                                        <li>• Permisos de mensajería de Meta</li>
+                                      </ul>
+                                    </div>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+
+                            {/* Instagram Integration */}
+                            <Card className="border-pink-200">
+                              <CardHeader className="pb-3">
+                                <CardTitle className="flex items-center gap-2 text-sm">
+                                  <Instagram className="h-4 w-4 text-pink-600" />
+                                  Instagram Direct
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                  <div className="space-y-1">
+                                    <p className="text-sm text-gray-700">Conectar este asistente con Instagram Direct Messages</p>
+                                    <p className="text-xs text-gray-500">Responde automáticamente a mensajes directos en Instagram</p>
+                                  </div>
+                                  <Button variant="outline" size="sm" disabled>
+                                    <span className="text-xs">Próximamente</span>
+                                  </Button>
+                                </div>
+                                
+                                <div className="bg-pink-50 border border-pink-200 rounded-lg p-3">
+                                  <div className="flex items-start gap-2">
+                                    <Info className="h-4 w-4 text-pink-600 mt-0.5" />
+                                    <div className="text-xs text-pink-800">
+                                      <p className="font-medium mb-1">Configuración requerida:</p>
+                                      <ul className="space-y-1 text-pink-700">
+                                        <li>• Cuenta de Instagram Business</li>
+                                        <li>• Conectar con Facebook Business Manager</li>
+                                        <li>• API de Instagram Basic Display</li>
+                                      </ul>
+                                    </div>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+
+                            {/* WhatsApp Integration - Future */}
+                            <Card className="border-green-200 opacity-75">
+                              <CardHeader className="pb-3">
+                                <CardTitle className="flex items-center gap-2 text-sm">
+                                  <MessageCircle className="h-4 w-4 text-green-600" />
+                                  WhatsApp Business
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                  <div className="space-y-1">
+                                    <p className="text-sm text-gray-700">Integración con WhatsApp Business API</p>
+                                    <p className="text-xs text-gray-500">Funcionalidad planificada para futuras versiones</p>
+                                  </div>
+                                  <Badge variant="secondary" className="text-xs">
+                                    En desarrollo
+                                  </Badge>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          </div>
+
+                          <Alert>
+                            <Info className="h-4 w-4" />
+                            <AlertDescription className="text-sm">
+                              Las integraciones con redes sociales están en desarrollo. Una vez configuradas, 
+                              tu asistente podrá responder automáticamente en múltiples plataformas usando la misma 
+                              configuración de N8N.
+                            </AlertDescription>
+                          </Alert>
+                        </div>
+                      </TabsContent>
+
+                      {/* Code Tab */}
+                      <TabsContent value="codigo" className="space-y-4">
+                        <div className="space-y-6">
+                          <div className="flex items-center gap-2">
+                            <Code className="h-4 w-4 text-gray-600" />
+                            <h3 className="text-sm font-medium text-gray-900">Código para Insertar</h3>
+                          </div>
+
+                          <div className="space-y-3">
+                            <Label>Código HTML para insertar en su sitio web</Label>
+                            <div className="relative">
+                              <pre className="bg-gray-900 text-green-400 p-4 rounded-lg text-sm overflow-x-auto">
+                                <code>{generateEmbedCode()}</code>
+                              </pre>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="absolute top-2 right-2"
+                                onClick={() => copyToClipboard(generateEmbedCode())}
+                              >
+                                {copiedCode ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                              </Button>
+                            </div>
+                            <p className="text-xs text-gray-500">
+                              Copie y pegue este código en su sitio web antes de la etiqueta &lt;/body&gt;
+                            </p>
+                          </div>
+
+                          <Separator />
+
+                          {/* Public Link Section */}
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-2">
+                              <Globe className="h-4 w-4 text-blue-600" />
+                              <Label className="text-sm font-medium text-gray-900">Enlace Público del Widget</Label>
+                            </div>
+                            <p className="text-sm text-gray-600">
+                              Comparte este enlace para que otros puedan probar el widget directamente
+                            </p>
+                            <div className="relative">
+                              <Input
+                                value={`${window.location.origin}/widget-demo/${selectedAssistant?.id || 'preview'}`}
+                                readOnly
+                                className="pr-20 bg-gray-50 font-mono text-sm"
+                              />
+                              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex gap-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    const url = `${window.location.origin}/widget-demo/${selectedAssistant?.id || 'preview'}`;
+                                    copyToClipboard(url);
+                                    toast({
+                                      title: "Enlace copiado",
+                                      description: "El enlace público ha sido copiado al portapapeles."
+                                    });
+                                  }}
+                                  className="h-7 w-7 p-0"
+                                >
+                                  {copiedCode ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    const url = `${window.location.origin}/widget-demo/${selectedAssistant?.id || 'preview'}`;
+                                    window.open(url, '_blank');
+                                  }}
+                                  className="h-7 w-7 p-0"
+                                  title="Abrir en nueva ventana"
+                                >
+                                  <MessageCircle className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </div>
+                            <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
+                              <div className="flex items-start gap-2">
+                                <Info className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                                <div className="text-sm text-blue-800">
+                                  <p className="font-medium">Características del enlace público:</p>
+                                  <ul className="mt-1 space-y-1 text-xs">
+                                    <li>• Permite probar el widget sin instalación</li>
+                                    <li>• Ideal para demostrar funcionalidad a clientes</li>
+                                    <li>• Se actualiza automáticamente con los cambios de configuración</li>
+                                    <li>• Funciona con todas las funcionalidades del widget</li>
+                                  </ul>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </TabsContent>
+                    </Tabs>
+
+                    <Separator />
+
+                    {/* Submit Button */}
+                    <div className="flex justify-end gap-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          if (isAgencyView) {
+                            setLocation(`/client/${clientId}/settings`);
+                          } else {
+                            setLocation('/client-assistants');
+                          }
+                        }}
+                      >
+                        Cancelar
+                      </Button>
+                      <Button 
+                        type="submit"
+                        disabled={saveWidget.isPending}
+                        className="flex items-center gap-2"
+                      >
+                        <Save className="h-4 w-4" />
+                        {saveWidget.isPending ? 'Guardando...' : (isEditMode ? 'Actualizar Widget' : 'Crear Widget')}
+                      </Button>
+                    </div>
+                  </form>
+                </Form>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Preview Panel */}
+          <div className="sticky top-8 self-start">
+            <Card>
+              <CardContent className="p-1">
+                <WidgetPreview />
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  // Return with or without sidebar based on view type
+  if (isAgencyView) {
+    return content;
+  } else {
+    return (
+      <ClientSidebar>
+        {content}
+      </ClientSidebar>
+    );
+  }
+}

@@ -17,6 +17,7 @@ import ClientLogin from "@/pages/client-login";
 import ClientWidgets from "@/pages/client-widgets";
 import ClientConversations from "@/pages/client-conversations";
 import ClientAssistants from "@/pages/client-assistants";
+import ClientWidgetConfig from "@/pages/client-widget-config";
 import { queryClient } from "@/lib/queryClient";
 
 export default function App() {
@@ -46,6 +47,10 @@ export default function App() {
           {/* <Route path="/widget-builder/:assistantId?" component={WidgetBuilder} /> */}
           <Route path="/widget/:assistantId" component={WidgetConfig} />
           <Route path="/widget/:id/configure" component={WidgetConfig} />
+          <Route path="/client-widget/:assistantId" component={ClientWidgetConfig} />
+          <Route path="/client-widget/:id/configure" component={ClientWidgetConfig} />
+          <Route path="/client/:clientId/widget/:assistantId" component={ClientWidgetConfig} />
+          <Route path="/client/:clientId/widget/:id/configure" component={ClientWidgetConfig} />
           <Route path="/widget-demo/:assistantId" component={WidgetDemo} />
           <Route component={NotFound} />
         </Switch>

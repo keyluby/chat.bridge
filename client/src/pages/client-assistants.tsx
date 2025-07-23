@@ -65,7 +65,11 @@ export default function ClientAssistants() {
   const textColor = agency?.textColor || "#1e293b";
 
   const handleViewWidget = (assistantId: number) => {
-    setLocation(`/widget/${assistantId}/configure`);
+    if (isAgencyView) {
+      setLocation(`/client/${clientId}/widget/${assistantId}`);
+    } else {
+      setLocation(`/client-widget/${assistantId}`);
+    }
   };
 
   const handleViewAnalytics = (assistantId: number) => {
