@@ -225,9 +225,8 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   });
 
   // Handle form submission
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    e.stopPropagation(); // Prevent event bubbling
+  const handleSubmit = () => {
+    console.log('🚀 WhatsApp configuration form submitted:', { formData, assistantId });
     
     if (!formData.instanceName.trim()) {
       toast({
@@ -460,7 +459,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-4">
               {isClientView ? (
                 // Simplified form for clients
                 <>
@@ -573,10 +572,10 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                   </Button>
                 )}
                 <Button
-                  type="submit"
+                  type="button"
                   disabled={createInstanceMutation.isPending || !formData.instanceName?.trim()}
                   className={`${isClientView ? 'w-full' : 'flex-1'} bg-green-600 hover:bg-green-700`}
-                  onClick={() => console.log('WhatsApp configuration button clicked', { formData, assistantId })}
+                  onClick={handleSubmit}
                 >
                   {createInstanceMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -586,7 +585,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                   {createInstanceMutation.isPending ? 'Configurando...' : 'Configurar WhatsApp'}
                 </Button>
               </div>
-            </form>
+            </div>
           </CardContent>
         </Card>
       )}
