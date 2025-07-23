@@ -264,11 +264,11 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       return;
     }
 
-    // Use Evolution API configuration - in production, these should come from server environment
+    // Use Evolution API configuration - get from server environment
     const instanceData = {
       instanceName: formData.instanceName.trim(),
       evolutionApiUrl: 'https://personal-evolution-api.rcwlba.easypanel.host',
-      apiKey: 'B6D5F7E3-C4A2-4B1D-9E8F-A7C6D5E4F3B2',
+      apiKey: 'EVOLUTION_API_KEY', // This will be replaced by server with actual key
       displayName: formData.displayName.trim() || assistant?.client?.name || formData.instanceName.trim(),
       connectionStatus: "connecting",
       webhookUrl: `${window.location.origin}/api/webhook/whatsapp/${assistantId}`,
@@ -459,8 +459,8 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                 </div>
                 <p className="text-xs text-yellow-600 mt-1">
                   {instance.connectionStatus === 'error' 
-                    ? 'La instancia no existe en Evolution API. Haz click en "Desconectar" para eliminar la configuración corrupta y crear una nueva.'
-                    : 'Si esto toma mucho tiempo, haz click en "Refrescar" para obtener el código QR.'
+                    ? 'Puede haber un problema de autenticación con Evolution API. Haz click en "Desconectar" para eliminar la configuración e intenta nuevamente.'
+                    : 'Verificando credenciales y creando instancia. Si esto toma mucho tiempo, haz click en "Refrescar".'
                   }
                 </p>
                 <Button 

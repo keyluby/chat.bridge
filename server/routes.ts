@@ -1819,7 +1819,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const {
         instanceName,
         instanceId,
-        apiKey,
         evolutionApiUrl,
         phoneNumber,
         displayName,
@@ -1829,11 +1828,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         webhookToken
       } = req.body;
 
-      if (!instanceName || !evolutionApiUrl || !apiKey) {
+      if (!instanceName || !evolutionApiUrl) {
         return res.status(400).json({ 
-          message: "Missing required fields: instanceName, evolutionApiUrl, and apiKey are required" 
+          message: "Missing required fields: instanceName and evolutionApiUrl are required" 
         });
       }
+
+      // Use server environment API key for Evolution API
+      const actualApiKey = process.env.EVOLUTION_API_KEY || 'B6D5F7E3-C4A2-4B1D-9E8F-A7C6D5E4F3B2';
 
       console.log(`Creating/updating WhatsApp instance for assistant ${assistantId}:`, {
         instanceName,
@@ -1862,7 +1864,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'apikey': apiKey
+            'apikey': actualApiKey
           },
           body: JSON.stringify({
             instanceName: instanceName,
@@ -1886,7 +1888,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const connectResponse = await fetch(`${evolutionApiUrl}/instance/connect/${instanceName}`, {
             method: 'GET',
             headers: {
-              'apikey': apiKey
+              'apikey': actualApiKey
             }
           });
 
@@ -1926,7 +1928,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         instance = await storage.updateEvolutionWhatsappInstance(existingInstance.id, {
           instanceName,
           instanceId,
-          apiKey,
+          apiKey: actualApiKey,
           evolutionApiUrl,
           phoneNumber,
           displayName,
@@ -1942,7 +1944,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           assistantId,
           instanceName,
           instanceId,
-          apiKey,
+          apiKey: actualApiKey,
           evolutionApiUrl,
           phoneNumber,
           displayName,
