@@ -181,7 +181,7 @@ export default function ClientWidgetConfig() {
   });
 
   // Get assistants for this client
-  const assistants = client?.assistants?.map(assistant => ({
+  const assistants = client?.assistants?.map((assistant: any) => ({
     ...assistant,
     clientName: client.name,
     clientId: client.id
@@ -299,7 +299,7 @@ export default function ClientWidgetConfig() {
 
   // Watch form values for preview
   const watchedValues = form.watch();
-  const selectedAssistant = assistants.find(a => a.id === watchedValues.assistantId);
+  const selectedAssistant = assistants.find((a: any) => a.id === watchedValues.assistantId);
   
   // Ref para mantener el estado del widget persistente
   const [widgetExpanded, setWidgetExpanded] = useState(true);
@@ -639,6 +639,32 @@ export default function ClientWidgetConfig() {
       ? `Configure el widget de chat para el asistente ${selectedAssistant?.name || ''}`
       : "Configure un nuevo widget de chat para su asistente";
 
+  // Early return if no client ID (error condition)
+  if (!clientId) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-600">Error: No se encontró información del cliente</p>
+          <Button onClick={() => setLocation('/client-login')} className="mt-4">
+            Volver al login
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Loading state
+  if (!client && clientId) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-2 text-gray-600">Cargando configuración...</p>
+        </div>
+      </div>
+    );
+  }
+
   const content = (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -757,7 +783,7 @@ export default function ClientWidgetConfig() {
                                           No hay asistentes disponibles
                                         </SelectItem>
                                       ) : (
-                                        assistants.map((assistant) => (
+                                        assistants.map((assistant: any) => (
                                           <SelectItem key={`assistant-${assistant.id}`} value={assistant.id.toString()}>
                                             <div className="flex items-center justify-between w-full">
                                               <div className="flex items-center gap-2">
@@ -1763,9 +1789,12 @@ export default function ClientWidgetConfig() {
     return content;
   } else {
     return (
-      <ClientSidebar>
-        {content}
-      </ClientSidebar>
+      <div className="flex h-screen bg-gray-50">
+        <ClientSidebar agency={client?.agency} client={client} />
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {content}
+        </div>
+      </div>
     );
   }
 }

@@ -10,6 +10,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Client Widget Configuration with Social Media Integration (July 23, 2025)
+- **Client Widget Configuration Component**: Created dedicated client-widget-config.tsx component for client-specific widget management
+- **Social Media Integration Tab**: Added "Canales" tab with Facebook Messenger, Instagram Direct, and WhatsApp Business integration placeholders
+- **Dual Access Support**: Component works for both agency view (/client/:clientId/widget/:assistantId) and direct client access (/client-widget/:assistantId)
+- **Enhanced Navigation**: Updated client-assistants page with proper routing to widget configuration via "Widget" button
+- **Layout Integration**: Properly integrated ClientSidebar for direct client access with flex layout structure
+- **TypeScript Compliance**: Fixed all TypeScript errors and ensured proper type safety
+- **Loading States**: Added proper loading and error states for better user experience
+- **Future-Ready Interface**: Prepared interface for META social media platform integration with clear configuration requirements
+
 ### Multiple AI Messages Fix (July 22, 2025)
 - **Humanized Response Threshold**: Increased minimum character threshold from 100 to 500 characters to prevent unnecessary message splitting
 - **Widget Configuration Control**: Enhanced widget settings interface to clearly show when humanized responses are enabled/disabled
