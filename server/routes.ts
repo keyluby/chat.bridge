@@ -1630,6 +1630,153 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Serve uploaded files
   app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
+  // WhatsApp webhook endpoint for Evolution API
+  app.post("/api/webhook/whatsapp/:assistantId", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const { message, from, key, messageType, timestamp } = req.body;
+
+      console.log('📱 WhatsApp webhook received:', {
+        assistantId,
+        from,
+        messageType,
+        messageContent: message?.conversation || message?.extendedTextMessage?.text || 'No content'
+      });
+
+      // Extract message content based on message type
+      let messageContent = '';
+      let sessionId = from; // Use phone number as session ID
+
+      if (message?.conversation) {
+        messageContent = message.conversation;
+      } else if (message?.extendedTextMessage?.text) {
+        messageContent = message.extendedTextMessage.text;
+      } else if (message?.imageMessage?.caption) {
+        messageContent = `[Imagen] ${message.imageMessage.caption || 'Imagen enviada'}`;
+      } else if (message?.audioMessage) {
+        messageContent = '[Audio] Mensaje de voz enviado';
+      } else if (message?.documentMessage) {
+        messageContent = `[Documento] ${message.documentMessage.fileName || 'Documento enviado'}`;
+      } else {
+        messageContent = '[Mensaje multimedia]';
+      }
+
+      // Find or create conversation
+      let conversation = await storage.getConversationBySessionId(assistantId, sessionId);
+      if (!conversation) {
+        conversation = await storage.createConversation({
+          assistantId,
+          sessionId,
+          userId: from,
+          status: 'active'
+        });
+      }
+
+      // Create user message
+      const newMessage = await storage.createMessage({
+        conversationId: conversation.id,
+        content: messageContent,
+        sender: 'user',
+        messageType: 'text',
+        metadata: { 
+          whatsapp: true,
+          from,
+          messageId: key?.id,
+          timestamp: timestamp || Date.now()
+        }
+      });
+
+      // Broadcast to dashboard
+      broadcastToConversation(conversation.id, {
+        type: 'new_message',
+        conversationId: conversation.id,
+        sessionId: conversation.sessionId,
+        message: {
+          id: newMessage.id,
+          content: messageContent,
+          sender: 'user',
+          timestamp: newMessage.timestamp
+        }
+      });
+
+      // Check if conversation is under human control
+      if (conversation.isHumanTaken) {
+        console.log('👤 WhatsApp conversation under human control');
+        return res.json({ success: true, humanControlled: true });
+      }
+
+      // Get assistant and send to N8N if configured
+      const assistant = await storage.getAssistant(assistantId);
+      if (assistant && assistant.n8nWebhookUrl) {
+        try {
+          const response = await fetch(assistant.n8nWebhookUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(assistant.n8nWebhookSecret ? { 'Authorization': `Bearer ${assistant.n8nWebhookSecret}` } : {})
+            },
+            body: JSON.stringify({
+              message: messageContent,
+              sessionId,
+              from,
+              platform: 'whatsapp',
+              timestamp: timestamp || new Date().toISOString()
+            })
+          });
+
+          if (response.ok) {
+            const aiResponse = await response.text();
+            
+            // Create AI message
+            const aiMessage = await storage.createMessage({
+              conversationId: conversation.id,
+              content: aiResponse,
+              sender: 'ai',
+              messageType: 'text',
+              metadata: { whatsapp: true }
+            });
+
+            // Broadcast AI response
+            broadcastToConversation(conversation.id, {
+              type: 'new_message',
+              conversationId: conversation.id,
+              sessionId: conversation.sessionId,
+              message: {
+                id: aiMessage.id,
+                content: aiResponse,
+                sender: 'ai',
+                timestamp: aiMessage.timestamp
+              }
+            });
+
+            // Send response back to WhatsApp via Evolution API
+            const whatsappInstance = await storage.getEvolutionWhatsappInstance(assistantId);
+            if (whatsappInstance) {
+              await fetch(`${whatsappInstance.evolutionApiUrl}/message/sendText/${whatsappInstance.instanceName}`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'apikey': whatsappInstance.apiKey
+                },
+                body: JSON.stringify({
+                  number: from,
+                  text: aiResponse
+                })
+              });
+            }
+          }
+        } catch (error) {
+          console.error('Error processing WhatsApp message:', error);
+        }
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('WhatsApp webhook error:', error);
+      res.status(500).json({ error: 'Failed to process WhatsApp message' });
+    }
+  });
+
   // Evolution API WhatsApp Integration Routes
   
   // Get Evolution WhatsApp Instance for assistant

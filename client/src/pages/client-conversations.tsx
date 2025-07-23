@@ -693,9 +693,20 @@ export default function ClientConversations() {
                       </div>
                     </div>
 
-                    <div className="flex items-center text-xs text-blue-600 mb-2">
-                      <MessageSquare className="h-3 w-3 mr-1" />
-                      <span>Webchat</span>
+                    <div className="flex items-center text-xs mb-2">
+                      {conversation.messages?.some((msg: any) => msg.metadata?.whatsapp) ? (
+                        <>
+                          <div className="w-3 h-3 mr-1 bg-green-500 rounded-full flex items-center justify-center">
+                            <span className="text-white text-xs">W</span>
+                          </div>
+                          <span className="text-green-600">WhatsApp</span>
+                        </>
+                      ) : (
+                        <>
+                          <MessageSquare className="h-3 w-3 mr-1" />
+                          <span className="text-blue-600">Webchat</span>
+                        </>
+                      )}
                     </div>
 
                     <p className="text-sm text-gray-600 mb-2 line-clamp-2">

@@ -100,19 +100,14 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       setIsConfiguring(false);
       setFormData({ instanceName: '', displayName: '' });
       toast({
-        title: "WhatsApp configurado exitosamente",
-        description: "Tu asistente ahora está conectado con WhatsApp a través de Evolution API."
+        title: "✅ WhatsApp configurado exitosamente",
+        description: "Ahora puedes escanear el código QR para conectar tu número de WhatsApp. Las conversaciones aparecerán automáticamente en tu Panel de Conversaciones."
       });
-
-      // Don't redirect for client view - stay on current page
-      //if (!isClientView && selectedAssistant) {
-      //  setLocation(`/assistant/${selectedAssistant.id}/configure`);
-      //}
     },
     onError: (error: any) => {
       toast({
-        title: "Error de configuración",
-        description: error.message || "No se pudo configurar WhatsApp",
+        title: "❌ Error de configuración",
+        description: error.message || "No se pudo configurar WhatsApp. Verifica tu conexión e inténtalo nuevamente.",
         variant: "destructive"
       });
     }
@@ -141,14 +136,9 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   // Handle form submission
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('🔧 [WhatsApp] Form submitted, preventing default');
-    console.log('🔧 [WhatsApp] isClientView:', isClientView);
-    console.log('🔧 [WhatsApp] Form data:', formData);
-    console.log('🔧 [WhatsApp] Event target:', e.target);
-    console.log('🔧 [WhatsApp] Current URL:', window.location.href);
-
+    e.stopPropagation(); // Prevent event bubbling
+    
     if (!formData.instanceName) {
-      console.log('🔧 [WhatsApp] Missing instance name, showing toast');
       toast({
         title: "Campos requeridos",
         description: "Por favor ingresa el nombre de la instancia.",
@@ -157,22 +147,18 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       return;
     }
 
-    console.log('🔧 [WhatsApp] About to call createInstanceMutation.mutate');
-
-    // Use Evolution API configuration from environment variables
+    // Use Evolution API configuration from environment variables or default values
     const instanceData = {
       instanceName: formData.instanceName,
-      evolutionApiUrl: import.meta.env.VITE_EVOLUTION_API_URL,
-      apiKey: import.meta.env.VITE_EVOLUTION_API_KEY,
+      evolutionApiUrl: import.meta.env.VITE_EVOLUTION_API_URL || 'https://personal-evolution-api.rcwlba.easypanel.host',
+      apiKey: import.meta.env.VITE_EVOLUTION_API_KEY || 'B6D5F7E3-C4A2-4B1D-9E8F-A7C6D5E4F3B2',
       displayName: formData.displayName || assistant?.client?.name || formData.instanceName,
       connectionStatus: "connecting",
       webhookUrl: `${window.location.origin}/api/webhook/whatsapp/${assistantId}`,
       webhookToken: crypto.randomUUID()
     };
 
-    console.log('🔧 [WhatsApp] Calling createInstanceMutation.mutate with data:', instanceData);
     createInstanceMutation.mutate(instanceData);
-    console.log('🔧 [WhatsApp] createInstanceMutation.mutate called successfully');
   };
 
   // Handle form input changes
@@ -485,20 +471,15 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                 )}
                 <Button
                   type="submit"
-                  disabled={createInstanceMutation.isPending}
+                  disabled={createInstanceMutation.isPending || !formData.instanceName?.trim()}
                   className={`${isClientView ? 'w-full' : 'flex-1'} bg-green-600 hover:bg-green-700`}
-                  onClick={(e) => {
-                    console.log('🔧 [WhatsApp] Button clicked, isClientView:', isClientView);
-                    console.log('🔧 [WhatsApp] Button event:', e);
-                    // Let the form handle the submission
-                  }}
                 >
                   {createInstanceMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
                   ) : (
                     <MessageCircle className="h-4 w-4 mr-2" />
                   )}
-                  Configurar WhatsApp
+                  {createInstanceMutation.isPending ? 'Configurando...' : 'Configurar WhatsApp'}
                 </Button>
               </div>
             </form>

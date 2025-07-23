@@ -7,6 +7,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, count, or, inArray, isNull, sql, asc } from "drizzle-orm";
+import { whatsappBusinessAccounts } from "@shared/schema";
 
 interface IStorage {
   // Agency methods
@@ -58,10 +59,10 @@ interface IStorage {
   getAllConversations(): Promise<Conversation[]>;
 
   // Evolution WhatsApp methods
-  createEvolutionWhatsappInstance(instance: InsertEvolutionWhatsappInstance): Promise<EvolutionWhatsappInstance>;
-  getEvolutionWhatsappInstance(assistantId: number): Promise<EvolutionWhatsappInstance | undefined>;
-  updateEvolutionWhatsappInstance(id: number, updates: Partial<EvolutionWhatsappInstance>): Promise<EvolutionWhatsappInstance>;
-  deleteEvolutionWhatsappInstance(id: number): Promise<void>;
+  createEvolutionWhatsappInstance(instance: any): Promise<any>;
+  getEvolutionWhatsappInstance(assistantId: number): Promise<any | null>;
+  updateEvolutionWhatsappInstance(id: number, updates: any): Promise<any>;
+  deleteEvolutionWhatsappInstance(id: number): Promise<boolean>;
 
   // Social Media Integration methods
   createSocialMediaIntegration(integration: InsertSocialMediaIntegration): Promise<SocialMediaIntegration>;
@@ -220,14 +221,152 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getClientStats(clientId: number): Promise<any> {
-    // Mock stats for now
+  async getClientStats(clientId: number) {
+    const assistants = await this.getAssistantsByClient(clientId);
+    const assistantIds = assistants.map(a => a.id);
+
+    if (assistantIds.length === 0) {
+      return {
+        totalConversations: 0,
+        totalMessages: 0,
+        activeConversations: 0,
+        humanTakeovers: 0
+      };
+    }
+
+    const totalConversations = await db
+      .select({ count: sql<number>`cast(count(*) as int)` })
+      .from(conversations)
+      .where(inArray(conversations.assistantId, assistantIds));
+
+    const totalMessages = await db
+      .select({ count: sql<number>`cast(count(*) as int)` })
+      .from(messages)
+      .innerJoin(conversations, eq(messages.conversationId, conversations.id))
+      .where(inArray(conversations.assistantId, assistantIds));
+
+    const activeConversations = await db
+      .select({ count: sql<number>`cast(count(*) as int)` })
+      .from(conversations)
+      .where(and(
+        inArray(conversations.assistantId, assistantIds),
+        eq(conversations.status, 'active')
+      ));
+
+    const humanTakeovers = await db
+      .select({ count: sql<number>`cast(count(*) as int)` })
+      .from(conversations)
+      .where(and(
+        inArray(conversations.assistantId, assistantIds),
+        eq(conversations.isHumanTaken, true)
+      ));
+
     return {
-      totalConversations: 25,
-      aiResolved: 20,
-      humanIntervention: 5,
-      avgResponseTime: "1.2s"
+      totalConversations: totalConversations[0]?.count || 0,
+      totalMessages: totalMessages[0]?.count || 0,
+      activeConversations: activeConversations[0]?.count || 0,
+      humanTakeovers: humanTakeovers[0]?.count || 0
     };
+  }
+
+  // Evolution WhatsApp Integration methods
+  async createEvolutionWhatsappInstance(data: any) {
+    const [instance] = await db
+      .insert(whatsappBusinessAccounts)
+      .values({
+        assistantId: data.assistantId,
+        businessAccountId: data.instanceId || data.instanceName,
+        phoneNumberId: data.phoneNumber || '',
+        accessToken: data.apiKey,
+        webhookVerifyToken: data.webhookToken || '',
+        status: data.connectionStatus || 'connected',
+        metadata: JSON.stringify({
+          instanceName: data.instanceName,
+          evolutionApiUrl: data.evolutionApiUrl,
+          displayName: data.displayName,
+          qrCode: data.qrCode,
+          webhookUrl: data.webhookUrl,
+          lastConnectionAt: data.lastConnectionAt
+        })
+      })
+      .returning();
+
+    return instance;
+  }
+
+  async getEvolutionWhatsappInstance(assistantId: number) {
+    const [instance] = await db
+      .select()
+      .from(whatsappBusinessAccounts)
+      .where(eq(whatsappBusinessAccounts.assistantId, assistantId))
+      .limit(1);
+
+    if (!instance) return null;
+
+    const metadata = JSON.parse(instance.metadata || '{}');
+    return {
+      id: instance.id,
+      assistantId: instance.assistantId,
+      instanceName: metadata.instanceName,
+      instanceId: instance.businessAccountId,
+      evolutionApiUrl: metadata.evolutionApiUrl,
+      apiKey: instance.accessToken,
+      phoneNumber: instance.phoneNumberId,
+      displayName: metadata.displayName,
+      qrCode: metadata.qrCode,
+      connectionStatus: instance.status,
+      webhookUrl: metadata.webhookUrl,
+      webhookToken: instance.webhookVerifyToken,
+      isActive: instance.status === 'connected',
+      lastConnectionAt: metadata.lastConnectionAt,
+      createdAt: instance.createdAt
+    };
+  }
+
+  async updateEvolutionWhatsappInstance(instanceId: number, data: any) {
+    const updateData: any = {};
+    const metadata: any = {};
+
+    if (data.instanceName) metadata.instanceName = data.instanceName;
+    if (data.evolutionApiUrl) metadata.evolutionApiUrl = data.evolutionApiUrl;
+    if (data.displayName) metadata.displayName = data.displayName;
+    if (data.qrCode) metadata.qrCode = data.qrCode;
+    if (data.webhookUrl) metadata.webhookUrl = data.webhookUrl;
+    if (data.lastConnectionAt) metadata.lastConnectionAt = data.lastConnectionAt;
+
+    if (data.instanceId) updateData.businessAccountId = data.instanceId;
+    if (data.apiKey) updateData.accessToken = data.apiKey;
+    if (data.phoneNumber) updateData.phoneNumberId = data.phoneNumber;
+    if (data.connectionStatus) updateData.status = data.connectionStatus;
+    if (data.webhookToken) updateData.webhookVerifyToken = data.webhookToken;
+
+    if (Object.keys(metadata).length > 0) {
+      // Get existing metadata and merge
+      const [existing] = await db
+        .select({ metadata: whatsappBusinessAccounts.metadata })
+        .from(whatsappBusinessAccounts)
+        .where(eq(whatsappBusinessAccounts.id, instanceId))
+        .limit(1);
+
+      const existingMetadata = JSON.parse(existing?.metadata || '{}');
+      updateData.metadata = JSON.stringify({ ...existingMetadata, ...metadata });
+    }
+
+    const [updated] = await db
+      .update(whatsappBusinessAccounts)
+      .set(updateData)
+      .where(eq(whatsappBusinessAccounts.id, instanceId))
+      .returning();
+
+    return this.getEvolutionWhatsappInstance(updated.assistantId);
+  }
+
+  async deleteEvolutionWhatsappInstance(instanceId: number) {
+    await db
+      .delete(whatsappBusinessAccounts)
+      .where(eq(whatsappBusinessAccounts.id, instanceId));
+
+    return true;
   }
 
   // Assistant methods
