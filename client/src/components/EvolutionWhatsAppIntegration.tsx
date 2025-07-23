@@ -50,7 +50,7 @@ interface Assistant {
   client?: {
     id: number;
     name: string;
-  };
+    };
 }
 
 interface EvolutionWhatsAppIntegrationProps {
@@ -95,7 +95,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
   const createInstanceMutation = useMutation({
     mutationFn: (instanceData: any) => 
       apiRequest(`/api/assistants/${assistantId}/whatsapp`, 'POST', instanceData),
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
       setIsConfiguring(false);
       setFormData({ instanceName: '', displayName: '' });
@@ -103,6 +103,11 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
         title: "WhatsApp configurado exitosamente",
         description: "Tu asistente ahora está conectado con WhatsApp a través de Evolution API."
       });
+
+      // Don't redirect for client view - stay on current page
+      //if (!isClientView && selectedAssistant) {
+      //  setLocation(`/assistant/${selectedAssistant.id}/configure`);
+      //}
     },
     onError: (error: any) => {
       toast({
@@ -141,7 +146,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
     console.log('🔧 [WhatsApp] Form data:', formData);
     console.log('🔧 [WhatsApp] Event target:', e.target);
     console.log('🔧 [WhatsApp] Current URL:', window.location.href);
-    
+
     if (!formData.instanceName) {
       console.log('🔧 [WhatsApp] Missing instance name, showing toast');
       toast({
@@ -151,7 +156,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       });
       return;
     }
-    
+
     console.log('🔧 [WhatsApp] About to call createInstanceMutation.mutate');
 
     // Use Evolution API configuration from environment variables
@@ -230,7 +235,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                   <p className="text-xs text-green-700">{instance.instanceName}</p>
                 </div>
               </div>
-              
+
               <div className="flex items-center gap-2">
                 <Globe className="h-4 w-4 text-green-600" />
                 <div className="flex-1">
@@ -248,7 +253,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                   </div>
                 </div>
               )}
-              
+
               {instance.displayName && (
                 <div className="flex items-center gap-2">
                   <Smartphone className="h-4 w-4 text-green-600" />
@@ -302,7 +307,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                 <Settings className="h-3 w-3 mr-2" />
                 Reconfigurar
               </Button>
-              
+
               <Button
                 variant="destructive"
                 size="sm"
@@ -332,7 +337,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
             <p className="text-sm text-orange-700">
               Tu asistente no está conectado con WhatsApp. Configúralo ahora usando Evolution API para que tus usuarios puedan chatear contigo directamente desde WhatsApp.
             </p>
-            
+
             <Button
               onClick={() => setIsConfiguring(true)}
               className="w-full bg-green-600 hover:bg-green-700 text-white"
