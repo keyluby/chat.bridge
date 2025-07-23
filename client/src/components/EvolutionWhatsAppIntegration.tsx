@@ -225,7 +225,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
 
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
       setPollingQR(true);
       toast({
@@ -234,11 +234,20 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       });
     },
     onError: (error: any) => {
-      toast({
-        title: "❌ Error al refrescar QR",
-        description: error.message || "No se pudo refrescar el código QR.",
-        variant: "destructive"
-      });
+      // If instance was deleted due to 404, refresh the entire component
+      if (error.deleted) {
+        queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
+        toast({
+          title: "🗑️ Configuración eliminada",
+          description: "La instancia no existía en Evolution API. Puedes crear una nueva configuración."
+        });
+      } else {
+        toast({
+          title: "❌ Error al refrescar QR",
+          description: error.message || "No se pudo refrescar el código QR.",
+          variant: "destructive"
+        });
+      }
     }
   });
 

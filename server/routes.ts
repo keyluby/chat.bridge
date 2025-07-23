@@ -2035,7 +2035,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.log('Fresh QR Code obtained from Evolution API');
           }
         } else {
-          console.log('Evolution API connect failed:', await connectResponse.text());
+          const errorText = await connectResponse.text();
+          console.log('Evolution API connect failed:', errorText);
+          
+          // If instance doesn't exist (404), delete from database
+          if (connectResponse.status === 404) {
+            console.log('Instance not found in Evolution API, deleting from database...');
+            await storage.deleteEvolutionWhatsappInstance(instance.id);
+            return res.status(404).json({ 
+              message: "La instancia no existe en Evolution API. La configuración ha sido eliminada.",
+              deleted: true
+            });
+          }
+          
           newConnectionStatus = 'error';
         }
       } catch (evolutionError) {
