@@ -59,7 +59,7 @@ interface EvolutionWhatsAppIntegrationProps {
 }
 
 const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> = ({ assistantId, isClientView = false }) => {
-  const [isConfiguring, setIsConfiguring] = useState(isClientView); // Auto-abrir en vista cliente
+  const [isConfiguring, setIsConfiguring] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
   const [formData, setFormData] = useState({
     instanceName: '',
@@ -90,6 +90,13 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
     queryKey: [`/api/assistants/${assistantId}/whatsapp`],
     enabled: !!assistantId,
   });
+
+  // Auto-configure mode for client view when no instance exists
+  React.useEffect(() => {
+    if (isClientView && !instanceLoading && !whatsappInstance) {
+      setIsConfiguring(true);
+    }
+  }, [isClientView, instanceLoading, whatsappInstance]);
 
   // Create/Update WhatsApp instance mutation
   const createInstanceMutation = useMutation({
@@ -310,33 +317,10 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
             </div>
           </CardContent>
         </Card>
-      ) : !isConfiguring && !isClientView ? (
-        // Instance not configured and not in client view - show button to configure
-        <Card className="border-orange-200 bg-orange-50">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <XCircle className="h-4 w-4 text-orange-600" />
-              <span className="text-orange-800">WhatsApp No Configurado</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-orange-700">
-              Tu asistente no está conectado con WhatsApp. Configúralo ahora usando Evolution API para que tus usuarios puedan chatear contigo directamente desde WhatsApp.
-            </p>
-
-            <Button
-              onClick={() => setIsConfiguring(true)}
-              className="w-full bg-green-600 hover:bg-green-700 text-white"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Configurar WhatsApp con Evolution API
-            </Button>
-          </CardContent>
-        </Card>
       ) : null}
 
       {/* Configuration Modal/Form */}
-      {(isConfiguring || (isClientView && !instance)) && (
+      {(isConfiguring || isClientView) && (
         <Card className="border-blue-200 bg-blue-50">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center justify-between text-sm">
