@@ -1837,8 +1837,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use server environment API key for Evolution API
       const actualApiKey = process.env.EVOLUTION_API_KEY;
 
+      console.log('🔍 Environment check:', {
+        hasApiKey: !!actualApiKey,
+        nodeEnv: process.env.NODE_ENV,
+        allEnvKeys: Object.keys(process.env).filter(key => key.includes('EVOLUTION'))
+      });
+
       if (!actualApiKey) {
         console.log('❌ EVOLUTION_API_KEY not found in environment variables');
+        console.log('Available environment variables:', Object.keys(process.env).sort());
         return res.status(500).json({ 
           message: "EVOLUTION_API_KEY no está configurada en las variables de entorno del servidor" 
         });
