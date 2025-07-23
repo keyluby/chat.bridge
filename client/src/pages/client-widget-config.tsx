@@ -104,14 +104,28 @@ export default function ClientWidgetConfig() {
   const { toast } = useToast();
   const [clientSession] = useSessionStorage("clientSession", null);
   
-  console.log('ClientWidgetConfig params:', params);
-  console.log('Current location:', location);
+  console.log('🔧 ClientWidgetConfig params:', params);
+  console.log('🔧 Current location:', location);
   
   // Get client ID from URL params (for agency view) or session (for client direct login)
   const clientId = params?.clientId ? parseInt(params.clientId as string) : (clientSession as any)?.clientId;
   const isAgencyView = !!params?.clientId;
   
-  console.log('isAgencyView:', isAgencyView, 'clientId from params:', params?.clientId, 'clientSession:', clientSession);
+  console.log('🔧 isAgencyView:', isAgencyView, 'clientId from params:', params?.clientId, 'clientSession:', clientSession);
+  
+  // Early return if no client ID
+  if (!clientId) {
+    console.error('🚨 No client ID found in params or session');
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-gray-900 mb-4">Error de Configuración</h1>
+          <p className="text-gray-600 mb-4">No se pudo identificar el cliente.</p>
+          <Button onClick={() => setLocation('/')}>Volver al Dashboard</Button>
+        </div>
+      </div>
+    );
+  }
   
   // Handle different route patterns:
   // /client/:clientId/widget/:assistantId (new widget creation from client view)
