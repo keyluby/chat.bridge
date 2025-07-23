@@ -1885,7 +1885,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
 
 
-        // Create/check the instance in Evolution API
+        // Create instance with proper Evolution API configuration
         console.log('📞 Creating Evolution API instance:', { instanceName, evolutionApiUrl: evolutionApiUrl.substring(0, 50) + '...' });
         const createInstanceResponse = await fetch(`${evolutionApiUrl}/instance/create`, {
           method: 'POST',
@@ -1895,7 +1895,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
           body: JSON.stringify({
             instanceName: instanceName,
-            integration: "WHATSAPP-BAILEYS"
+            integration: "WHATSAPP-BAILEYS",
+            webhook: {
+              url: webhookUrl,
+              webhook_by_events: false,
+              webhook_base64: false,
+              events: [
+                "QRCODE_UPDATED", 
+                "MESSAGES_UPSERT",
+                "CONNECTION_UPDATE"
+              ]
+            }
           })
         });
 
@@ -1903,35 +1913,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const instanceResult = await createInstanceResponse.json();
           console.log('✅ Evolution API instance created:', instanceResult.instance?.instanceName || 'Instance created');
 
-          // Set up webhook for the instance
-          console.log('🔗 Setting up webhook for instance...');
-          const webhookResponse = await fetch(`${evolutionApiUrl}/webhook/set/${instanceName}`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'apikey': actualApiKey
-            },
-            body: JSON.stringify({
-              webhook: webhookUrl,
-              webhook_by_events: false,
-              webhook_base64: false,
-              events: [
-                "APPLICATION_STARTUP",
-                "QRCODE_UPDATED", 
-                "MESSAGES_UPSERT",
-                "CONNECTION_UPDATE"
-              ]
-            })
-          });
-
-          if (webhookResponse.ok) {
-            console.log('✅ Webhook configured for instance');
-          } else {
-            console.log('⚠️ Webhook setup failed:', await webhookResponse.text());
-          }
-
-          // Wait a moment before trying to connect
-          await new Promise(resolve => setTimeout(resolve, 1000));
+          // Wait for instance to initialize
+          await new Promise(resolve => setTimeout(resolve, 2000));
 
           // Now connect to get QR code
           console.log('🔗 Connecting instance to get QR code...');
