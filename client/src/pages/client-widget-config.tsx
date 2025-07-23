@@ -111,6 +111,8 @@ export default function ClientWidgetConfig() {
   const clientId = params?.clientId ? parseInt(params.clientId as string) : (clientSession as any)?.clientId;
   const isAgencyView = !!params?.clientId;
   
+  console.log('isAgencyView:', isAgencyView, 'clientId from params:', params?.clientId, 'clientSession:', clientSession);
+  
   // Handle different route patterns:
   // /client/:clientId/widget/:assistantId (new widget creation from client view)
   // /client/:clientId/widget/:id/configure (edit existing widget from client view)
