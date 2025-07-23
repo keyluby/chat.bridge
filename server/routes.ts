@@ -1842,7 +1842,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
         connectionStatus
       });
 
-      // Check if instance already exists
+      // Call Evolution API to create the instance and get QR code
+      let actualQrCode = qrCode;
+      let actualConnectionStatus = connectionStatus || "connecting";
+      
+      try {
+        // First, create/check the instance in Evolution API
+        const createInstanceResponse = await fetch(`${evolutionApiUrl}/instance/create`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': apiKey
+          },
+          body: JSON.stringify({
+            instanceName: instanceName,
+            webhook: webhookUrl,
+            webhook_by_events: false,
+            webhook_base64: false,
+            events: [
+              "APPLICATION_STARTUP",
+              "QRCODE_UPDATED", 
+              "MESSAGES_UPSERT",
+              "CONNECTION_UPDATE"
+            ]
+          })
+        });
+
+        if (createInstanceResponse.ok) {
+          const instanceResult = await createInstanceResponse.json();
+          console.log('Evolution API instance created/exists:', instanceResult);
+
+          // Now connect to get QR code
+          const connectResponse = await fetch(`${evolutionApiUrl}/instance/connect/${instanceName}`, {
+            method: 'GET',
+            headers: {
+              'apikey': apiKey
+            }
+          });
+
+          if (connectResponse.ok) {
+            const connectResult = await connectResponse.json();
+            console.log('Evolution API connect result:', connectResult);
+            
+            // Extract QR code from response
+            if (connectResult.base64) {
+              actualQrCode = connectResult.base64;
+            } else if (connectResult.qrcode?.base64) {
+              actualQrCode = connectResult.qrcode.base64;
+            }
+            
+            if (actualQrCode) {
+              console.log('QR Code obtained from Evolution API');
+              actualConnectionStatus = "connecting";
+            }
+          } else {
+            console.log('Evolution API connect failed:', await connectResponse.text());
+          }
+        } else {
+          const errorText = await createInstanceResponse.text();
+          console.log('Evolution API create instance failed:', errorText);
+        }
+      } catch (evolutionError) {
+        console.error('Evolution API error:', evolutionError);
+        actualConnectionStatus = "error";
+      }
+
+      // Check if instance already exists in database
       const existingInstance = await storage.getEvolutionWhatsappInstance(assistantId);
       
       let instance;
@@ -1855,8 +1920,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           evolutionApiUrl,
           phoneNumber,
           displayName,
-          qrCode,
-          connectionStatus: connectionStatus || "connecting",
+          qrCode: actualQrCode,
+          connectionStatus: actualConnectionStatus,
           webhookUrl,
           webhookToken,
           lastConnectionAt: new Date()
@@ -1871,8 +1936,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           evolutionApiUrl,
           phoneNumber,
           displayName,
-          qrCode,
-          connectionStatus: connectionStatus || "connecting",
+          qrCode: actualQrCode,
+          connectionStatus: actualConnectionStatus,
           webhookUrl,
           webhookToken,
           lastConnectionAt: new Date()
@@ -1921,14 +1986,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "WhatsApp instance not found" });
       }
 
-      // In a real implementation, you would call Evolution API to get fresh QR code
-      // For now, simulate QR code generation
-      const mockQRCode = `mock-qr-code-${Date.now()}`;
+      // Call Evolution API to get fresh QR code
+      let newQRCode = null;
+      let newConnectionStatus = 'connecting';
       
-      // Update instance with new QR code and connecting status
+      try {
+        const connectResponse = await fetch(`${instance.evolutionApiUrl}/instance/connect/${instance.instanceName}`, {
+          method: 'GET',
+          headers: {
+            'apikey': instance.apiKey
+          }
+        });
+
+        if (connectResponse.ok) {
+          const connectResult = await connectResponse.json();
+          console.log('Evolution API fresh QR result:', connectResult);
+          
+          // Extract QR code from response
+          if (connectResult.base64) {
+            newQRCode = connectResult.base64;
+          } else if (connectResult.qrcode?.base64) {
+            newQRCode = connectResult.qrcode.base64;
+          }
+          
+          if (newQRCode) {
+            console.log('Fresh QR Code obtained from Evolution API');
+          }
+        } else {
+          console.log('Evolution API connect failed:', await connectResponse.text());
+          newConnectionStatus = 'error';
+        }
+      } catch (evolutionError) {
+        console.error('Evolution API error getting fresh QR:', evolutionError);
+        newConnectionStatus = 'error';
+      }
+      
+      // Update instance with new QR code and status
       const updatedInstance = await storage.updateEvolutionWhatsappInstance(instance.id, {
-        qrCode: mockQRCode,
-        connectionStatus: 'connecting',
+        qrCode: newQRCode,
+        connectionStatus: newConnectionStatus,
         lastConnectionAt: new Date()
       });
 
@@ -1941,6 +2037,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error refreshing QR code:", error);
       res.status(500).json({ message: "Error refreshing QR code" });
+    }
+  });
+
+  // Check WhatsApp Instance Status
+  app.get("/api/assistants/:assistantId/whatsapp/status", async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const instance = await storage.getEvolutionWhatsappInstance(assistantId);
+      
+      if (!instance) {
+        return res.status(404).json({ message: "WhatsApp instance not found" });
+      }
+
+      // Check status with Evolution API
+      try {
+        const statusResponse = await fetch(`${instance.evolutionApiUrl}/instance/connectionState/${instance.instanceName}`, {
+          method: 'GET',
+          headers: {
+            'apikey': instance.apiKey
+          }
+        });
+
+        if (statusResponse.ok) {
+          const statusResult = await statusResponse.json();
+          console.log('Evolution API status result:', statusResult);
+          
+          // Update connection status based on Evolution API response
+          let newStatus = 'connecting';
+          if (statusResult.state === 'open') {
+            newStatus = 'connected';
+          } else if (statusResult.state === 'close') {
+            newStatus = 'disconnected';
+          }
+          
+          // Update database with current status
+          const updatedInstance = await storage.updateEvolutionWhatsappInstance(instance.id, {
+            connectionStatus: newStatus,
+            lastConnectionAt: new Date()
+          });
+
+          if (!updatedInstance) {
+            throw new Error('Failed to update instance status');
+          }
+          const { apiKey: _, ...publicInstance } = updatedInstance;
+          res.json(publicInstance);
+        } else {
+          console.log('Evolution API status check failed:', await statusResponse.text());
+          res.json({
+            ...instance,
+            connectionStatus: 'error',
+            apiKey: undefined
+          });
+        }
+      } catch (evolutionError) {
+        console.error('Evolution API status error:', evolutionError);
+        res.json({
+          ...instance,
+          connectionStatus: 'error',
+          apiKey: undefined
+        });
+      }
+    } catch (error) {
+      console.error("Error checking WhatsApp instance status:", error);
+      res.status(500).json({ message: "Error checking WhatsApp instance status" });
     }
   });
 
