@@ -1848,6 +1848,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       try {
         // First, create/check the instance in Evolution API
+        console.log('📞 Calling Evolution API to create instance:', { instanceName, evolutionApiUrl });
         const createInstanceResponse = await fetch(`${evolutionApiUrl}/instance/create`, {
           method: 'POST',
           headers: {

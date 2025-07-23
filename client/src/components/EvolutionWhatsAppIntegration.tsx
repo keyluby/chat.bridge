@@ -151,13 +151,17 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       return response.json();
     },
     onSuccess: (data) => {
+      console.log('✅ WhatsApp instance created/updated:', data);
+      console.log('🔍 QR Code in response:', data.qrCode ? 'Present' : 'Missing');
       queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/whatsapp`] });
       setIsConfiguring(false);
       setFormData({ instanceName: '', displayName: '' });
       setPollingQR(true); // Start polling for QR code and connection status
       toast({
         title: "✅ WhatsApp configurado exitosamente",
-        description: "Ahora puedes escanear el código QR para conectar tu número de WhatsApp. Las conversaciones aparecerán automáticamente en tu Panel de Conversaciones."
+        description: data.qrCode && !data.qrCode.startsWith('initial-qr') 
+          ? "Ahora puedes escanear el código QR para conectar tu número de WhatsApp." 
+          : "Configuración creada. Haz click en 'Refrescar' para obtener el código QR."
       });
     },
     onError: (error: any) => {
@@ -246,10 +250,11 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       connectionStatus: "connecting",
       webhookUrl: `${window.location.origin}/api/webhook/whatsapp/${assistantId}`,
       webhookToken: crypto.randomUUID(),
-      qrCode: `initial-qr-${Date.now()}` // Initial QR placeholder
+      // Don't send initial QR placeholder - let the server handle Evolution API integration
     };
 
     console.log('Submitting WhatsApp configuration:', instanceData);
+    console.log('🔍 Making API call to create WhatsApp instance...');
     createInstanceMutation.mutate(instanceData);
   };
 
@@ -377,11 +382,25 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                   </Button>
                 </div>
                 <div className="flex justify-center">
-                  <img 
-                    src={`data:image/png;base64,${instance.qrCode}`} 
-                    alt="QR Code para WhatsApp"
-                    className="max-w-48 h-auto border rounded"
-                  />
+                  {instance.qrCode && instance.qrCode.startsWith('data:image') ? (
+                    <img 
+                      src={instance.qrCode} 
+                      alt="QR Code para WhatsApp"
+                      className="max-w-48 h-auto border rounded"
+                    />
+                  ) : instance.qrCode && !instance.qrCode.startsWith('initial-qr') ? (
+                    <img 
+                      src={`data:image/png;base64,${instance.qrCode}`} 
+                      alt="QR Code para WhatsApp"
+                      className="max-w-48 h-auto border rounded"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center p-8 border-2 border-dashed border-gray-300 rounded-lg">
+                      <QrCode className="h-16 w-16 text-gray-400 mb-2" />
+                      <p className="text-sm text-gray-500">Generando código QR...</p>
+                      <p className="text-xs text-gray-400 mt-1">Haz click en "Refrescar" si no aparece</p>
+                    </div>
+                  )}
                 </div>
                 <p className="text-xs text-center text-green-600 mt-2">
                   Escanea este código QR con WhatsApp para conectar
