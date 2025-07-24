@@ -180,9 +180,6 @@ export default function ClientWidgetConfig() {
     }
   });
 
-  // Watch form values for preview - declare early
-  const watchedValues = form.watch();
-
   // Efecto para establecer el assistantId cuando se viene desde configuración
   useEffect(() => {
     if (assistantId && !isEditMode) {
@@ -248,6 +245,9 @@ export default function ClientWidgetConfig() {
     enabled: isEditMode && !!widgetId
   });
 
+  // Watch form values for preview - declare after form is established
+  const watchedValues = form.watch();
+
   // Find the current assistant
   const selectedAssistant = React.useMemo(() => {
     // If we have an assistantId from URL params, use that
@@ -259,8 +259,8 @@ export default function ClientWidgetConfig() {
       return clientAssistants.find((a: any) => a.id === existingWidget.assistantId);
     }
     // Otherwise use the form value
-    return clientAssistants.find((a: any) => a.id === watchedValues.assistantId);
-  }, [clientAssistants, assistantId, isEditMode, existingWidget, watchedValues.assistantId]);
+    return clientAssistants.find((a: any) => a.id === watchedValues?.assistantId);
+  }, [clientAssistants, assistantId, isEditMode, existingWidget, watchedValues?.assistantId]);
 
   // Efecto para actualizar el formulario cuando se cargan los datos
   useEffect(() => {
