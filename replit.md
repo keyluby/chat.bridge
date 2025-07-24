@@ -20,6 +20,8 @@ Preferred communication style: Simple, everyday language.
 - **Client Configuration**: Added social media integrations to client widget configuration "Canales" tab for easy setup
 - **Template String Fixes**: Resolved all TypeScript compilation issues with template strings in backend API routes
 - **Chatwoot Pattern Adoption**: Implemented integration following proven Chatwoot webhook architecture for reliability
+- **Session ID Compatibility**: Fixed webhook data format to match web widget structure (sessionId, assistantId) for N8N compatibility
+- **Cross-Platform Consistency**: Facebook Messenger and Instagram Direct now send identical data format as web widget to ensure AI processing works correctly
 
 ### Chatwoot Integration Analysis (July 24, 2025)
 - **Platform Evaluation**: Comprehensive analysis of Chatwoot open-source omnichannel platform for social media integration

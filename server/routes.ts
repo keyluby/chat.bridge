@@ -3133,6 +3133,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           body: JSON.stringify({
             message: messageText,
             user: userName,
+            sessionId: senderId,
+            assistantId: assistantId,
             conversationId: conversation.id,
             platform: 'facebook_messenger',
             senderId: senderId
@@ -3290,6 +3292,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           body: JSON.stringify({
             message: messageText,
             user: userName,
+            sessionId: senderId,
+            assistantId: assistantId,
             conversationId: conversation.id,
             platform: 'instagram_direct',
             senderId: senderId
