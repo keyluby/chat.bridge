@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Loader2, CheckCircle, XCircle, ExternalLink, MessageCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { SiInstagram } from 'react-icons/si';
@@ -30,6 +32,7 @@ interface InstagramAccount {
 export function InstagramDirectIntegration({ assistantId, onSuccess }: InstagramDirectProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [fbSdkLoaded, setFbSdkLoaded] = useState(false);
+  const [fbAccessToken, setFbAccessToken] = useState('');
   const [instagramAccounts, setInstagramAccounts] = useState<InstagramAccount[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [status, setStatus] = useState<'idle' | 'authenticating' | 'selecting_account' | 'configuring' | 'connected' | 'error'>('idle');
@@ -84,28 +87,9 @@ export function InstagramDirectIntegration({ assistantId, onSuccess }: Instagram
   };
 
   const handleInstagramLogin = () => {
-    if (!fbSdkLoaded || !window.FB) {
-      setErrorMessage('Facebook SDK no se ha cargado correctamente');
-      setStatus('error');
-      return;
-    }
-
-    setIsLoading(true);
+    // Manual token input approach to avoid domain issues
     setStatus('authenticating');
     setErrorMessage('');
-
-    window.FB.login((response: any) => {
-      if (response.authResponse) {
-        const accessToken = response.authResponse.accessToken;
-        fetchInstagramAccounts(accessToken);
-      } else {
-        setStatus('error');
-        setErrorMessage('Autorización de Instagram cancelada o fallida');
-        setIsLoading(false);
-      }
-    }, {
-      scope: 'instagram_basic,instagram_manage_messages,pages_show_list,pages_read_engagement'
-    });
   };
 
   const fetchInstagramAccounts = async (accessToken: string) => {
@@ -312,27 +296,58 @@ export function InstagramDirectIntegration({ assistantId, onSuccess }: Instagram
 
         {status === 'idle' && (
           <div className="space-y-4">
-            <div className="bg-pink-50 p-4 rounded-lg">
-              <h4 className="font-medium text-pink-900 mb-2">Requisitos:</h4>
-              <ul className="text-pink-700 text-sm space-y-1">
-                <li>• Tener una cuenta de Instagram Business</li>
-                <li>• Cuenta conectada a una página de Facebook</li>
-                <li>• Ser administrador de la página de Facebook</li>
-              </ul>
-            </div>
+            <Alert>
+              <AlertDescription>
+                <div className="space-y-3">
+                  <p className="font-medium">Configuración Manual de Instagram Direct</p>
+                  <p className="text-sm text-gray-600">
+                    Para configurar la integración, obtén manualmente los siguientes datos desde Facebook Developers:
+                  </p>
+                  <ol className="text-sm space-y-1 list-decimal list-inside text-gray-600">
+                    <li>Ve a <a href="https://developers.facebook.com/apps/" target="_blank" className="text-pink-600 underline">Facebook Developers</a></li>
+                    <li>Crea o selecciona tu aplicación</li>
+                    <li>Ve a "Productos" → "Instagram" → "Configuración"</li>
+                    <li>Conecta tu cuenta de Instagram Business</li>
+                    <li>Copia el "Token de acceso de usuario"</li>
+                  </ol>
+                </div>
+              </AlertDescription>
+            </Alert>
             
-            <Button
-              onClick={handleInstagramLogin}
-              disabled={!fbSdkLoaded || isLoading}
-              className="w-full bg-pink-600 hover:bg-pink-700"
-            >
-              {isLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              ) : (
-                <SiInstagram className="h-4 w-4 mr-2" />
-              )}
-              Conectar con Instagram
-            </Button>
+            <div className="space-y-3">
+              <Label htmlFor="instagramAccessToken">Token de Acceso de Instagram</Label>
+              <Input
+                id="instagramAccessToken"
+                type="text"
+                placeholder="Pega aquí tu token de acceso de Instagram"
+                value={fbAccessToken}
+                onChange={(e) => setFbAccessToken(e.target.value)}
+                className="font-mono text-sm"
+              />
+              <Button 
+                onClick={() => {
+                  if (!fbAccessToken.trim()) {
+                    setErrorMessage('Por favor, ingresa el token de acceso de Instagram');
+                    return;
+                  }
+                  fetchInstagramAccounts(fbAccessToken.trim());
+                }}
+                disabled={isLoading || !fbAccessToken.trim()}
+                className="w-full bg-pink-600 hover:bg-pink-700"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Verificando Token...
+                  </>
+                ) : (
+                  <>
+                    <SiInstagram className="w-4 h-4 mr-2" />
+                    Configurar con Token
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         )}
 

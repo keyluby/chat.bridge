@@ -90,29 +90,9 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
   };
 
   const handleFacebookLogin = () => {
-    if (!fbSdkLoaded || !window.FB) {
-      setErrorMessage('Facebook SDK no se ha cargado correctamente');
-      setStatus('error');
-      return;
-    }
-
-    setIsLoading(true);
+    // Manual token input approach to avoid domain issues
     setStatus('authenticating');
     setErrorMessage('');
-
-    window.FB.login((response: any) => {
-      if (response.authResponse) {
-        const accessToken = response.authResponse.accessToken;
-        setFbAccessToken(accessToken);
-        fetchUserPages(accessToken);
-      } else {
-        setStatus('error');
-        setErrorMessage('Autorización de Facebook cancelada o fallida');
-        setIsLoading(false);
-      }
-    }, {
-      scope: 'pages_manage_metadata,pages_messaging,pages_read_engagement,pages_show_list'
-    });
   };
 
   const fetchUserPages = async (accessToken: string) => {
@@ -290,27 +270,58 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
 
         {status === 'idle' && (
           <div className="space-y-4">
-            <div className="bg-blue-50 p-4 rounded-lg">
-              <h4 className="font-medium text-blue-900 mb-2">Requisitos:</h4>
-              <ul className="text-blue-700 text-sm space-y-1">
-                <li>• Tener una página de Facebook</li>
-                <li>• Ser administrador de la página</li>
-                <li>• Tener permisos para gestionar mensajes</li>
-              </ul>
-            </div>
+            <Alert>
+              <AlertDescription>
+                <div className="space-y-3">
+                  <p className="font-medium">Configuración Manual de Facebook Messenger</p>
+                  <p className="text-sm text-gray-600">
+                    Para configurar la integración, obtén manualmente los siguientes datos desde Facebook Developers:
+                  </p>
+                  <ol className="text-sm space-y-1 list-decimal list-inside text-gray-600">
+                    <li>Ve a <a href="https://developers.facebook.com/apps/" target="_blank" className="text-blue-600 underline">Facebook Developers</a></li>
+                    <li>Crea o selecciona tu aplicación</li>
+                    <li>Ve a "Productos" → "Messenger" → "Configuración"</li>
+                    <li>Agrega tu página de Facebook</li>
+                    <li>Copia el "Token de acceso de página"</li>
+                  </ol>
+                </div>
+              </AlertDescription>
+            </Alert>
             
-            <Button
-              onClick={handleFacebookLogin}
-              disabled={!fbSdkLoaded || isLoading}
-              className="w-full bg-blue-600 hover:bg-blue-700"
-            >
-              {isLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              ) : (
-                <SiFacebook className="h-4 w-4 mr-2" />
-              )}
-              Conectar con Facebook
-            </Button>
+            <div className="space-y-3">
+              <Label htmlFor="pageAccessToken">Token de Acceso de Página de Facebook</Label>
+              <Input
+                id="pageAccessToken"
+                type="text"
+                placeholder="Pega aquí tu token de acceso de página"
+                value={fbAccessToken}
+                onChange={(e) => setFbAccessToken(e.target.value)}
+                className="font-mono text-sm"
+              />
+              <Button 
+                onClick={() => {
+                  if (!fbAccessToken.trim()) {
+                    setErrorMessage('Por favor, ingresa el token de acceso de página');
+                    return;
+                  }
+                  fetchUserPages(fbAccessToken.trim());
+                }}
+                disabled={isLoading || !fbAccessToken.trim()}
+                className="w-full bg-blue-600 hover:bg-blue-700"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Verificando Token...
+                  </>
+                ) : (
+                  <>
+                    <SiFacebook className="w-4 h-4 mr-2" />
+                    Configurar con Token
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         )}
 
