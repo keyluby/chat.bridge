@@ -2098,6 +2098,114 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // WhatsApp Business API Embedded Signup
+  app.post('/api/assistants/:assistantId/whatsapp/coexistence/embedded-signup', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const { businessDisplayName } = req.body;
+
+      if (!businessDisplayName) {
+        return res.status(400).json({ message: "Nombre del negocio es requerido" });
+      }
+
+      // Generate embedded signup URL with Meta's official API
+      const metaAppId = process.env.META_APP_ID || 'demo-app-id';
+      const configurationId = process.env.META_CONFIGURATION_ID || 'demo-config-id';
+      const redirectUri = process.env.META_REDIRECT_URI || `${req.protocol}://${req.get('host')}/api/whatsapp/oauth/callback`;
+
+      const embeddedSignupUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
+        `client_id=${metaAppId}&` +
+        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
+        `config_id=${configurationId}&` +
+        `response_type=code&` +
+        `state=${assistantId}&` +
+        `scope=whatsapp_business_management,whatsapp_business_messaging`;
+
+      console.log('✅ Generated Embedded Signup URL for assistant', assistantId);
+
+      res.json({
+        success: true,
+        embeddedSignupUrl,
+        message: "URL de configuración generada exitosamente"
+      });
+
+    } catch (error) {
+      console.error('❌ Embedded Signup error:', error);
+      res.status(500).json({ message: "Error interno al generar URL de configuración" });
+    }
+  });
+
+  // WhatsApp Business API Setup/Configuration
+  app.post('/api/assistants/:assistantId/whatsapp/coexistence/setup', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const { accessToken, wabaId, phoneNumberId, businessDisplayName, phoneNumber } = req.body;
+
+      if (!accessToken || !wabaId || !phoneNumberId) {
+        return res.status(400).json({ message: "Faltan datos requeridos: Access Token, WABA ID y Phone Number ID" });
+      }
+
+      // Create or update WhatsApp Business instance
+      const instanceData = {
+        assistantId,
+        integrationType: 'whatsapp-business' as const,
+        accessToken,
+        wabaId,
+        phoneNumberId,
+        businessDisplayName: businessDisplayName || 'Mi Negocio',
+        phoneNumber: phoneNumber || '',
+        connectionStatus: 'connected' as const,
+        instanceName: `whatsapp-business-${assistantId}`,
+        displayName: businessDisplayName || 'WhatsApp Business',
+        lastConnectionAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date()
+      };
+
+      await storage.createEvolutionWhatsappInstance(instanceData);
+
+      console.log('✅ WhatsApp Business API configured for assistant', assistantId);
+
+      res.json({
+        success: true,
+        message: "WhatsApp Business API configurado exitosamente"
+      });
+
+    } catch (error) {
+      console.error('❌ WhatsApp Business API setup error:', error);
+      res.status(500).json({ message: "Error interno al configurar WhatsApp Business API" });
+    }
+  });
+
+  // Check WhatsApp Business API status
+  app.get('/api/assistants/:assistantId/whatsapp/coexistence/status', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      
+      const instance = await storage.getEvolutionWhatsappInstance(assistantId);
+      
+      if (instance && instance.integrationType === 'whatsapp-business' && instance.accessToken) {
+        res.json({
+          connected: true,
+          config: {
+            phoneNumber: instance.phoneNumber || 'No configurado',
+            businessDisplayName: instance.businessDisplayName || 'Mi Negocio',
+            wabaId: instance.wabaId,
+            phoneNumberId: instance.phoneNumberId
+          }
+        });
+      } else {
+        res.json({
+          connected: false
+        });
+      }
+
+    } catch (error) {
+      console.error('❌ WhatsApp status check error:', error);
+      res.status(500).json({ message: "Error interno al verificar estado" });
+    }
+  });
+
   // Send message via WhatsApp Business API
   app.post('/api/assistants/:assistantId/whatsapp/business/send', async (req, res) => {
     try {

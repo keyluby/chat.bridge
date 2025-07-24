@@ -220,7 +220,7 @@ export function WhatsAppCoexistenceIntegration({ assistantId, onSuccess }: Whats
             ) : (
               <Button
                 onClick={startEmbeddedSignup}
-                disabled={isLoading || !config.businessDisplayName}
+                disabled={isLoading || !config.businessDisplayName.trim()}
                 className="w-full"
                 size="lg"
               >
