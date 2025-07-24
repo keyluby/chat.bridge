@@ -3103,6 +3103,424 @@ function generateWidgetHtml(assistantId: number, config: WidgetConfig): string {
       addMessage(data.message.content, 'bot');
     }
   };
+
+  // Facebook Messenger Integration APIs
+  app.get('/api/assistants/:assistantId/integrations/facebook-messenger', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
+      
+      if (!integration) {
+        return res.status(404).json({ message: "No Facebook Messenger integration found" });
+      }
+      
+      res.json(integration);
+    } catch (error) {
+      console.error('Error fetching Facebook Messenger integration:', error);
+      res.status(500).json({ message: "Error fetching integration" });
+    }
+  });
+
+  app.post('/api/assistants/:assistantId/integrations/facebook-messenger', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const { pageId, pageName, accessToken, platformAccountId, configuration } = req.body;
+
+      // Configure Facebook webhook
+      const frontendUrl = process.env.FRONTEND_URL || 'https://your-domain.com';
+      const webhookUrl = frontendUrl + '/api/webhook/facebook-messenger/' + assistantId;
+      const verifyToken = 'chatbridge-fb-verify-token';
+
+      try {
+        // Subscribe to page webhook events
+        const fbApiUrl = 'https://graph.facebook.com/v18.0/' + pageId + '/subscribed_apps';
+        const subscribeResponse = await fetch(fbApiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subscribed_fields: 'messages,messaging_postbacks,messaging_optins,message_deliveries,message_reads',
+            access_token: accessToken
+          })
+        });
+
+        const subscribeData = await subscribeResponse.json();
+        if (subscribeData.error) {
+          throw new Error('Facebook API Error: ' + subscribeData.error.message);
+        }
+
+        console.log('✅ Facebook Messenger webhook subscribed for page:', pageId);
+      } catch (error) {
+        console.error('⚠️ Facebook webhook subscription failed:', error);
+        // Continue anyway as webhook might already be configured
+      }
+
+      const integration = await storage.createSocialMediaIntegration({
+        assistantId,
+        platform: 'facebook_messenger',
+        platformAccountId,
+        accessToken,
+        pageId,
+        pageName,
+        configuration: {
+          ...configuration,
+          webhookUrl,
+          verifyToken
+        },
+        isActive: true,
+        status: 'active'
+      });
+
+      res.json({ ...integration, pageName, pageId });
+    } catch (error) {
+      console.error('Error creating Facebook Messenger integration:', error);
+      res.status(500).json({ message: "Error creating integration" });
+    }
+  });
+
+  app.delete('/api/assistants/:assistantId/integrations/facebook-messenger', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
+      
+      if (integration) {
+        try {
+          // Unsubscribe from webhook
+          const unsubscribeUrl = 'https://graph.facebook.com/v18.0/' + integration.pageId + '/subscribed_apps';
+          await fetch(unsubscribeUrl, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              access_token: integration.accessToken
+            })
+          });
+        } catch (error) {
+          console.log('⚠️ Facebook webhook unsubscribe failed:', error);
+        }
+
+        await storage.deleteSocialMediaIntegration(integration.id);
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting Facebook Messenger integration:', error);
+      res.status(500).json({ message: "Error deleting integration" });
+    }
+  });
+
+  // Instagram Direct Integration APIs
+  app.get('/api/assistants/:assistantId/integrations/instagram-direct', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const integration = await storage.getSocialMediaIntegration('instagram_direct', assistantId);
+      
+      if (!integration) {
+        return res.status(404).json({ message: "No Instagram Direct integration found" });
+      }
+      
+      res.json(integration);
+    } catch (error) {
+      console.error('Error fetching Instagram Direct integration:', error);
+      res.status(500).json({ message: "Error fetching integration" });
+    }
+  });
+
+  app.post('/api/assistants/:assistantId/integrations/instagram-direct', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const { instagramAccountId, username, name, accessToken, platformAccountId, configuration } = req.body;
+
+      // Configure Instagram webhook
+      const frontendUrl = process.env.FRONTEND_URL || 'https://your-domain.com';
+      const webhookUrl = frontendUrl + '/api/webhook/instagram-direct/' + assistantId;
+
+      try {
+        // Subscribe to Instagram webhook events
+        const igApiUrl = 'https://graph.facebook.com/v18.0/' + instagramAccountId + '/subscribed_apps';
+        const subscribeResponse = await fetch(igApiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subscribed_fields: 'messages',
+            access_token: accessToken
+          })
+        });
+
+        const subscribeData = await subscribeResponse.json();
+        if (subscribeData.error) {
+          throw new Error('Instagram API Error: ' + subscribeData.error.message);
+        }
+
+        console.log('✅ Instagram Direct webhook subscribed for account:', instagramAccountId);
+      } catch (error) {
+        console.error('⚠️ Instagram webhook subscription failed:', error);
+        // Continue anyway as webhook might already be configured
+      }
+
+      const integration = await storage.createSocialMediaIntegration({
+        assistantId,
+        platform: 'instagram_direct',
+        platformAccountId,
+        accessToken,
+        configuration: {
+          ...configuration,
+          instagramAccountId,
+          username,
+          name,
+          webhookUrl
+        },
+        isActive: true,
+        status: 'active'
+      });
+
+      res.json({ ...integration, username, name });
+    } catch (error) {
+      console.error('Error creating Instagram Direct integration:', error);
+      res.status(500).json({ message: "Error creating integration" });
+    }
+  });
+
+  app.delete('/api/assistants/:assistantId/integrations/instagram-direct', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const integration = await storage.getSocialMediaIntegration('instagram_direct', assistantId);
+      
+      if (integration) {
+        try {
+          // Unsubscribe from webhook
+          const config = integration.configuration as any;
+          const unsubscribeUrl = 'https://graph.facebook.com/v18.0/' + config.instagramAccountId + '/subscribed_apps';
+          await fetch(unsubscribeUrl, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              access_token: integration.accessToken
+            })
+          });
+        } catch (error) {
+          console.log('⚠️ Instagram webhook unsubscribe failed:', error);
+        }
+
+        await storage.deleteSocialMediaIntegration(integration.id);
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting Instagram Direct integration:', error);
+      res.status(500).json({ message: "Error deleting integration" });
+    }
+  });
+
+  // Facebook Messenger Webhook
+  app.post('/api/webhook/facebook-messenger/:assistantId', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      console.log('📱 Facebook Messenger webhook:', JSON.stringify(req.body, null, 2));
+
+      const { entry } = req.body;
+      if (!entry || !entry[0] || !entry[0].messaging) {
+        return res.status(200).json({ success: true });
+      }
+
+      const messaging = entry[0].messaging[0];
+      if (!messaging.message || messaging.message.is_echo) {
+        return res.status(200).json({ success: true });
+      }
+
+      const senderId = messaging.sender.id;
+      const messageText = messaging.message.text || '[Attachment]';
+      
+      // Get sender profile
+      let userName = senderId;
+      try {
+        const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
+        if (integration) {
+          const profileUrl = 'https://graph.facebook.com/v18.0/' + senderId + '?fields=first_name,last_name&access_token=' + integration.accessToken;
+          const profileResponse = await fetch(profileUrl);
+          const profileData = await profileResponse.json();
+          if (!profileData.error) {
+            userName = (profileData.first_name + ' ' + profileData.last_name).trim();
+          }
+        }
+      } catch (error) {
+        console.log('Could not get sender profile:', error);
+      }
+
+      let conversation = await storage.getConversationByUserAndAssistant(senderId, assistantId);
+      
+      if (!conversation) {
+        conversation = await storage.createConversation({
+          assistantId,
+          userIdentifier: senderId,
+          userName,
+          platform: 'facebook_messenger',
+          status: 'active',
+          lastMessageAt: new Date()
+        });
+      }
+
+      const userMessage = await storage.createMessage({
+        conversationId: conversation.id,
+        content: messageText,
+        sender: 'user',
+        messageType: 'text',
+        metadata: JSON.stringify({
+          facebook_message_id: messaging.message.mid,
+          sender_id: senderId,
+          timestamp: messaging.timestamp
+        })
+      });
+
+      broadcastToConversation(conversation.id, {
+        type: 'message',
+        message: userMessage,
+        conversation: { ...conversation, userName, platform: 'facebook_messenger' }
+      });
+
+      if (conversation.humanControlActive) {
+        console.log('🤖 Conversation under human control, skipping AI');
+        return res.status(200).json({ success: true });
+      }
+
+      const assistant = await storage.getAssistantById(assistantId);
+      if (assistant && assistant.n8nWebhookUrl) {
+        try {
+          await fetch(assistant.n8nWebhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: messageText,
+              from: senderId,
+              userName,
+              conversationId: conversation.id,
+              platform: 'facebook_messenger'
+            })
+          });
+        } catch (error) {
+          console.error('❌ Error sending to assistant webhook:', error);
+        }
+      }
+
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error('❌ Facebook Messenger webhook error:', error);
+      res.status(500).json({ error: 'Webhook processing failed' });
+    }
+  });
+
+  app.get('/api/webhook/facebook-messenger/:assistantId', (req, res) => {
+    const mode = req.query['hub.mode'];
+    const token = req.query['hub.verify_token'];
+    const challenge = req.query['hub.challenge'];
+
+    const VERIFY_TOKEN = 'chatbridge-fb-verify-token';
+
+    if (mode && token) {
+      if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+        console.log('✅ Facebook Messenger webhook verified');
+        res.status(200).send(challenge);
+      } else {
+        res.sendStatus(403);
+      }
+    } else {
+      res.sendStatus(400);
+    }
+  });
+
+  // Instagram Direct Webhook
+  app.post('/api/webhook/instagram-direct/:assistantId', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      console.log('📱 Instagram Direct webhook:', JSON.stringify(req.body, null, 2));
+
+      const { entry } = req.body;
+      if (!entry || !entry[0] || !entry[0].messaging) {
+        return res.status(200).json({ success: true });
+      }
+
+      const messaging = entry[0].messaging[0];
+      if (!messaging.message) {
+        return res.status(200).json({ success: true });
+      }
+
+      const senderId = messaging.sender.id;
+      const messageText = messaging.message.text || '[Attachment]';
+      
+      let userName = senderId;
+      try {
+        const integration = await storage.getSocialMediaIntegration('instagram_direct', assistantId);
+        if (integration) {
+          const profileUrl = 'https://graph.facebook.com/v18.0/' + senderId + '?fields=username,name&access_token=' + integration.accessToken;
+          const profileResponse = await fetch(profileUrl);
+          const profileData = await profileResponse.json();
+          if (!profileData.error) {
+            userName = profileData.name || ('@' + profileData.username) || senderId;
+          }
+        }
+      } catch (error) {
+        console.log('Could not get sender profile:', error);
+      }
+
+      let conversation = await storage.getConversationByUserAndAssistant(senderId, assistantId);
+      
+      if (!conversation) {
+        conversation = await storage.createConversation({
+          assistantId,
+          userIdentifier: senderId,
+          userName,
+          platform: 'instagram_direct',
+          status: 'active',
+          lastMessageAt: new Date()
+        });
+      }
+
+      const userMessage = await storage.createMessage({
+        conversationId: conversation.id,
+        content: messageText,
+        sender: 'user',
+        messageType: 'text',
+        metadata: JSON.stringify({
+          instagram_message_id: messaging.message.mid,
+          sender_id: senderId,
+          timestamp: messaging.timestamp
+        })
+      });
+
+      broadcastToConversation(conversation.id, {
+        type: 'message',
+        message: userMessage,
+        conversation: { ...conversation, userName, platform: 'instagram_direct' }
+      });
+
+      if (conversation.humanControlActive) {
+        console.log('🤖 Conversation under human control, skipping AI');
+        return res.status(200).json({ success: true });
+      }
+
+      const assistant = await storage.getAssistantById(assistantId);
+      if (assistant && assistant.n8nWebhookUrl) {
+        try {
+          await fetch(assistant.n8nWebhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: messageText,
+              from: senderId,
+              userName,
+              conversationId: conversation.id,
+              platform: 'instagram_direct'
+            })
+          });
+        } catch (error) {
+          console.error('❌ Error sending to assistant webhook:', error);
+        }
+      }
+
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error('❌ Instagram Direct webhook error:', error);
+      res.status(500).json({ error: 'Webhook processing failed' });
+    }
+  });
 })();
 </script>
   `;

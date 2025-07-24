@@ -23,6 +23,8 @@ import ChatWidget from "@/components/ChatWidget";
 import ClientSidebar from "@/components/ClientSidebar";
 import EvolutionWhatsAppIntegration from "@/components/EvolutionWhatsAppIntegration";
 import { WhatsAppCoexistenceIntegration } from "@/components/WhatsAppCoexistenceIntegration";
+import FacebookMessengerIntegration from "@/components/FacebookMessengerIntegration";
+import InstagramDirectIntegration from "@/components/InstagramDirectIntegration";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { MessageCircle, Share2, Facebook, Instagram } from "lucide-react";
 import { 
@@ -1738,26 +1740,44 @@ export default function ClientWidgetConfig() {
                                 </CardTitle>
                               </CardHeader>
                               <CardContent className="space-y-4">
-                                <div className="flex items-center justify-between">
+                                <div className="space-y-4">
                                   <div className="space-y-1">
-                                    <p className="text-sm text-gray-700">Conectar este asistente con Facebook Messenger</p>
-                                    <p className="text-xs text-gray-500">Permite que los usuarios chateen con tu asistente directamente desde Facebook</p>
+                                    <p className="text-sm text-gray-700">Conecta tu asistente con Facebook Messenger usando Meta Graph API</p>
+                                    <p className="text-xs text-gray-500">Responde automáticamente a mensajes en tu página de Facebook con integración oficial de META</p>
                                   </div>
-                                  <Button variant="outline" size="sm" disabled>
-                                    <span className="text-xs">Próximamente</span>
-                                  </Button>
-                                </div>
 
-                                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                                  <div className="flex items-start gap-2">
-                                    <Info className="h-4 w-4 text-blue-600 mt-0.5" />
-                                    <div className="text-xs text-blue-800">
-                                      <p className="font-medium mb-1">Configuración requerida:</p>
-                                      <ul className="space-y-1 text-blue-700">
-                                        <li>• Token de acceso de página de Facebook</li>
-                                        <li>• Configuración de webhook verificado</li>
-                                        <li>• Permisos de mensajería de Meta</li>
-                                      </ul>
+                                  {/* Facebook Messenger Integration Component */}
+                                  <FacebookMessengerIntegration assistantId={selectedAssistant?.id || 0} />
+
+                                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                    <div className="flex items-start gap-2">
+                                      <CheckCircle className="h-4 w-4 text-blue-600 mt-0.5" />
+                                      <div className="text-xs text-blue-800">
+                                        <p className="font-medium mb-2">Funcionalidades incluidas:</p>
+                                        <ul className="space-y-1 text-blue-700">
+                                          <li>• Respuestas automáticas con IA</li>
+                                          <li>• Procesamiento de imágenes y audio</li>
+                                          <li>• Integración con N8N webhooks</li>
+                                          <li>• Control humano en tiempo real</li>
+                                          <li>• Historial de conversaciones</li>
+                                          <li>• API oficial de META Graph API</li>
+                                        </ul>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                                    <div className="flex items-start gap-2">
+                                      <Info className="h-4 w-4 text-amber-600 mt-0.5" />
+                                      <div className="text-xs text-amber-800">
+                                        <p className="font-medium mb-1">Requisitos para configurar:</p>
+                                        <ul className="space-y-1 text-amber-700">
+                                          <li>• Página de Facebook Business verificada</li>
+                                          <li>• Meta for Developers app configurada</li>
+                                          <li>• Permisos pages_messaging aprobados</li>
+                                          <li>• Webhook verificado por Meta</li>
+                                        </ul>
+                                      </div>
                                     </div>
                                   </div>
                                 </div>
@@ -1773,26 +1793,44 @@ export default function ClientWidgetConfig() {
                                 </CardTitle>
                               </CardHeader>
                               <CardContent className="space-y-4">
-                                <div className="flex items-center justify-between">
+                                <div className="space-y-4">
                                   <div className="space-y-1">
-                                    <p className="text-sm text-gray-700">Conectar este asistente con Instagram Direct Messages</p>
-                                    <p className="text-xs text-gray-500">Responde automáticamente a mensajes directos en Instagram</p>
+                                    <p className="text-sm text-gray-700">Conecta tu asistente con Instagram Direct Messages usando Meta Graph API</p>
+                                    <p className="text-xs text-gray-500">Responde automáticamente a mensajes directos en Instagram con integración oficial de META</p>
                                   </div>
-                                  <Button variant="outline" size="sm" disabled>
-                                    <span className="text-xs">Próximamente</span>
-                                  </Button>
-                                </div>
 
-                                <div className="bg-pink-50 border border-pink-200 rounded-lg p-3">
-                                  <div className="flex items-start gap-2">
-                                    <Info className="h-4 w-4 text-pink-600 mt-0.5" />
-                                    <div className="text-xs text-pink-800">
-                                      <p className="font-medium mb-1">Configuración requerida:</p>
-                                      <ul className="space-y-1 text-pink-700">
-                                        <li>• Cuenta de Instagram Business</li>
-                                        <li>• Conectar con Facebook Business Manager</li>
-                                        <li>• API de Instagram Basic Display</li>
-                                      </ul>
+                                  {/* Instagram Direct Integration Component */}
+                                  <InstagramDirectIntegration assistantId={selectedAssistant?.id || 0} />
+
+                                  <div className="bg-pink-50 border border-pink-200 rounded-lg p-4">
+                                    <div className="flex items-start gap-2">
+                                      <CheckCircle className="h-4 w-4 text-pink-600 mt-0.5" />
+                                      <div className="text-xs text-pink-800">
+                                        <p className="font-medium mb-2">Funcionalidades incluidas:</p>
+                                        <ul className="space-y-1 text-pink-700">
+                                          <li>• Respuestas automáticas con IA</li>
+                                          <li>• Procesamiento de imágenes y multimedia</li>
+                                          <li>• Integración con N8N webhooks</li>
+                                          <li>• Control humano en tiempo real</li>
+                                          <li>• Historial de conversaciones</li>
+                                          <li>• API oficial de Instagram Graph API</li>
+                                        </ul>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                                    <div className="flex items-start gap-2">
+                                      <Info className="h-4 w-4 text-amber-600 mt-0.5" />
+                                      <div className="text-xs text-amber-800">
+                                        <p className="font-medium mb-1">Requisitos para configurar:</p>
+                                        <ul className="space-y-1 text-amber-700">
+                                          <li>• Instagram Business Account</li>
+                                          <li>• Meta for Developers app configurada</li>
+                                          <li>• Permisos instagram_basic aprobados</li>
+                                          <li>• Webhook verificado por Meta</li>
+                                        </ul>
+                                      </div>
                                     </div>
                                   </div>
                                 </div>

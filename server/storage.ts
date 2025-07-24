@@ -67,7 +67,7 @@ interface IStorage {
   // Social Media Integration methods
   createSocialMediaIntegration(integration: InsertSocialMediaIntegration): Promise<SocialMediaIntegration>;
   getSocialMediaIntegrations(assistantId: number): Promise<SocialMediaIntegration[]>;
-  getSocialMediaIntegration(id: number): Promise<SocialMediaIntegration | undefined>;
+  getSocialMediaIntegration(platform: string, assistantId: number): Promise<SocialMediaIntegration | undefined>;
   updateSocialMediaIntegration(id: number, updates: Partial<SocialMediaIntegration>): Promise<SocialMediaIntegration>;
   deleteSocialMediaIntegration(id: number): Promise<void>;
 }
@@ -747,11 +747,14 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(socialMediaIntegrations.createdAt));
   }
 
-  async getSocialMediaIntegration(id: number): Promise<SocialMediaIntegration | undefined> {
+  async getSocialMediaIntegration(platform: string, assistantId: number): Promise<SocialMediaIntegration | undefined> {
     const [integration] = await db
       .select()
       .from(socialMediaIntegrations)
-      .where(eq(socialMediaIntegrations.id, id));
+      .where(and(
+        eq(socialMediaIntegrations.platform, platform),
+        eq(socialMediaIntegrations.assistantId, assistantId)
+      ));
     return integration || undefined;
   }
 
