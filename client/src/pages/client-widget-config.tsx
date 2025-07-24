@@ -230,20 +230,6 @@ export default function ClientWidgetConfig() {
     [allAssistants, clientId]
   );
 
-  // Find the current assistant
-  const selectedAssistant = React.useMemo(() => {
-    // If we have an assistantId from URL params, use that
-    if (assistantId) {
-      return clientAssistants.find((a: any) => a.id === assistantId);
-    }
-    // If we're in edit mode, use the assistant from the widget data
-    if (isEditMode && existingWidget?.assistantId) {
-      return clientAssistants.find((a: any) => a.id === existingWidget.assistantId);
-    }
-    // Otherwise use the form value
-    return clientAssistants.find((a: any) => a.id === watchedValues.assistantId);
-  }, [clientAssistants, assistantId, isEditMode, existingWidget, watchedValues.assistantId]);
-
   // Fetch existing widget data if editing
   const { data: existingWidget, isLoading: loadingWidget } = useQuery({
     queryKey: [`/api/widgets/${widgetId}`],
@@ -258,6 +244,20 @@ export default function ClientWidgetConfig() {
     },
     enabled: isEditMode && !!widgetId
   });
+
+  // Find the current assistant
+  const selectedAssistant = React.useMemo(() => {
+    // If we have an assistantId from URL params, use that
+    if (assistantId) {
+      return clientAssistants.find((a: any) => a.id === assistantId);
+    }
+    // If we're in edit mode, use the assistant from the widget data
+    if (isEditMode && existingWidget?.assistantId) {
+      return clientAssistants.find((a: any) => a.id === existingWidget.assistantId);
+    }
+    // Otherwise use the form value
+    return clientAssistants.find((a: any) => a.id === watchedValues.assistantId);
+  }, [clientAssistants, assistantId, isEditMode, existingWidget, watchedValues.assistantId]);
 
   // Efecto para actualizar el formulario cuando se cargan los datos
   useEffect(() => {
