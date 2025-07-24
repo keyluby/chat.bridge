@@ -7,6 +7,14 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, CheckCircle, XCircle, ExternalLink, QrCode, Smartphone } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
+// Facebook SDK configuration
+declare global {
+  interface Window {
+    fbAsyncInit: () => void;
+    FB: any;
+  }
+}
+
 interface WhatsAppCoexistenceProps {
   assistantId: number;
   onSuccess?: () => void;
@@ -65,28 +73,85 @@ export function WhatsAppCoexistenceIntegration({ assistantId, onSuccess }: Whats
 
   const startEmbeddedSignup = async () => {
     setIsLoading(true);
+    setStatus('configuring');
+    setErrorMessage('');
+
     try {
-      const response = await fetch(`/api/assistants/${assistantId}/whatsapp/coexistence/embedded-signup`, {
+      // Check if Facebook SDK is loaded
+      if (typeof window.FB === 'undefined') {
+        throw new Error('Facebook SDK no está cargado');
+      }
+
+      console.log('🔧 Iniciando Facebook Embedded Signup para:', config.businessDisplayName);
+
+      // Use Facebook's Embedded Signup flow
+      window.FB.login(function(response: any) {
+        console.log('📱 Facebook Login Response:', response);
+        
+        if (response.authResponse) {
+          // User granted permissions, now initiate WhatsApp Business setup
+          handleFacebookAuthSuccess(response.authResponse);
+        } else {
+          setErrorMessage('Autorización de Facebook cancelada');
+          setStatus('error');
+          setIsLoading(false);
+        }
+      }, {
+        // Request WhatsApp Business permissions
+        scope: 'whatsapp_business_management,whatsapp_business_messaging',
+        extras: {
+          setup: {
+            business_display_name: config.businessDisplayName || 'Mi Negocio'
+          }
+        }
+      });
+
+    } catch (error: any) {
+      console.error('❌ Embedded Signup error:', error);
+      setErrorMessage(error.message || 'Error al iniciar configuración con Facebook');
+      setStatus('error');
+      setIsLoading(false);
+    }
+  };
+
+  const handleFacebookAuthSuccess = async (authResponse: any) => {
+    try {
+      console.log('✅ Procesando autenticación exitosa de Facebook');
+      
+      // Send auth data to our backend for processing
+      const response = await fetch(`/api/assistants/${assistantId}/whatsapp/coexistence/process-auth`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          businessDisplayName: config.businessDisplayName || 'Mi Negocio'
+          accessToken: authResponse.accessToken,
+          businessDisplayName: config.businessDisplayName,
+          authResponse
         }),
       });
 
       const result = await response.json();
       
       if (response.ok) {
-        setEmbeddedSignupUrl(result.embeddedSignupUrl);
-        setStatus('connecting');
+        setStatus('connected');
+        setConfig(prev => ({
+          ...prev,
+          ...result.config
+        }));
+        toast({
+          title: "WhatsApp Business API configurado",
+          description: "Conexión exitosa con Meta Business API",
+        });
+        onSuccess?.();
       } else {
-        setErrorMessage(result.message || 'Error al iniciar Embedded Signup');
+        setErrorMessage(result.message || 'Error al procesar autorización');
         setStatus('error');
       }
+
     } catch (error) {
-      setErrorMessage('Error de conexión al iniciar Embedded Signup');
+      console.error('❌ Error procesando auth:', error);
+      setErrorMessage('Error al procesar autorización de Facebook');
       setStatus('error');
     } finally {
       setIsLoading(false);

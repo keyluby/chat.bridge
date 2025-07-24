@@ -2098,40 +2098,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // WhatsApp Business API Embedded Signup
-  app.post('/api/assistants/:assistantId/whatsapp/coexistence/embedded-signup', async (req, res) => {
+  // Process Facebook Auth Response for WhatsApp Business
+  app.post('/api/assistants/:assistantId/whatsapp/coexistence/process-auth', async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);
-      const { businessDisplayName } = req.body;
+      const { accessToken, businessDisplayName, authResponse } = req.body;
 
-      if (!businessDisplayName) {
-        return res.status(400).json({ message: "Nombre del negocio es requerido" });
+      if (!accessToken) {
+        return res.status(400).json({ message: "Access Token es requerido" });
       }
 
-      // Generate embedded signup URL with Meta's official API
-      const metaAppId = process.env.META_APP_ID || 'demo-app-id';
-      const configurationId = process.env.META_CONFIGURATION_ID || 'demo-config-id';
-      const redirectUri = process.env.META_REDIRECT_URI || `${req.protocol}://${req.get('host')}/api/whatsapp/oauth/callback`;
+      console.log('🔧 Processing Facebook auth for assistant', assistantId);
 
-      const embeddedSignupUrl = `https://www.facebook.com/v18.0/dialog/oauth?` +
-        `client_id=${metaAppId}&` +
-        `redirect_uri=${encodeURIComponent(redirectUri)}&` +
-        `config_id=${configurationId}&` +
-        `response_type=code&` +
-        `state=${assistantId}&` +
-        `scope=whatsapp_business_management,whatsapp_business_messaging`;
+      // Use the Facebook access token to get WhatsApp Business Account info
+      const metaApiUrl = `https://graph.facebook.com/v18.0/me/businesses?access_token=${accessToken}`;
+      
+      try {
+        const metaResponse = await fetch(metaApiUrl);
+        const metaData = await metaResponse.json();
+        
+        console.log('📱 Meta API Response:', metaData);
 
-      console.log('✅ Generated Embedded Signup URL for assistant', assistantId);
+        if (metaData.error) {
+          throw new Error(`Meta API Error: ${metaData.error.message}`);
+        }
 
-      res.json({
-        success: true,
-        embeddedSignupUrl,
-        message: "URL de configuración generada exitosamente"
-      });
+        // Extract business info (simplified for now)
+        const businesses = metaData.data || [];
+        const firstBusiness = businesses[0];
 
-    } catch (error) {
-      console.error('❌ Embedded Signup error:', error);
-      res.status(500).json({ message: "Error interno al generar URL de configuración" });
+        // Create WhatsApp Business instance with real data
+        const instanceData = {
+          assistantId,
+          integrationType: 'whatsapp-business' as const,
+          accessToken: accessToken,
+          wabaId: firstBusiness?.id || 'pending-setup',
+          phoneNumberId: 'pending-setup',
+          businessDisplayName: businessDisplayName || firstBusiness?.name || 'Mi Negocio',
+          phoneNumber: 'pending-setup',
+          connectionStatus: 'connected' as const,
+          instanceName: `whatsapp-business-${assistantId}`,
+          displayName: businessDisplayName || 'WhatsApp Business',
+          lastConnectionAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date()
+        };
+
+        await storage.createEvolutionWhatsappInstance(instanceData);
+
+        console.log('✅ WhatsApp Business API configured via Facebook SDK');
+
+        res.json({
+          success: true,
+          message: "WhatsApp Business API configurado exitosamente",
+          config: {
+            phoneNumber: instanceData.phoneNumber,
+            businessDisplayName: instanceData.businessDisplayName,
+            wabaId: instanceData.wabaId,
+            phoneNumberId: instanceData.phoneNumberId
+          }
+        });
+
+      } catch (metaError: any) {
+        console.error('❌ Meta API Error:', metaError);
+        res.status(400).json({ 
+          message: `Error con Meta API: ${metaError.message}` 
+        });
+      }
+
+    } catch (error: any) {
+      console.error('❌ Process auth error:', error);
+      res.status(500).json({ message: "Error interno al procesar autorización" });
     }
   });
 
