@@ -180,6 +180,9 @@ export default function ClientWidgetConfig() {
     }
   });
 
+  // Watch form values for preview - declare early
+  const watchedValues = form.watch();
+
   // Efecto para establecer el assistantId cuando se viene desde configuración
   useEffect(() => {
     if (assistantId && !isEditMode) {
@@ -351,8 +354,7 @@ export default function ClientWidgetConfig() {
     retry: false
   });
 
-  // Watch form values for preview
-  const watchedValues = form.watch();
+  
 
   // Save widget mutation
   const saveWidget = useMutation({
