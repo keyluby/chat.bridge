@@ -3029,6 +3029,320 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Facebook Messenger Webhook
+  app.get('/api/webhook/facebook-messenger/:assistantId', (req, res) => {
+    // Webhook verification for Facebook Messenger
+    const VERIFY_TOKEN = 'chatbridge-fb-verify-token';
+    const mode = req.query['hub.mode'];
+    const token = req.query['hub.verify_token'];
+    const challenge = req.query['hub.challenge'];
+
+    if (mode && token) {
+      if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+        console.log('✅ Facebook Messenger webhook verified');
+        res.status(200).send(challenge);
+      } else {
+        res.sendStatus(403);
+      }
+    }
+  });
+
+  app.post('/api/webhook/facebook-messenger/:assistantId', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      console.log('📱 Facebook Messenger webhook received:', JSON.stringify(req.body, null, 2));
+
+      const { entry } = req.body;
+      if (!entry || !entry[0] || !entry[0].messaging) {
+        return res.status(200).json({ success: true });
+      }
+
+      const messaging = entry[0].messaging[0];
+      if (!messaging.message || messaging.message.is_echo) {
+        return res.status(200).json({ success: true });
+      }
+
+      const senderId = messaging.sender.id;
+      const messageText = messaging.message.text || '[Archivo adjunto]';
+      
+      // Get sender profile from Facebook Graph API
+      let userName = senderId;
+      try {
+        const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
+        if (integration && integration.accessToken) {
+          const profileUrl = `https://graph.facebook.com/v18.0/${senderId}?fields=first_name,last_name&access_token=${integration.accessToken}`;
+          const profileResponse = await fetch(profileUrl);
+          const profileData = await profileResponse.json();
+          if (!profileData.error && profileData.first_name) {
+            userName = `${profileData.first_name} ${profileData.last_name || ''}`.trim();
+          }
+        }
+      } catch (error) {
+        console.log('Could not get sender profile:', error);
+      }
+
+      // Get or create conversation using sessionId as unique identifier
+      let conversation = await storage.getConversationBySessionId(assistantId, senderId);
+      
+      if (!conversation) {
+        conversation = await storage.createConversation({
+          assistantId,
+          sessionId: senderId,
+          status: 'active'
+        });
+      }
+
+      // Create user message
+      const userMessage = await storage.createMessage({
+        conversationId: conversation.id,
+        content: messageText,
+        sender: 'user',
+        messageType: 'text',
+        metadata: JSON.stringify({
+          platform: 'facebook_messenger',
+          senderId,
+          timestamp: new Date().toISOString()
+        })
+      });
+
+      // Broadcast message to dashboard
+      broadcastToConversation(conversation.id, {
+        type: 'new_message',
+        message: userMessage,
+        conversation: { ...conversation, userName }
+      });
+
+      // Check if conversation is under human control
+      if (conversation.isHumanTaken) {
+        console.log('📞 Conversation under human control, skipping AI processing');
+        return res.status(200).json({ success: true });
+      }
+
+      // Get assistant for webhook URL
+      const assistant = await storage.getAssistant(assistantId);
+      if (!assistant || !assistant.n8nWebhookUrl) {
+        console.log('❌ No assistant or webhook URL found');
+        return res.status(200).json({ success: true });
+      }
+
+      // Send to N8N webhook for AI processing
+      try {
+        const webhookResponse = await fetch(assistant.n8nWebhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: messageText,
+            user: userName,
+            conversationId: conversation.id,
+            platform: 'facebook_messenger',
+            senderId: senderId
+          })
+        });
+
+        if (webhookResponse.ok) {
+          const aiResponse = await webhookResponse.text();
+          
+          // Create AI response message
+          const aiMessage = await storage.createMessage({
+            conversationId: conversation.id,
+            content: aiResponse,
+            sender: 'assistant',
+            messageType: 'text'
+          });
+
+          // Send response back to Facebook Messenger
+          const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
+          if (integration && integration.accessToken) {
+            const config = integration.configuration as any;
+            const sendUrl = `https://graph.facebook.com/v18.0/me/messages?access_token=${integration.accessToken}`;
+            
+            await fetch(sendUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                recipient: { id: senderId },
+                message: { text: aiResponse }
+              })
+            });
+
+            console.log('✅ AI response sent to Facebook Messenger');
+          }
+
+          // Broadcast AI response to dashboard
+          broadcastToConversation(conversation.id, {
+            type: 'new_message',
+            message: aiMessage,
+            conversation: conversation
+          });
+        }
+      } catch (error) {
+        console.error('❌ Error processing with AI:', error);
+      }
+
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error('❌ Facebook Messenger webhook error:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // Instagram Direct Webhook
+  app.get('/api/webhook/instagram-direct/:assistantId', (req, res) => {
+    // Webhook verification for Instagram Direct
+    const VERIFY_TOKEN = 'chatbridge-ig-verify-token';
+    const mode = req.query['hub.mode'];
+    const token = req.query['hub.verify_token'];
+    const challenge = req.query['hub.challenge'];
+
+    if (mode && token) {
+      if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+        console.log('✅ Instagram Direct webhook verified');
+        res.status(200).send(challenge);
+      } else {
+        res.sendStatus(403);
+      }
+    }
+  });
+
+  app.post('/api/webhook/instagram-direct/:assistantId', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      console.log('📱 Instagram Direct webhook received:', JSON.stringify(req.body, null, 2));
+
+      const { entry } = req.body;
+      if (!entry || !entry[0] || !entry[0].messaging) {
+        return res.status(200).json({ success: true });
+      }
+
+      const messaging = entry[0].messaging[0];
+      if (!messaging.message) {
+        return res.status(200).json({ success: true });
+      }
+
+      const senderId = messaging.sender.id;
+      const messageText = messaging.message.text || '[Archivo adjunto]';
+      
+      // Get sender profile from Instagram Graph API
+      let userName = senderId;
+      try {
+        const integration = await storage.getSocialMediaIntegration('instagram_direct', assistantId);
+        if (integration && integration.accessToken) {
+          const profileUrl = `https://graph.facebook.com/v18.0/${senderId}?fields=name&access_token=${integration.accessToken}`;
+          const profileResponse = await fetch(profileUrl);
+          const profileData = await profileResponse.json();
+          if (!profileData.error && profileData.name) {
+            userName = profileData.name;
+          }
+        }
+      } catch (error) {
+        console.log('Could not get sender profile:', error);
+      }
+
+      // Get or create conversation using sessionId as unique identifier
+      let conversation = await storage.getConversationBySessionId(assistantId, senderId);
+      
+      if (!conversation) {
+        conversation = await storage.createConversation({
+          assistantId,
+          sessionId: senderId,
+          status: 'active'
+        });
+      }
+
+      // Create user message
+      const userMessage = await storage.createMessage({
+        conversationId: conversation.id,
+        content: messageText,
+        sender: 'user',
+        messageType: 'text',
+        metadata: JSON.stringify({
+          platform: 'instagram_direct',
+          senderId,
+          timestamp: new Date().toISOString()
+        })
+      });
+
+      // Broadcast message to dashboard
+      broadcastToConversation(conversation.id, {
+        type: 'new_message',
+        message: userMessage,
+        conversation: { ...conversation, userName }
+      });
+
+      // Check if conversation is under human control
+      if (conversation.isHumanTaken) {
+        console.log('📞 Conversation under human control, skipping AI processing');
+        return res.status(200).json({ success: true });
+      }
+
+      // Get assistant for webhook URL
+      const assistant = await storage.getAssistant(assistantId);
+      if (!assistant || !assistant.n8nWebhookUrl) {
+        console.log('❌ No assistant or webhook URL found');
+        return res.status(200).json({ success: true });
+      }
+
+      // Send to N8N webhook for AI processing
+      try {
+        const webhookResponse = await fetch(assistant.n8nWebhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: messageText,
+            user: userName,
+            conversationId: conversation.id,
+            platform: 'instagram_direct',
+            senderId: senderId
+          })
+        });
+
+        if (webhookResponse.ok) {
+          const aiResponse = await webhookResponse.text();
+          
+          // Create AI response message
+          const aiMessage = await storage.createMessage({
+            conversationId: conversation.id,
+            content: aiResponse,
+            sender: 'assistant',
+            messageType: 'text'
+          });
+
+          // Send response back to Instagram Direct
+          const integration = await storage.getSocialMediaIntegration('instagram_direct', assistantId);
+          if (integration && integration.accessToken) {
+            const config = integration.configuration as any;
+            const sendUrl = `https://graph.facebook.com/v18.0/me/messages?access_token=${integration.accessToken}`;
+            
+            await fetch(sendUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                recipient: { id: senderId },
+                message: { text: aiResponse }
+              })
+            });
+
+            console.log('✅ AI response sent to Instagram Direct');
+          }
+
+          // Broadcast AI response to dashboard
+          broadcastToConversation(conversation.id, {
+            type: 'new_message',
+            message: aiMessage,
+            conversation: conversation
+          });
+        }
+      } catch (error) {
+        console.error('❌ Error processing with AI:', error);
+      }
+
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error('❌ Instagram Direct webhook error:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
   // Handle WhatsApp Embedded Signup completion
   app.post("/api/whatsapp/embedded-signup", async (req, res) => {
     try {
@@ -3067,4 +3381,99 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   return httpServer;
+}
+
+function generateEmbedCode(assistantId: number, config: any): string {
+  const embedId = crypto.randomUUID();
+  const baseUrl = process.env.NODE_ENV === 'production' 
+    ? 'https://your-domain.com' 
+    : 'http://localhost:5000';
+
+  return `<script>
+(function() {
+  var chatbridge = {
+    assistantId: ${assistantId},
+    config: ${JSON.stringify(config)},
+    embedId: '${embedId}',
+    baseUrl: '${baseUrl}'
+  };
+
+  var script = document.createElement('script');
+  script.src = chatbridge.baseUrl + '/api/widget/' + chatbridge.assistantId + '/embed';
+  script.async = true;
+  document.head.appendChild(script);
+})();
+</script>`;
+}
+
+function generateWidgetHtml(assistantId: number, config: any): string {
+  const themeColors = {
+    blue: '#1976D2',
+    green: '#00C853',
+    orange: '#FF5722',
+    purple: '#9C27B0'
+  };
+
+  const theme = config.theme || 'blue';
+  const primaryColor = themeColors[theme as keyof typeof themeColors] || themeColors.blue;
+
+  return `
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatBridge Widget</title>
+    <style>
+        body { margin: 0; font-family: Arial, sans-serif; }
+        .chat-widget { 
+            position: fixed; 
+            bottom: 20px; 
+            right: 20px; 
+            width: 350px; 
+            height: 500px; 
+            background: white; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 24px rgba(0,0,0,0.15); 
+            z-index: 9999;
+        }
+        .chat-header { 
+            background: ${primaryColor}; 
+            color: white; 
+            padding: 16px; 
+            border-radius: 12px 12px 0 0; 
+            font-weight: bold;
+        }
+        .chat-messages { 
+            height: 380px; 
+            padding: 16px; 
+            overflow-y: auto; 
+        }
+        .chat-input { 
+            padding: 16px; 
+            border-top: 1px solid #eee; 
+        }
+        .chat-input input { 
+            width: 100%; 
+            padding: 8px; 
+            border: 1px solid #ddd; 
+            border-radius: 20px; 
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-widget">
+        <div class="chat-header">${config.welcomeMessage || 'Chatea con nosotros'}</div>
+        <div class="chat-messages" id="messages"></div>
+        <div class="chat-input">
+            <input type="text" placeholder="Escribe un mensaje..." id="messageInput">
+        </div>
+    </div>
+    <script>
+        // Widget JavaScript functionality would go here
+        console.log('ChatBridge Widget loaded for assistant ${assistantId}');
+    </script>
+</body>
+</html>`;
 }
