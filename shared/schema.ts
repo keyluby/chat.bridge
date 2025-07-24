@@ -111,16 +111,24 @@ export const messages = pgTable("messages", {
 export const evolutionWhatsappInstances = pgTable("evolution_whatsapp_instances", {
   id: serial("id").primaryKey(),
   assistantId: integer("assistant_id").references(() => assistants.id).notNull(),
-  instanceName: varchar("instance_name", { length: 255 }).notNull(),
+  // Evolution API fields (legacy support)
+  instanceName: varchar("instance_name", { length: 255 }),
   instanceId: varchar("instance_id", { length: 255 }),
-  apiKey: text("api_key").notNull(),
-  evolutionApiUrl: text("evolution_api_url").notNull(),
+  apiKey: text("api_key"),
+  evolutionApiUrl: text("evolution_api_url"),
+  // WhatsApp Business API fields (Coexistence)
+  accessToken: text("access_token"),
+  wabaId: varchar("waba_id", { length: 255 }),
+  phoneNumberId: varchar("phone_number_id", { length: 255 }),
+  businessDisplayName: varchar("business_display_name", { length: 255 }),
+  // Common fields
   phoneNumber: varchar("phone_number", { length: 50 }),
   displayName: varchar("display_name", { length: 255 }),
   qrCode: text("qr_code"),
   connectionStatus: varchar("connection_status", { length: 50 }).default("disconnected").notNull(),
   webhookUrl: text("webhook_url"),
   webhookToken: varchar("webhook_token", { length: 255 }),
+  integrationType: varchar("integration_type", { length: 50 }).default("evolution-api").notNull(), // 'evolution-api' or 'whatsapp-business'
   isActive: boolean("is_active").default(true).notNull(),
   lastConnectionAt: timestamp("last_connection_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

@@ -1871,7 +1871,286 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Evolution API WhatsApp Integration Routes
+  // WhatsApp Business API Coexistence Routes
+  app.post('/api/assistants/:id/whatsapp/coexistence/setup', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.id);
+      const { accessToken, wabaId, phoneNumberId, businessDisplayName, phoneNumber } = req.body;
+
+      if (!accessToken || !wabaId || !phoneNumberId) {
+        return res.status(400).json({
+          message: "Access Token, WABA ID y Phone Number ID son requeridos"
+        });
+      }
+
+      // Test WhatsApp Business API credentials
+      const testResponse = await fetch(`https://graph.facebook.com/v18.0/${phoneNumberId}`, {
+        headers: { 'Authorization': `Bearer ${accessToken}` }
+      });
+
+      if (!testResponse.ok) {
+        return res.status(400).json({
+          message: "Credenciales de WhatsApp Business API inválidas"
+        });
+      }
+
+      const phoneData = await testResponse.json();
+      const existingInstance = await storage.getEvolutionWhatsappInstance(assistantId);
+      
+      if (existingInstance) {
+        await storage.updateEvolutionWhatsappInstance(existingInstance.id, {
+          accessToken,
+          wabaId,
+          phoneNumberId,
+          businessDisplayName: businessDisplayName || phoneData.display_phone_number,
+          phoneNumber: phoneNumber || phoneData.display_phone_number,
+          connectionStatus: 'connected',
+          integrationType: 'whatsapp-business',
+          lastConnectionAt: new Date()
+        });
+      } else {
+        await storage.createEvolutionWhatsappInstance({
+          assistantId,
+          accessToken,
+          wabaId,
+          phoneNumberId,
+          businessDisplayName: businessDisplayName || phoneData.display_phone_number,
+          phoneNumber: phoneNumber || phoneData.display_phone_number,
+          connectionStatus: 'connected',
+          integrationType: 'whatsapp-business',
+          isActive: true,
+          lastConnectionAt: new Date()
+        });
+      }
+
+      // Configure webhook
+      try {
+        await fetch(`https://graph.facebook.com/v18.0/${wabaId}/subscribed_apps`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            subscribed_fields: ['messages', 'message_echoes', 'message_reads', 'message_deliveries']
+          })
+        });
+      } catch (error) {
+        console.warn('⚠️ Webhook setup will be configured manually');
+      }
+
+      res.json({
+        message: "WhatsApp Business API configurado exitosamente",
+        phoneNumber: phoneData.display_phone_number,
+        status: 'connected'
+      });
+
+    } catch (error) {
+      console.error('❌ WhatsApp Business API setup error:', error);
+      res.status(500).json({
+        message: "Error interno al configurar WhatsApp Business API"
+      });
+    }
+  });
+
+  app.get('/api/assistants/:id/whatsapp/coexistence/status', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.id);
+      const instance = await storage.getEvolutionWhatsappInstance(assistantId);
+
+      if (!instance || instance.integrationType !== 'whatsapp-business') {
+        return res.json({ connected: false });
+      }
+
+      res.json({
+        connected: instance.connectionStatus === 'connected',
+        config: {
+          wabaId: instance.wabaId,
+          phoneNumberId: instance.phoneNumberId,
+          phoneNumber: instance.phoneNumber,
+          businessDisplayName: instance.businessDisplayName
+        }
+      });
+
+    } catch (error) {
+      console.error('❌ Status check error:', error);
+      res.status(500).json({ message: "Error al verificar estado" });
+    }
+  });
+
+  // WhatsApp Business API webhook endpoint
+  app.post('/api/webhook/whatsapp-business/:assistantId', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      console.log('📱 WhatsApp Business webhook:', JSON.stringify(req.body, null, 2));
+
+      const { entry } = req.body;
+      if (!entry || !entry[0] || !entry[0].changes || !entry[0].changes[0]) {
+        return res.status(200).json({ success: true });
+      }
+
+      const webhook_data = entry[0].changes[0].value;
+      
+      if (webhook_data.messages && webhook_data.messages.length > 0) {
+        const message = webhook_data.messages[0];
+        const contact = webhook_data.contacts ? webhook_data.contacts[0] : null;
+        
+        const fromNumber = message.from;
+        const userName = contact?.profile?.name || fromNumber;
+        
+        let messageContent = '';
+        let messageType = 'text';
+        
+        if (message.type === 'text') {
+          messageContent = message.text.body;
+        } else if (message.type === 'image') {
+          messageContent = `[Imagen] ${message.image.caption || ''}`;
+          messageType = 'image';
+        } else if (message.type === 'document') {
+          messageContent = `[Documento] ${message.document.filename || 'archivo'}`;
+          messageType = 'document';
+        } else if (message.type === 'audio') {
+          messageContent = '[Mensaje de voz]';
+          messageType = 'audio';
+        }
+
+        let conversation = await storage.getConversationByUserAndAssistant(fromNumber, assistantId);
+        
+        if (!conversation) {
+          conversation = await storage.createConversation({
+            assistantId,
+            userIdentifier: fromNumber,
+            userName,
+            platform: 'whatsapp-business',
+            status: 'active',
+            lastMessageAt: new Date()
+          });
+        }
+
+        const userMessage = await storage.createMessage({
+          conversationId: conversation.id,
+          content: messageContent,
+          sender: 'user',
+          messageType,
+          metadata: JSON.stringify({
+            whatsapp_message_id: message.id,
+            from: fromNumber,
+            timestamp: message.timestamp
+          })
+        });
+
+        broadcastToConversation(conversation.id, {
+          type: 'message',
+          message: userMessage,
+          conversation: { ...conversation, userName, platform: 'whatsapp-business' }
+        });
+
+        if (conversation.humanControlActive) {
+          console.log('🤖 Conversation under human control, skipping AI');
+          return res.status(200).json({ success: true });
+        }
+
+        const assistant = await storage.getAssistantById(assistantId);
+        if (assistant && assistant.n8nWebhookUrl) {
+          try {
+            await fetch(assistant.n8nWebhookUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                message: messageContent,
+                from: fromNumber,
+                userName,
+                conversationId: conversation.id,
+                platform: 'whatsapp-business'
+              })
+            });
+          } catch (error) {
+            console.error('❌ Error sending to assistant webhook:', error);
+          }
+        }
+      }
+
+      res.status(200).json({ success: true });
+
+    } catch (error) {
+      console.error('❌ WhatsApp Business webhook error:', error);
+      res.status(500).json({ error: 'Webhook processing failed' });
+    }
+  });
+
+  // Webhook verification for WhatsApp Business API
+  app.get('/api/webhook/whatsapp-business/:assistantId', (req, res) => {
+    const mode = req.query['hub.mode'];
+    const token = req.query['hub.verify_token'];
+    const challenge = req.query['hub.challenge'];
+
+    const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || 'chatbridge-verify-token';
+
+    if (mode && token) {
+      if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+        console.log('✅ WhatsApp Business webhook verified');
+        res.status(200).send(challenge);
+      } else {
+        res.sendStatus(403);
+      }
+    } else {
+      res.sendStatus(400);
+    }
+  });
+
+  // Send message via WhatsApp Business API
+  app.post('/api/assistants/:assistantId/whatsapp/business/send', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const { to, message } = req.body;
+
+      if (!to || !message) {
+        return res.status(400).json({ message: "Destinatario y mensaje son requeridos" });
+      }
+
+      const instance = await storage.getEvolutionWhatsappInstance(assistantId);
+      
+      if (!instance || instance.integrationType !== 'whatsapp-business' || !instance.accessToken) {
+        return res.status(404).json({ message: "WhatsApp Business API no configurado" });
+      }
+
+      const messageData = {
+        messaging_product: "whatsapp",
+        to: to,
+        text: { body: message }
+      };
+
+      const response = await fetch(`https://graph.facebook.com/v18.0/${instance.phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${instance.accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(messageData)
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        console.error('❌ WhatsApp send error:', error);
+        return res.status(400).json({ message: "Error al enviar mensaje via WhatsApp Business API" });
+      }
+
+      const result = await response.json();
+      console.log('✅ WhatsApp message sent:', result);
+
+      res.json({
+        success: true,
+        messageId: result.messages[0].id,
+        message: "Mensaje enviado exitosamente"
+      });
+
+    } catch (error) {
+      console.error('❌ WhatsApp send message error:', error);
+      res.status(500).json({ message: "Error interno al enviar mensaje" });
+    }
+  });
+
+  // Evolution API WhatsApp Integration Routes (Legacy)
   
   // Get Evolution WhatsApp Instance for assistant
   app.get("/api/assistants/:assistantId/whatsapp", async (req, res) => {

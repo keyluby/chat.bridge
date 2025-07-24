@@ -279,12 +279,19 @@ export class DatabaseStorage implements IStorage {
         instanceId: data.instanceId,
         apiKey: data.apiKey,
         evolutionApiUrl: data.evolutionApiUrl,
+        // WhatsApp Business API fields
+        accessToken: data.accessToken,
+        wabaId: data.wabaId,
+        phoneNumberId: data.phoneNumberId,
+        businessDisplayName: data.businessDisplayName,
+        // Common fields
         phoneNumber: data.phoneNumber || '',
         displayName: data.displayName,
         qrCode: data.qrCode,
         connectionStatus: data.connectionStatus || 'disconnected',
         webhookUrl: data.webhookUrl,
         webhookToken: data.webhookToken || '',
+        integrationType: data.integrationType || 'evolution-api',
         lastConnectionAt: data.lastConnectionAt
       })
       .returning();
@@ -308,12 +315,19 @@ export class DatabaseStorage implements IStorage {
       instanceId: instance.instanceId,
       evolutionApiUrl: instance.evolutionApiUrl,
       apiKey: instance.apiKey,
+      // WhatsApp Business API fields
+      accessToken: instance.accessToken,
+      wabaId: instance.wabaId,
+      phoneNumberId: instance.phoneNumberId,
+      businessDisplayName: instance.businessDisplayName,
+      // Common fields
       phoneNumber: instance.phoneNumber,
       displayName: instance.displayName,
       qrCode: instance.qrCode,
       connectionStatus: instance.connectionStatus,
       webhookUrl: instance.webhookUrl,
       webhookToken: instance.webhookToken,
+      integrationType: instance.integrationType,
       isActive: instance.isActive,
       lastConnectionAt: instance.lastConnectionAt,
       createdAt: instance.createdAt
