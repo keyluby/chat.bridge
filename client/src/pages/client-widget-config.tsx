@@ -150,6 +150,7 @@ export default function ClientWidgetConfig() {
   const [activeTab, setActiveTab] = useState("general");
   const [copiedCode, setCopiedCode] = useState(false);
   const [uploadingImage, setUploadingImage] = useState<string | null>(null);
+  const [widgetExpanded, setWidgetExpanded] = useState(true);
 
   const form = useForm<WidgetConfigData>({
     resolver: zodResolver(widgetConfigSchema),
@@ -344,10 +345,6 @@ export default function ClientWidgetConfig() {
 
   // Watch form values for preview
   const watchedValues = form.watch();
-  
-
-  // Ref para mantener el estado del widget persistente
-  const [widgetExpanded, setWidgetExpanded] = useState(true);
 
   // Save widget mutation
   const saveWidget = useMutation({
@@ -2026,8 +2023,24 @@ export default function ClientWidgetConfig() {
           {/* Preview Panel */}
           <div className="self-start">
             <Card>
-              <CardContent className="p-1">
-                <WidgetPreview />
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Eye className="h-5 w-5" />
+                  Vista Previa del Widget
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-2">
+                {selectedAssistant ? (
+                  <WidgetPreview />
+                ) : (
+                  <div className="relative bg-gray-100 rounded-lg p-8 min-h-[500px] flex items-center justify-center">
+                    <div className="text-center text-gray-500">
+                      <Bot className="w-12 h-12 mx-auto mb-3 text-gray-400" />
+                      <p className="text-sm">Configurando widget para asistente</p>
+                      <p className="text-xs text-gray-400 mt-1">La vista previa aparecerá aquí</p>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
             </div>
