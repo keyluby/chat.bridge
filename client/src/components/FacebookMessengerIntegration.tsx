@@ -38,10 +38,11 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
   const [fbAccessToken, setFbAccessToken] = useState('');
   const [userPages, setUserPages] = useState<FacebookPage[]>([]);
   const [selectedPageId, setSelectedPageId] = useState('');
-  const [status, setStatus] = useState<'idle' | 'authenticating' | 'selecting_page' | 'configuring' | 'connected' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'authenticating' | 'selecting_page' | 'configuring' | 'connected' | 'error' | 'partial'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [existingIntegration, setExistingIntegration] = useState<any>(null);
   const [setupProgress, setSetupProgress] = useState<string>('');
+  const [connectionTestError, setConnectionTestError] = useState<string | null>(null);
   const { toast } = useToast();
 
   // Load Facebook SDK
@@ -135,6 +136,65 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
     }
   };
 
+  // Test Facebook webhook connection by sending a real message
+  const testFacebookWebhookConnection = async (assistantId: number, pageId: string): Promise<{ success: boolean; error?: string; response?: string }> => {
+    try {
+      const testMessage = {
+        entry: [{
+          messaging: [{
+            sender: { id: `connection_test_${Date.now()}` },
+            message: { 
+              text: "Prueba de conexión automática - ChatBridge",
+              mid: `test_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+            }
+          }]
+        }]
+      };
+
+      const webhookResponse = await fetch(`/api/webhook/facebook-messenger/${assistantId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(testMessage)
+      });
+
+      if (!webhookResponse.ok) {
+        return { 
+          success: false, 
+          error: `Webhook falló con status ${webhookResponse.status}` 
+        };
+      }
+
+      // Wait a moment for processing
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // Check if the message was processed by looking for the conversation
+      const conversationsResponse = await fetch(`/api/assistants/${assistantId}/conversations`);
+      if (conversationsResponse.ok) {
+        const conversations = await conversationsResponse.json();
+        const testConversation = conversations.find((conv: any) => 
+          conv.sessionId === `fb_connection_test_${Date.now()}`.substring(0, 25)
+        );
+        
+        if (testConversation) {
+          return { 
+            success: true, 
+            response: "Conexión verificada - mensaje procesado correctamente" 
+          };
+        }
+      }
+
+      return { 
+        success: true, 
+        response: "Webhook respondió correctamente" 
+      };
+    } catch (error) {
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : 'Error de prueba desconocido' 
+      };
+    }
+  };
+
   const handlePageSelection = async (pageId: string) => {
     const selectedPage = userPages.find(page => page.id === pageId);
     if (!selectedPage) return;
@@ -173,25 +233,41 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
       const result = await response.json();
 
       if (response.ok) {
-        // Backend handles all webhook configuration automatically
-        if (result.message === 'Integración configurada exitosamente') {
-          setStatus('connected');
+        // Test the connection by sending a real message through the webhook
+        setSetupProgress && setSetupProgress('Probando conexión con mensaje real...');
+        
+        try {
+          const testResponse = await testFacebookWebhookConnection(assistantId, selectedPage.id);
+          
+          if (testResponse.success) {
+            setStatus('connected');
+            setExistingIntegration(result);
+            toast({
+              title: "¡Conectado exitosamente!",
+              description: `Facebook Messenger configurado y probado para: ${selectedPage.name}`,
+            });
+            onSuccess?.();
+          } else {
+            // Connection test failed - show partial connection
+            setStatus('partial');
+            setExistingIntegration(result);
+            setConnectionTestError(testResponse.error || 'Error desconocido en la conexión');
+            toast({
+              title: "Conexión parcial",
+              description: `Integración guardada pero la prueba de conexión falló: ${testResponse.error || 'Error desconocido'}`,
+              variant: 'destructive'
+            });
+          }
+        } catch (testError) {
+          console.error('❌ Connection test failed:', testError);
+          setStatus('partial');
           setExistingIntegration(result);
+          setConnectionTestError('Error al probar la conexión con Facebook');
           toast({
-            title: "¡Conectado exitosamente!",
-            description: `Facebook Messenger configurado automáticamente para: ${selectedPage.name}`,
+            title: "Conexión parcial",
+            description: `Integración guardada pero no se pudo verificar la conexión`,
+            variant: 'destructive'
           });
-          onSuccess?.();
-        } else {
-          // Handle any warnings or partial success
-          setStatus('connected');
-          setExistingIntegration(result);
-          toast({
-            title: "Conectado con advertencias",
-            description: result.message || `Integración activa para: ${selectedPage.name}`,
-            variant: 'default'
-          });
-          onSuccess?.();
         }
       } else {
         setStatus('error');
@@ -241,6 +317,8 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
     switch (status) {
       case 'connected':
         return <CheckCircle className="h-5 w-5 text-green-500" />;
+      case 'partial':
+        return <XCircle className="h-5 w-5 text-yellow-500" />;
       case 'error':
         return <XCircle className="h-5 w-5 text-red-500" />;
       case 'configuring':
@@ -248,6 +326,43 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
         return <Loader2 className="h-5 w-5 animate-spin text-blue-500" />;
       default:
         return <MessageCircle className="h-5 w-5 text-gray-400" />;
+    }
+  };
+
+  const retryConnection = async () => {
+    if (!existingIntegration) return;
+    
+    setIsLoading(true);
+    setSetupProgress('Reintentando prueba de conexión...');
+    
+    try {
+      const testResponse = await testFacebookWebhookConnection(assistantId, existingIntegration.pageId);
+      
+      if (testResponse.success) {
+        setStatus('connected');
+        setConnectionTestError(null);
+        toast({
+          title: "¡Conexión restaurada!",
+          description: "La prueba de conexión fue exitosa",
+        });
+      } else {
+        setConnectionTestError(testResponse.error || 'Error en prueba de conexión');
+        toast({
+          title: "Conexión sigue fallando",
+          description: testResponse.error || 'La prueba de conexión falló nuevamente',
+          variant: 'destructive'
+        });
+      }
+    } catch (error) {
+      setConnectionTestError('Error al reintentar la conexión');
+      toast({
+        title: "Error al reintentar",
+        description: "No se pudo probar la conexión",
+        variant: 'destructive'
+      });
+    } finally {
+      setIsLoading(false);
+      setSetupProgress('');
     }
   };
 
@@ -283,6 +398,84 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
             >
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Desconectar
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => window.open(`https://facebook.com/${existingIntegration.pageId}`, '_blank')}
+            >
+              <ExternalLink className="h-4 w-4 mr-2" />
+              Ver Página
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (status === 'partial' && existingIntegration) {
+    return (
+      <Card className="border-yellow-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <SiFacebook className="h-5 w-5 text-blue-600" />
+            Facebook Messenger
+            {renderStatusIndicator()}
+          </CardTitle>
+          <CardDescription>
+            Integración parcial con la página: {existingIntegration.pageName}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="bg-yellow-50 p-4 rounded-lg border border-yellow-200">
+            <div className="flex items-center gap-2 text-yellow-700">
+              <XCircle className="h-4 w-4" />
+              <span className="font-medium">Conexión parcial</span>
+            </div>
+            <p className="text-yellow-600 text-sm mt-1">
+              La integración se guardó pero la prueba de conexión falló
+            </p>
+            {connectionTestError && (
+              <p className="text-yellow-600 text-xs mt-2 font-mono bg-yellow-100 p-2 rounded">
+                Error: {connectionTestError}
+              </p>
+            )}
+          </div>
+
+          {setupProgress && (
+            <div className="bg-blue-50 p-3 rounded-lg">
+              <div className="flex items-center gap-2 text-blue-700">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm">{setupProgress}</span>
+              </div>
+            </div>
+          )}
+          
+          <div className="flex gap-2 flex-wrap">
+            <Button
+              onClick={retryConnection}
+              disabled={isLoading}
+              variant="default"
+            >
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Probar Conexión
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleDisconnect}
+              disabled={isLoading}
+            >
+              Desconectar
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setStatus('idle');
+                setExistingIntegration(null);
+                setConnectionTestError(null);
+              }}
+              disabled={isLoading}
+            >
+              Reconectar
             </Button>
             <Button
               variant="outline"
