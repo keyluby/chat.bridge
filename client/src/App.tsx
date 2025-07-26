@@ -19,6 +19,8 @@ import ClientConversations from "@/pages/client-conversations";
 import ClientAssistants from "@/pages/client-assistants";
 import ClientWidgetConfig from "@/pages/client-widget-config";
 import TestFacebookIntegration from "@/pages/test-facebook-integration";
+import FacebookMetaConfig from "@/pages/facebook-meta-config";
+import FacebookDiagnostics from "@/pages/facebook-diagnostics";
 import { queryClient } from "@/lib/queryClient";
 
 export default function App() {
@@ -54,6 +56,8 @@ export default function App() {
           <Route path="/client/:clientId/widget/:id/configure" component={ClientWidgetConfig} />
           <Route path="/widget-demo/:assistantId" component={WidgetDemo} />
           <Route path="/test-facebook" component={TestFacebookIntegration} />
+          <Route path="/facebook-meta-config" component={FacebookMetaConfig} />
+          <Route path="/facebook-diagnostics" component={FacebookDiagnostics} />
           <Route component={NotFound} />
         </Switch>
         <Toaster />

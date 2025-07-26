@@ -27,6 +27,9 @@ Preferred communication style: Simple, everyday language.
 - **Connection Testing System**: Added real-time connection testing that sends actual messages through webhook to verify functionality before showing success
 - **Partial Connection Handling**: Implemented UI for handling partial connections with retry options and clear error messaging for troubleshooting
 - **Smart Connection Validation**: System now validates webhook functionality with test messages instead of just saving configuration
+- **Facebook Messenger Issue Diagnosis**: Identified core problem - webhook receives messages correctly but cannot send responses due to Meta app permissions requiring App Review for production messaging capabilities
+- **Diagnostic Tools**: Created comprehensive diagnostic and configuration guide pages to troubleshoot Facebook integration issues
+- **Production Limitation**: Current Facebook integration works for receiving but requires Meta App Review approval for bidirectional messaging
 
 ### Chatwoot Integration Analysis (July 24, 2025)
 - **Platform Evaluation**: Comprehensive analysis of Chatwoot open-source omnichannel platform for social media integration
