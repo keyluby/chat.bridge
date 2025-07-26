@@ -3075,26 +3075,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Facebook Messenger Webhook
-  app.get('/api/webhook/facebook-messenger/:assistantId', (req, res) => {
-    // Webhook verification for Facebook Messenger
-    const VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'chatbridge-fb-verify-token';
-    const mode = req.query['hub.mode'];
-    const token = req.query['hub.verify_token'];
-    const challenge = req.query['hub.challenge'];
+  app.get('/api/webhook/facebook-messenger/:assistantId', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const mode = req.query['hub.mode'];
+      const token = req.query['hub.verify_token'];
+      const challenge = req.query['hub.challenge'];
 
-    console.log('📱 Facebook Messenger webhook verification:', { mode, token, challenge });
+      console.log('📱 Facebook Messenger webhook verification:', { assistantId, mode, token, challenge });
 
-    if (mode && token) {
-      if (mode === 'subscribe' && token === VERIFY_TOKEN) {
-        console.log('✅ Facebook Messenger webhook verified');
-        res.status(200).send(challenge);
+      if (mode && token) {
+        // Get the integration to check the verify token
+        const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
+        
+        if (!integration) {
+          console.log('❌ No Facebook integration found for assistant:', assistantId);
+          return res.sendStatus(404);
+        }
+
+        const config = integration.configuration as any;
+        const expectedToken = config?.verifyToken;
+
+        if (mode === 'subscribe' && token === expectedToken) {
+          console.log('✅ Facebook Messenger webhook verified for assistant:', assistantId);
+          res.status(200).send(challenge);
+        } else {
+          console.log('❌ Facebook webhook verification failed - token mismatch for assistant:', assistantId);
+          res.sendStatus(403);
+        }
       } else {
-        console.log('❌ Facebook webhook verification failed - token mismatch');
-        res.sendStatus(403);
+        console.log('❌ Facebook webhook verification failed - missing parameters');
+        res.sendStatus(400);
       }
-    } else {
-      console.log('❌ Facebook webhook verification failed - missing parameters');
-      res.sendStatus(400);
+    } catch (error) {
+      console.error('❌ Facebook webhook verification error:', error);
+      res.sendStatus(500);
     }
   });
 
