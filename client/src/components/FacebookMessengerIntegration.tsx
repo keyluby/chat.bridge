@@ -173,54 +173,23 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
       const result = await response.json();
 
       if (response.ok) {
-        // Step 2: Automatically configure Facebook webhook
-        setSetupProgress && setSetupProgress('Configurando webhook automáticamente en Facebook...');
-        
-        try {
-          const webhookConfigUrl = `https://graph.facebook.com/v18.0/${selectedPage.id}/subscriptions`;
-          const webhookResponse = await fetch(webhookConfigUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              object: 'page',
-              callback_url: webhookUrl,
-              verify_token: verifyToken,
-              fields: 'messages,messaging_postbacks,messaging_optins,message_deliveries,message_reads',
-              access_token: selectedPage.access_token
-            })
-          });
-
-          if (webhookResponse.ok) {
-            console.log('✅ Facebook webhook configured automatically');
-            setStatus('connected');
-            setExistingIntegration(result);
-            toast({
-              title: "¡Conectado automáticamente!",
-              description: `Facebook Messenger configurado completamente para: ${selectedPage.name}`,
-            });
-            onSuccess?.();
-          } else {
-            const webhookError = await webhookResponse.json();
-            console.error('❌ Facebook webhook configuration failed:', webhookError);
-            
-            // Still show as connected since integration is saved, but warn user
-            setStatus('connected');
-            setExistingIntegration(result);
-            toast({
-              title: "Conexión parcial",
-              description: `Integración guardada, pero se requiere configuración manual del webhook en Facebook`,
-              variant: 'destructive'
-            });
-            onSuccess?.();
-          }
-        } catch (webhookError) {
-          console.error('❌ Webhook configuration error:', webhookError);
+        // Backend handles all webhook configuration automatically
+        if (result.message === 'Integración configurada exitosamente') {
           setStatus('connected');
           setExistingIntegration(result);
           toast({
-            title: "Conexión parcial",
-            description: `Integración guardada. Configurar webhook manualmente en Facebook Developer`,
-            variant: 'destructive'
+            title: "¡Conectado exitosamente!",
+            description: `Facebook Messenger configurado automáticamente para: ${selectedPage.name}`,
+          });
+          onSuccess?.();
+        } else {
+          // Handle any warnings or partial success
+          setStatus('connected');
+          setExistingIntegration(result);
+          toast({
+            title: "Conectado con advertencias",
+            description: result.message || `Integración activa para: ${selectedPage.name}`,
+            variant: 'default'
           });
           onSuccess?.();
         }

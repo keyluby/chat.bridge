@@ -308,7 +308,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           pageId,
           pageName,
           webhookUrl,
-          verifyToken: 'chatbridge-fb-verify-token',
+          verifyToken: configuration?.verifyToken || `verify_${assistantId}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
           configuredAt: new Date().toISOString()
         },
         isActive: true,
@@ -3289,25 +3289,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 messageType: 'text'
               });
 
-              // Send response back to Facebook Messenger
-              const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
-              if (integration && integration.accessToken) {
-                const sendUrl = `https://graph.facebook.com/v18.0/me/messages?access_token=${integration.accessToken}`;
-                
-                const fbResponse = await fetch(sendUrl, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    recipient: { id: senderId },
-                    message: { text: aiResponse }
-                  })
-                });
+              // Send response back to Facebook Messenger (skip for test messages)
+              if (!senderId.startsWith('test_user_')) {
+                const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
+                if (integration && integration.accessToken) {
+                  const sendUrl = `https://graph.facebook.com/v18.0/me/messages?access_token=${integration.accessToken}`;
+                  
+                  const fbResponse = await fetch(sendUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      recipient: { id: senderId },
+                      message: { text: aiResponse }
+                    })
+                  });
 
-                if (fbResponse.ok) {
-                  console.log('✅ AI response sent to Facebook Messenger');
-                } else {
-                  console.log('❌ Failed to send response to Facebook:', await fbResponse.text());
+                  if (fbResponse.ok) {
+                    console.log('✅ AI response sent to Facebook Messenger');
+                  } else {
+                    console.log('❌ Failed to send response to Facebook:', await fbResponse.text());
+                  }
                 }
+              } else {
+                console.log('⚠️ Skipping Facebook response for test user:', senderId);
               }
 
               // Broadcast AI response to dashboard
