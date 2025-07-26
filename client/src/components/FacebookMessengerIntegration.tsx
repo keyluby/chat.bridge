@@ -144,6 +144,9 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
 
     try {
       // Configure webhook and save integration
+      const webhookUrl = `${window.location.protocol}//${window.location.host}/api/webhook/facebook-messenger/${assistantId}`;
+      console.log('🔧 Configuring Facebook webhook URL:', webhookUrl);
+      
       const response = await fetch(`/api/assistants/${assistantId}/integrations/facebook-messenger`, {
         method: 'POST',
         headers: {
@@ -155,8 +158,9 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
           accessToken: selectedPage.access_token,
           platformAccountId: selectedPage.id,
           configuration: {
-            webhookUrl: `${window.location.origin}/api/webhook/facebook-messenger/${assistantId}`,
-            picture: selectedPage.picture?.data?.url
+            webhookUrl,
+            picture: selectedPage.picture?.data?.url,
+            verifyToken: 'chatbridge-fb-verify-token'
           }
         }),
       });

@@ -3032,159 +3032,246 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Facebook Messenger Webhook
   app.get('/api/webhook/facebook-messenger/:assistantId', (req, res) => {
     // Webhook verification for Facebook Messenger
-    const VERIFY_TOKEN = 'chatbridge-fb-verify-token';
+    const VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'chatbridge-fb-verify-token';
     const mode = req.query['hub.mode'];
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
+
+    console.log('📱 Facebook Messenger webhook verification:', { mode, token, challenge });
 
     if (mode && token) {
       if (mode === 'subscribe' && token === VERIFY_TOKEN) {
         console.log('✅ Facebook Messenger webhook verified');
         res.status(200).send(challenge);
       } else {
+        console.log('❌ Facebook webhook verification failed - token mismatch');
         res.sendStatus(403);
       }
+    } else {
+      console.log('❌ Facebook webhook verification failed - missing parameters');
+      res.sendStatus(400);
     }
   });
 
   app.post('/api/webhook/facebook-messenger/:assistantId', async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);
-      console.log('📱 Facebook Messenger webhook received:', JSON.stringify(req.body, null, 2));
+      console.log('📱 Facebook Messenger webhook received for assistant:', assistantId);
+      console.log('📱 Facebook Messenger webhook body:', JSON.stringify(req.body, null, 2));
+
+      // Quick response to Facebook
+      res.status(200).json({ success: true });
 
       const { entry } = req.body;
-      if (!entry || !entry[0] || !entry[0].messaging) {
-        return res.status(200).json({ success: true });
+      if (!entry || !Array.isArray(entry) || entry.length === 0) {
+        console.log('❌ No entry data in Facebook webhook');
+        return;
       }
 
-      const messaging = entry[0].messaging[0];
-      if (!messaging.message || messaging.message.is_echo) {
-        return res.status(200).json({ success: true });
-      }
-
-      const senderId = messaging.sender.id;
-      const messageText = messaging.message.text || '[Archivo adjunto]';
-      
-      // Get sender profile from Facebook Graph API
-      let userName = senderId;
-      try {
-        const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
-        if (integration && integration.accessToken) {
-          const profileUrl = `https://graph.facebook.com/v18.0/${senderId}?fields=first_name,last_name&access_token=${integration.accessToken}`;
-          const profileResponse = await fetch(profileUrl);
-          const profileData = await profileResponse.json();
-          if (!profileData.error && profileData.first_name) {
-            userName = `${profileData.first_name} ${profileData.last_name || ''}`.trim();
-          }
+      for (const entryItem of entry) {
+        if (!entryItem.messaging || !Array.isArray(entryItem.messaging)) {
+          console.log('❌ No messaging data in entry');
+          continue;
         }
-      } catch (error) {
-        console.log('Could not get sender profile:', error);
-      }
 
-      // Get or create conversation using sessionId as unique identifier
-      let conversation = await storage.getConversationBySessionId(assistantId, senderId);
-      
-      if (!conversation) {
-        conversation = await storage.createConversation({
-          assistantId,
-          sessionId: senderId,
-          status: 'active'
-        });
-      }
+        for (const messaging of entryItem.messaging) {
+          console.log('📨 Processing messaging event:', JSON.stringify(messaging, null, 2));
 
-      // Create user message
-      const userMessage = await storage.createMessage({
-        conversationId: conversation.id,
-        content: messageText,
-        sender: 'user',
-        messageType: 'text',
-        metadata: JSON.stringify({
-          platform: 'facebook_messenger',
-          senderId,
-          timestamp: new Date().toISOString()
-        })
-      });
+          // Skip echoes, delivery receipts, and read receipts
+          if (messaging.message?.is_echo || messaging.delivery || messaging.read) {
+            console.log('⚠️ Skipping echo, delivery or read receipt');
+            continue;
+          }
 
-      // Broadcast message to dashboard
-      broadcastToConversation(conversation.id, {
-        type: 'new_message',
-        message: userMessage,
-        conversation: { ...conversation, userName }
-      });
+          // Only process actual messages
+          if (!messaging.message || !messaging.sender) {
+            console.log('⚠️ No message or sender in messaging event');
+            continue;
+          }
 
-      // Check if conversation is under human control
-      if (conversation.isHumanTaken) {
-        console.log('📞 Conversation under human control, skipping AI processing');
-        return res.status(200).json({ success: true });
-      }
-
-      // Get assistant for webhook URL
-      const assistant = await storage.getAssistant(assistantId);
-      if (!assistant || !assistant.n8nWebhookUrl) {
-        console.log('❌ No assistant or webhook URL found');
-        return res.status(200).json({ success: true });
-      }
-
-      // Send to N8N webhook for AI processing
-      try {
-        const webhookResponse = await fetch(assistant.n8nWebhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: messageText,
-            user: userName,
-            sessionId: senderId,
-            assistantId: assistantId,
-            conversationId: conversation.id,
-            platform: 'facebook_messenger',
-            senderId: senderId
-          })
-        });
-
-        if (webhookResponse.ok) {
-          const aiResponse = await webhookResponse.text();
+          const senderId = messaging.sender.id;
+          const messageText = messaging.message.text || '[Archivo adjunto]';
+          const messageId = messaging.message.mid;
           
-          // Create AI response message
-          const aiMessage = await storage.createMessage({
-            conversationId: conversation.id,
-            content: aiResponse,
-            sender: 'assistant',
-            messageType: 'text'
+          console.log('📩 Processing message:', { senderId, messageText, messageId });
+
+          // Get sender profile from Facebook Graph API
+          let userName = senderId;
+          try {
+            const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
+            if (integration && integration.accessToken) {
+              const profileUrl = `https://graph.facebook.com/v18.0/${senderId}?fields=first_name,last_name&access_token=${integration.accessToken}`;
+              const profileResponse = await fetch(profileUrl);
+              const profileData = await profileResponse.json();
+              if (!profileData.error && profileData.first_name) {
+                userName = `${profileData.first_name} ${profileData.last_name || ''}`.trim();
+              }
+            }
+          } catch (error) {
+            console.log('Could not get sender profile:', error);
+          }
+
+          // Use Facebook page ID + sender ID as unique session
+          const sessionId = `fb_${senderId}`;
+
+          // Get or create conversation using sessionId as unique identifier
+          let conversation = await storage.getConversationBySessionId(assistantId, sessionId);
+          
+          if (!conversation) {
+            conversation = await storage.createConversation({
+              assistantId,
+              sessionId,
+              status: 'active'
+            });
+            console.log('✅ Created new conversation:', conversation.id);
+          }
+
+          // Check for duplicate messages by messageId
+          const existingMessages = await storage.getMessagesByConversation(conversation.id);
+          const isDuplicate = existingMessages.some((msg: any) => {
+            try {
+              const metadata = typeof msg.metadata === 'string' ? JSON.parse(msg.metadata) : msg.metadata;
+              return metadata?.facebook_message_id === messageId;
+            } catch {
+              return false;
+            }
           });
 
-          // Send response back to Facebook Messenger
-          const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
-          if (integration && integration.accessToken) {
-            const config = integration.configuration as any;
-            const sendUrl = `https://graph.facebook.com/v18.0/me/messages?access_token=${integration.accessToken}`;
-            
-            await fetch(sendUrl, {
+          if (isDuplicate) {
+            console.log('⚠️ Duplicate message detected, skipping:', messageId);
+            continue;
+          }
+
+          // Create user message
+          const userMessage = await storage.createMessage({
+            conversationId: conversation.id,
+            content: messageText,
+            sender: 'user',
+            messageType: 'text',
+            metadata: JSON.stringify({
+              platform: 'facebook_messenger',
+              senderId,
+              facebook_message_id: messageId,
+              timestamp: new Date().toISOString()
+            })
+          });
+
+          console.log('✅ Created user message:', userMessage.id);
+
+          // Broadcast message to dashboard
+          broadcastToConversation(conversation.id, {
+            type: 'new_message',
+            conversationId: conversation.id,
+            sessionId: conversation.sessionId,
+            message: {
+              id: userMessage.id,
+              content: messageText,
+              sender: 'user',
+              timestamp: userMessage.timestamp
+            }
+          });
+
+          // Check if conversation is under human control
+          if (conversation.isHumanTaken) {
+            console.log('📞 Conversation under human control, skipping AI processing');
+            continue;
+          }
+
+          // Get assistant for webhook URL
+          const assistant = await storage.getAssistant(assistantId);
+          if (!assistant || !assistant.n8nWebhookUrl) {
+            console.log('❌ No assistant or webhook URL found');
+            continue;
+          }
+
+          // Send to N8N webhook for AI processing
+          try {
+            console.log('🤖 Sending to N8N webhook:', assistant.n8nWebhookUrl);
+            const webhookResponse = await fetch(assistant.n8nWebhookUrl, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 
+                'Content-Type': 'application/json',
+                ...(assistant.n8nWebhookSecret ? { 'Authorization': `Bearer ${assistant.n8nWebhookSecret}` } : {})
+              },
               body: JSON.stringify({
-                recipient: { id: senderId },
-                message: { text: aiResponse }
+                message: messageText,
+                user: userName,
+                sessionId: sessionId,
+                assistantId: assistantId,
+                conversationId: conversation.id,
+                platform: 'facebook_messenger',
+                senderId: senderId,
+                timestamp: new Date().toISOString(),
+                type: "conversation",
+                sender: "user"
               })
             });
 
-            console.log('✅ AI response sent to Facebook Messenger');
+            console.log('📡 N8N webhook response status:', webhookResponse.status);
+
+            if (webhookResponse.ok) {
+              const responseText = await webhookResponse.text();
+              console.log('✅ N8N webhook response:', responseText);
+              
+              let aiResponse;
+              try {
+                const responseData = JSON.parse(responseText);
+                aiResponse = responseData.output || responseData.message || responseText;
+              } catch {
+                aiResponse = responseText;
+              }
+              
+              // Create AI response message
+              const aiMessage = await storage.createMessage({
+                conversationId: conversation.id,
+                content: aiResponse,
+                sender: 'ai',
+                messageType: 'text'
+              });
+
+              // Send response back to Facebook Messenger
+              const integration = await storage.getSocialMediaIntegration('facebook_messenger', assistantId);
+              if (integration && integration.accessToken) {
+                const sendUrl = `https://graph.facebook.com/v18.0/me/messages?access_token=${integration.accessToken}`;
+                
+                const fbResponse = await fetch(sendUrl, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    recipient: { id: senderId },
+                    message: { text: aiResponse }
+                  })
+                });
+
+                if (fbResponse.ok) {
+                  console.log('✅ AI response sent to Facebook Messenger');
+                } else {
+                  console.log('❌ Failed to send response to Facebook:', await fbResponse.text());
+                }
+              }
+
+              // Broadcast AI response to dashboard
+              broadcastToConversation(conversation.id, {
+                type: 'new_message',
+                conversationId: conversation.id,
+                sessionId: conversation.sessionId,
+                message: {
+                  id: aiMessage.id,
+                  content: aiResponse,
+                  sender: 'ai',
+                  timestamp: aiMessage.timestamp
+                }
+              });
+            } else {
+              console.log('❌ N8N webhook failed:', await webhookResponse.text());
+            }
+          } catch (error) {
+            console.error('❌ Error processing with AI:', error);
           }
-
-          // Broadcast AI response to dashboard
-          broadcastToConversation(conversation.id, {
-            type: 'new_message',
-            message: aiMessage,
-            conversation: conversation
-          });
         }
-      } catch (error) {
-        console.error('❌ Error processing with AI:', error);
       }
-
-      res.status(200).json({ success: true });
     } catch (error) {
       console.error('❌ Facebook Messenger webhook error:', error);
-      res.status(500).json({ error: 'Internal server error' });
     }
   });
 
