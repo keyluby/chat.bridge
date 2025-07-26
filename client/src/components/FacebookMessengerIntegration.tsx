@@ -143,7 +143,7 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
     setSelectedPageId(pageId);
 
     try {
-      // Configure webhook and save integration
+      // Configure webhook and save integration automatically
       const webhookUrl = `${window.location.protocol}//${window.location.host}/api/webhook/facebook-messenger/${assistantId}`;
       console.log('🔧 Configuring Facebook webhook URL:', webhookUrl);
       
@@ -186,6 +186,13 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
       setIsLoading(false);
     }
   };
+
+  // Auto-select the first page if there's only one
+  React.useEffect(() => {
+    if (userPages.length === 1 && status === 'selecting_page') {
+      handlePageSelection(userPages[0].id);
+    }
+  }, [userPages, status]);
 
   const handleDisconnect = async () => {
     setIsLoading(true);
@@ -295,12 +302,10 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
         {status === 'idle' && (
           <div className="space-y-4">
             <div className="bg-blue-50 p-4 rounded-lg">
-              <h4 className="font-medium text-blue-900 mb-2">Requisitos:</h4>
-              <ul className="text-blue-700 text-sm space-y-1">
-                <li>• Tener una página de Facebook</li>
-                <li>• Ser administrador de la página</li>
-                <li>• Tener permisos para gestionar mensajes</li>
-              </ul>
+              <h4 className="font-medium text-blue-900 mb-2">Conexión automática con Facebook Messenger</h4>
+              <p className="text-blue-700 text-sm">
+                Al hacer clic en "Conectar", se configurará automáticamente tu página de Facebook para recibir mensajes.
+              </p>
             </div>
             
             <Button
@@ -313,42 +318,57 @@ export function FacebookMessengerIntegration({ assistantId, onSuccess }: Faceboo
               ) : (
                 <SiFacebook className="h-4 w-4 mr-2" />
               )}
-              Conectar con Facebook
+              Conectar con Facebook Messenger
             </Button>
+
+            {!fbSdkLoaded && (
+              <p className="text-sm text-gray-500 text-center">
+                Cargando SDK de Facebook...
+              </p>
+            )}
           </div>
         )}
 
         {status === 'selecting_page' && (
           <div className="space-y-4">
-            <h4 className="font-medium">Selecciona tu página de Facebook:</h4>
-            <div className="space-y-2">
-              {userPages.map((page) => (
-                <div key={page.id} className="border rounded-lg p-3 hover:bg-gray-50">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      {page.picture?.data?.url && (
-                        <img
-                          src={page.picture.data.url}
-                          alt={page.name}
-                          className="w-10 h-10 rounded-full"
-                        />
-                      )}
-                      <div>
-                        <h5 className="font-medium">{page.name}</h5>
-                        <p className="text-sm text-gray-500">ID: {page.id}</p>
+            {userPages.length === 1 ? (
+              <div className="text-center py-4">
+                <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-blue-500" />
+                <p className="text-gray-600">Configurando automáticamente: {userPages[0].name}</p>
+              </div>
+            ) : (
+              <>
+                <h4 className="font-medium">Selecciona tu página de Facebook:</h4>
+                <div className="space-y-2">
+                  {userPages.map((page) => (
+                    <div key={page.id} className="border rounded-lg p-3 hover:bg-gray-50">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          {page.picture?.data?.url && (
+                            <img
+                              src={page.picture.data.url}
+                              alt={page.name}
+                              className="w-10 h-10 rounded-full"
+                            />
+                          )}
+                          <div>
+                            <h5 className="font-medium">{page.name}</h5>
+                            <p className="text-sm text-gray-500">ID: {page.id}</p>
+                          </div>
+                        </div>
+                        <Button
+                          onClick={() => handlePageSelection(page.id)}
+                          disabled={isLoading}
+                          size="sm"
+                        >
+                          Seleccionar
+                        </Button>
                       </div>
                     </div>
-                    <Button
-                      onClick={() => handlePageSelection(page.id)}
-                      disabled={isLoading}
-                      size="sm"
-                    >
-                      Seleccionar
-                    </Button>
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </>
+            )}
           </div>
         )}
 

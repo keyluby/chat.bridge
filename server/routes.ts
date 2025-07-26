@@ -239,52 +239,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const assistantId = parseInt(req.params.assistantId);
       const { pageId, pageName, accessToken, platformAccountId, configuration } = req.body;
 
-      // Configure Facebook webhook
-      const frontendUrl = process.env.FRONTEND_URL || 'https://your-domain.com';
-      const webhookUrl = frontendUrl + '/api/webhook/facebook-messenger/' + assistantId;
+      // Get the current domain for webhook URL
+      const baseUrl = req.headers.host?.includes('replit.dev') 
+        ? `https://${req.headers.host}` 
+        : (process.env.FRONTEND_URL || `${req.protocol}://${req.headers.host}`);
+      
+      const webhookUrl = `${baseUrl}/api/webhook/facebook-messenger/${assistantId}`;
+      
+      console.log('🔧 Setting up Facebook webhook for:', {
+        pageId,
+        pageName,
+        webhookUrl: webhookUrl.substring(0, 50) + '...',
+        assistantId
+      });
 
+      // First, verify the access token and page access
       try {
-        // Subscribe to Facebook webhook events
-        const subscribeUrl = 'https://graph.facebook.com/v18.0/' + pageId + '/subscribed_apps';
+        const pageInfoResponse = await fetch(`https://graph.facebook.com/v18.0/${pageId}?fields=name,access_token&access_token=${accessToken}`);
+        const pageInfo = await pageInfoResponse.json();
+        
+        if (pageInfo.error) {
+          throw new Error(`Facebook API Error: ${pageInfo.error.message}`);
+        }
+        
+        console.log('✅ Page verification successful:', pageInfo.name);
+      } catch (verifyError) {
+        console.error('❌ Page verification failed:', verifyError);
+        return res.status(400).json({ 
+          message: `Error al verificar la página de Facebook: ${verifyError instanceof Error ? verifyError.message : 'Error desconocido'}` 
+        });
+      }
+
+      // Try to subscribe to webhook events (non-blocking)
+      try {
+        const subscribeUrl = `https://graph.facebook.com/v18.0/${pageId}/subscribed_apps`;
         const subscribeResponse = await fetch(subscribeUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${accessToken}`
+          },
           body: JSON.stringify({
-            subscribed_fields: 'messages,messaging_postbacks',
+            subscribed_fields: 'messages,messaging_postbacks,messaging_optins,message_deliveries,message_reads',
             access_token: accessToken
           })
         });
 
         const subscribeData = await subscribeResponse.json();
-        if (subscribeData.error) {
-          throw new Error('Facebook API Error: ' + subscribeData.error.message);
+        if (subscribeData.success) {
+          console.log('✅ Facebook Messenger webhook subscribed for page:', pageId);
+        } else if (subscribeData.error) {
+          console.warn('⚠️ Facebook webhook subscription warning:', subscribeData.error.message);
+          // Continue anyway - the integration can still work
         }
-
-        console.log('✅ Facebook Messenger webhook subscribed for page:', pageId);
-      } catch (error) {
-        console.error('⚠️ Facebook webhook subscription failed:', error);
-        // Continue anyway as webhook might already be configured
+      } catch (webhookError) {
+        console.warn('⚠️ Facebook webhook subscription failed (non-critical):', webhookError);
+        // Continue anyway as webhook might already be configured or will be configured later
       }
 
+      // Create the integration
       const integration = await storage.createSocialMediaIntegration({
         assistantId,
         platform: 'facebook_messenger',
-        platformAccountId,
+        platformAccountId: pageId,
         accessToken,
         configuration: {
           ...configuration,
           pageId,
           pageName,
-          webhookUrl
+          webhookUrl,
+          verifyToken: 'chatbridge-fb-verify-token',
+          configuredAt: new Date().toISOString()
         },
         isActive: true,
         status: 'active'
       });
 
-      res.json({ ...integration, pageId, pageName });
+      console.log('✅ Facebook Messenger integration created successfully');
+
+      res.json({ 
+        ...integration, 
+        pageId, 
+        pageName,
+        webhookUrl,
+        message: 'Integración configurada exitosamente'
+      });
     } catch (error) {
-      console.error('Error creating Facebook Messenger integration:', error);
-      res.status(500).json({ message: "Error creating integration" });
+      console.error('❌ Error creating Facebook Messenger integration:', error);
+      res.status(500).json({ 
+        message: "Error al crear la integración con Facebook Messenger",
+        details: error instanceof Error ? error.message : 'Error desconocido'
+      });
     }
   });
 
