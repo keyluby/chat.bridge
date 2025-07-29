@@ -1896,29 +1896,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Serve uploaded files
   app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
-  // WhatsApp webhook endpoint for Evolution API
+  // WhatsApp webhook endpoint for Evolution API - Optimized
   app.post("/api/webhook/whatsapp/:assistantId", async (req, res) => {
+    const startTime = Date.now();
+    let assistantId: number;
+    
     try {
-      const assistantId = parseInt(req.params.assistantId);
+      assistantId = parseInt(req.params.assistantId);
       
-      // Quick validation - return 200 immediately for invalid requests to stop spam
-      if (!req.body || typeof req.body !== 'object') {
-        return res.status(200).json({ success: true, message: 'Invalid webhook data' });
+      // Quick validation and immediate response
+      if (!req.body || typeof req.body !== 'object' || !assistantId) {
+        return res.status(200).json({ 
+          success: true, 
+          message: 'Invalid webhook data',
+          processed: false 
+        });
       }
-      
-      console.log('📱 WhatsApp webhook received - Full body:', JSON.stringify(req.body, null, 2));
 
-      // Handle different webhook event types from Evolution API
+      // Respond immediately to Evolution API to prevent timeouts
+      res.status(200).json({ 
+        success: true, 
+        message: 'Webhook received',
+        timestamp: new Date().toISOString() 
+      });
+
+      console.log('📱 WhatsApp webhook received for assistant:', assistantId);
       const { event, data } = req.body;
-      
-      // Handle QR Code updates
+
+      // Handle QR Code updates with better error handling
       if (event === 'qrcode.updated') {
-        console.log('📱 QR Code updated for assistant:', assistantId);
-        const { qrcode } = data;
+        console.log('📱 QR Code update event for assistant:', assistantId);
         
-        if (qrcode && qrcode.base64) {
-          try {
-            // Update QR code in database
+        try {
+          const { qrcode } = data;
+          if (qrcode && qrcode.base64) {
             const instance = await storage.getEvolutionWhatsappInstance(assistantId);
             if (instance) {
               await storage.updateEvolutionWhatsappInstance(instance.id, {
@@ -1926,92 +1937,155 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 connectionStatus: 'connecting',
                 lastConnectionAt: new Date()
               });
-              console.log('✅ QR Code updated in database');
+              console.log('✅ QR Code updated successfully in database');
             }
-          } catch (error) {
-            console.error('❌ Error updating QR code:', error);
           }
+        } catch (error) {
+          console.error('❌ Error updating QR code:', error);
         }
-        return res.json({ success: true, message: 'QR code updated' });
+        return;
       }
-      
-      // Handle connection status updates
+
+      // Handle connection status updates with phone number extraction
       if (event === 'connection.update') {
-        console.log(`ℹ️ Connection update for assistant ${assistantId}:`, data.state);
+        console.log(`📞 Connection update for assistant ${assistantId}:`, data.state);
         
         try {
           const instance = await storage.getEvolutionWhatsappInstance(assistantId);
           if (instance) {
-            let newStatus = 'connecting';
-            if (data.state === 'open') {
-              newStatus = 'connected';
-            } else if (data.state === 'close') {
-              newStatus = 'disconnected';
-            }
-            
-            await storage.updateEvolutionWhatsappInstance(instance.id, {
-              connectionStatus: newStatus,
+            const updateData: any = {
               lastConnectionAt: new Date()
-            });
-            console.log(`✅ Connection status updated to: ${newStatus}`);
+            };
+
+            // Map connection states
+            if (data.state === 'open') {
+              updateData.connectionStatus = 'connected';
+              
+              // Try to extract phone number from connection data
+              if (data.user && data.user.id) {
+                const phoneNumber = data.user.id.split(':')[0];
+                if (phoneNumber) {
+                  updateData.phoneNumber = `+${phoneNumber}`;
+                  console.log('📱 Phone number extracted:', updateData.phoneNumber);
+                }
+              }
+            } else if (data.state === 'close') {
+              updateData.connectionStatus = 'disconnected';
+            } else if (data.state === 'connecting') {
+              updateData.connectionStatus = 'connecting';
+            }
+
+            await storage.updateEvolutionWhatsappInstance(instance.id, updateData);
+            console.log(`✅ Connection status updated to: ${updateData.connectionStatus}`);
           }
         } catch (error) {
           console.error('❌ Error updating connection status:', error);
         }
-        
-        return res.json({ success: true, message: 'Connection status updated' });
+        return;
       }
-      
+
       // Only process message events
       if (event !== 'messages.upsert') {
         console.log(`ℹ️ Ignoring webhook event: ${event}`);
-        return res.json({ success: true, message: 'Event ignored' });
+        return;
       }
 
-      // Extract data from Evolution API webhook format
+      // Extract and validate message data
       const messageData = data;
       const { key, message, messageTimestamp, pushName } = messageData;
-      const from = key?.remoteJid?.replace('@s.whatsapp.net', '') || key?.participant?.replace('@s.whatsapp.net', '');
       
-      if (!from) {
-        console.log('❌ No sender information in webhook, ignoring...');
-        return res.status(200).json({ success: true, message: 'No sender info' });
+      // Extract sender information
+      const from = key?.remoteJid?.replace('@s.whatsapp.net', '') || 
+                   key?.participant?.replace('@s.whatsapp.net', '');
+      
+      if (!from || !message) {
+        console.log('❌ Invalid message data - missing sender or message content');
+        return;
       }
 
-      console.log('📱 Processing WhatsApp message:', {
+      // Skip echo messages and old messages
+      if (key?.fromMe || (messageTimestamp && Date.now() - (messageTimestamp * 1000) > 300000)) {
+        console.log('⚠️ Skipping echo or old message');
+        return;
+      }
+
+      console.log('📨 Processing WhatsApp message:', {
         assistantId,
-        from,
+        from: from.substring(0, 8) + '...',
         pushName,
-        messageId: key?.id,
-        hasMessage: !!message
+        messageId: key?.id?.substring(0, 10) + '...',
+        messageType: Object.keys(message)[0]
       });
 
-      // Extract message content based on message type
+      // Enhanced message content extraction
       let messageContent = '';
-      let sessionId = from; // Use phone number as session ID
+      let messageType = 'text';
+      let mediaInfo = null;
 
-      if (message?.conversation) {
+      if (message.conversation) {
         messageContent = message.conversation;
-      } else if (message?.extendedTextMessage?.text) {
+        messageType = 'text';
+      } else if (message.extendedTextMessage?.text) {
         messageContent = message.extendedTextMessage.text;
-      } else if (message?.imageMessage?.caption) {
-        messageContent = `[Imagen] ${message.imageMessage.caption || 'Imagen enviada'}`;
-      } else if (message?.audioMessage) {
-        messageContent = '[Audio] Mensaje de voz enviado';
-      } else if (message?.documentMessage) {
-        messageContent = `[Documento] ${message.documentMessage.fileName || 'Documento enviado'}`;
-      } else if (message?.stickerMessage) {
+        messageType = 'text';
+      } else if (message.imageMessage) {
+        messageContent = message.imageMessage.caption || 'Imagen enviada';
+        messageType = 'image';
+        mediaInfo = {
+          mimetype: message.imageMessage.mimetype,
+          url: message.imageMessage.url,
+          caption: message.imageMessage.caption
+        };
+      } else if (message.audioMessage) {
+        messageContent = '[Audio] Mensaje de voz';
+        messageType = 'audio';
+        mediaInfo = {
+          duration: message.audioMessage.seconds,
+          mimetype: message.audioMessage.mimetype,
+          ptt: message.audioMessage.ptt
+        };
+      } else if (message.documentMessage) {
+        messageContent = `[Documento] ${message.documentMessage.fileName || 'Archivo'}`;
+        messageType = 'document';
+        mediaInfo = {
+          fileName: message.documentMessage.fileName,
+          mimetype: message.documentMessage.mimetype,
+          fileLength: message.documentMessage.fileLength
+        };
+      } else if (message.videoMessage) {
+        messageContent = message.videoMessage.caption || '[Video] Video enviado';
+        messageType = 'video';
+        mediaInfo = {
+          duration: message.videoMessage.seconds,
+          mimetype: message.videoMessage.mimetype,
+          caption: message.videoMessage.caption
+        };
+      } else if (message.stickerMessage) {
         messageContent = '[Sticker] Sticker enviado';
+        messageType = 'sticker';
+      } else if (message.locationMessage) {
+        messageContent = `[Ubicación] Lat: ${message.locationMessage.degreesLatitude}, Lng: ${message.locationMessage.degreesLongitude}`;
+        messageType = 'location';
+        mediaInfo = {
+          latitude: message.locationMessage.degreesLatitude,
+          longitude: message.locationMessage.degreesLongitude,
+          address: message.locationMessage.address
+        };
       } else {
-        messageContent = '[Mensaje multimedia]';
+        messageContent = '[Mensaje multimedia no soportado]';
+        messageType = 'unsupported';
       }
 
-      if (!messageContent || messageContent === '[Mensaje multimedia]') {
-        console.log('❌ No valid message content found, ignoring...');
-        return res.status(200).json({ success: true, message: 'No content' });
+      // Validate message content
+      if (!messageContent || messageContent.trim().length === 0) {
+        console.log('❌ Empty message content, skipping...');
+        return;
       }
 
-      // Find or create conversation
+      // Use phone number as session ID for consistency
+      const sessionId = `whatsapp_${from}`;
+
+      // Get or create conversation
       let conversation = await storage.getConversationBySessionId(assistantId, sessionId);
       if (!conversation) {
         conversation = await storage.createConversation({
@@ -2020,24 +2094,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
           userId: from,
           status: 'active'
         });
+        console.log('➕ Created new conversation:', conversation.id);
       }
 
-      // Create user message
+      // Check for duplicate messages using message ID
+      const existingMessages = await storage.getMessagesByConversation(conversation.id);
+      const isDuplicate = existingMessages.some((msg: any) => {
+        try {
+          const metadata = typeof msg.metadata === 'string' ? JSON.parse(msg.metadata) : msg.metadata;
+          return metadata?.messageId === key?.id;
+        } catch {
+          return false;
+        }
+      });
+
+      if (isDuplicate) {
+        console.log('⚠️ Duplicate message detected, skipping...');
+        return;
+      }
+
+      // Create user message with enhanced metadata
+      const messageMetadata = {
+        whatsapp: true,
+        from,
+        pushName: pushName || from,
+        messageId: key?.id,
+        timestamp: messageTimestamp ? messageTimestamp * 1000 : Date.now(),
+        messageType,
+        platform: 'whatsapp',
+        evolutionApi: true
+      };
+
+      if (mediaInfo) {
+        messageMetadata.media = mediaInfo;
+      }
+
       const newMessage = await storage.createMessage({
         conversationId: conversation.id,
         content: messageContent,
         sender: 'user',
-        messageType: 'text',
-        metadata: { 
-          whatsapp: true,
-          from,
-          pushName,
-          messageId: key?.id,
-          timestamp: messageTimestamp || Date.now()
-        }
+        messageType,
+        metadata: messageMetadata
       });
 
-      // Broadcast to dashboard
+      console.log('✅ User message created:', newMessage.id);
+
+      // Broadcast to dashboard with enhanced data
       broadcastToConversation(conversation.id, {
         type: 'new_message',
         conversationId: conversation.id,
@@ -2046,85 +2148,147 @@ export async function registerRoutes(app: Express): Promise<Server> {
           id: newMessage.id,
           content: messageContent,
           sender: 'user',
-          timestamp: newMessage.timestamp
+          messageType,
+          timestamp: newMessage.timestamp,
+          senderName: pushName || from.substring(0, 8) + '...',
+          platform: 'whatsapp'
         }
       });
 
       // Check if conversation is under human control
       if (conversation.isHumanTaken) {
-        console.log('👤 WhatsApp conversation under human control');
-        return res.json({ success: true, humanControlled: true });
+        console.log('👤 Conversation under human control, skipping AI processing');
+        return;
       }
 
-      // Get assistant and send to N8N if configured
+      // Process with AI assistant
       const assistant = await storage.getAssistant(assistantId);
       if (assistant && assistant.n8nWebhookUrl) {
         try {
-          const response = await fetch(assistant.n8nWebhookUrl, {
+          console.log('🤖 Sending to AI assistant...');
+          
+          const aiPayload = {
+            message: messageContent,
+            sessionId,
+            from,
+            pushName: pushName || 'WhatsApp User',
+            platform: 'whatsapp',
+            messageType,
+            timestamp: new Date().toISOString(),
+            conversationId: conversation.id,
+            assistantId,
+            type: "conversation",
+            sender: "user"
+          };
+
+          if (mediaInfo) {
+            aiPayload.media = mediaInfo;
+          }
+
+          const aiResponse = await fetch(assistant.n8nWebhookUrl, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               ...(assistant.n8nWebhookSecret ? { 'Authorization': `Bearer ${assistant.n8nWebhookSecret}` } : {})
             },
-            body: JSON.stringify({
-              message: messageContent,
-              sessionId,
-              from,
-              platform: 'whatsapp',
-              timestamp: messageTimestamp || new Date().toISOString()
-            })
+            body: JSON.stringify(aiPayload),
+            timeout: 25000 // 25 second timeout
           });
 
-          if (response.ok) {
-            const aiResponse = await response.text();
+          if (aiResponse.ok) {
+            const responseText = await aiResponse.text();
+            let aiResponseContent;
             
-            // Create AI message
-            const aiMessage = await storage.createMessage({
-              conversationId: conversation.id,
-              content: aiResponse,
-              sender: 'ai',
-              messageType: 'text',
-              metadata: { whatsapp: true }
-            });
-
-            // Broadcast AI response
-            broadcastToConversation(conversation.id, {
-              type: 'new_message',
-              conversationId: conversation.id,
-              sessionId: conversation.sessionId,
-              message: {
-                id: aiMessage.id,
-                content: aiResponse,
-                sender: 'ai',
-                timestamp: aiMessage.timestamp
-              }
-            });
-
-            // Send response back to WhatsApp via Evolution API
-            const whatsappInstance = await storage.getEvolutionWhatsappInstance(assistantId);
-            if (whatsappInstance) {
-              await fetch(`${whatsappInstance.evolutionApiUrl}/message/sendText/${whatsappInstance.instanceName}`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'apikey': whatsappInstance.apiKey || ''
-                },
-                body: JSON.stringify({
-                  number: from,
-                  text: aiResponse
-                })
-              });
+            try {
+              const responseData = JSON.parse(responseText);
+              aiResponseContent = responseData.output || responseData.message || responseText;
+            } catch {
+              aiResponseContent = responseText;
             }
+
+            if (aiResponseContent && aiResponseContent.trim()) {
+              console.log('✅ AI response received, length:', aiResponseContent.length);
+              
+              // Create AI message
+              const aiMessage = await storage.createMessage({
+                conversationId: conversation.id,
+                content: aiResponseContent,
+                sender: 'ai',
+                messageType: 'text',
+                metadata: { 
+                  whatsapp: true,
+                  platform: 'whatsapp',
+                  aiGenerated: true,
+                  processingTime: Date.now() - startTime
+                }
+              });
+
+              // Broadcast AI response
+              broadcastToConversation(conversation.id, {
+                type: 'new_message',
+                conversationId: conversation.id,
+                sessionId: conversation.sessionId,
+                message: {
+                  id: aiMessage.id,
+                  content: aiResponseContent,
+                  sender: 'ai',
+                  timestamp: aiMessage.timestamp,
+                  platform: 'whatsapp'
+                }
+              });
+
+              // Send response back to WhatsApp
+              const whatsappInstance = await storage.getEvolutionWhatsappInstance(assistantId);
+              if (whatsappInstance && whatsappInstance.apiKey) {
+                try {
+                  const sendMessageResponse = await fetch(`${whatsappInstance.evolutionApiUrl}/message/sendText/${whatsappInstance.instanceName}`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'apikey': whatsappInstance.apiKey
+                    },
+                    body: JSON.stringify({
+                      number: from,
+                      text: aiResponseContent,
+                      delay: 1000 // Add slight delay for natural feel
+                    }),
+                    timeout: 10000
+                  });
+
+                  if (sendMessageResponse.ok) {
+                    console.log('✅ AI response sent to WhatsApp successfully');
+                  } else {
+                    console.error('❌ Failed to send AI response to WhatsApp:', sendMessageResponse.status);
+                  }
+                } catch (sendError) {
+                  console.error('❌ Error sending AI response to WhatsApp:', sendError);
+                }
+              }
+            }
+          } else {
+            console.error('❌ AI assistant webhook failed:', aiResponse.status, await aiResponse.text());
           }
-        } catch (error) {
-          console.error('Error processing WhatsApp message:', error);
+        } catch (aiError) {
+          console.error('❌ Error processing message with AI:', aiError);
         }
+      } else {
+        console.log('⚠️ No AI assistant configured for this WhatsApp instance');
       }
 
-      res.json({ success: true });
+      const processingTime = Date.now() - startTime;
+      console.log(`✅ WhatsApp message processed successfully in ${processingTime}ms`);
+
     } catch (error) {
-      console.error('WhatsApp webhook error:', error);
-      res.status(200).json({ success: true, message: 'Webhook processed with errors' });
+      console.error('❌ Critical error in WhatsApp webhook:', error);
+      
+      // If response wasn't sent yet, send error response
+      if (!res.headersSent) {
+        res.status(200).json({ 
+          success: true, 
+          message: 'Webhook processed with errors',
+          error: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
+      }
     }
   });
 
@@ -2570,13 +2734,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create/Update Evolution WhatsApp Instance
+  // Create/Update Evolution WhatsApp Instance - Optimized
   app.post("/api/assistants/:assistantId/whatsapp", async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);
       
       if (!assistantId || isNaN(assistantId)) {
-        return res.status(400).json({ message: "Invalid assistant ID" });
+        return res.status(400).json({ message: "ID de asistente inválido" });
       }
 
       const {
@@ -2591,190 +2755,250 @@ export async function registerRoutes(app: Express): Promise<Server> {
         webhookToken
       } = req.body;
 
+      // Enhanced validation
       if (!instanceName || !evolutionApiUrl) {
         return res.status(400).json({ 
-          message: "Missing required fields: instanceName and evolutionApiUrl are required" 
+          message: "Campos requeridos: instanceName y evolutionApiUrl son obligatorios" 
         });
       }
 
-      // Use server environment API key for Evolution API
+      // Validate instance name format
+      const instanceNameRegex = /^[a-z0-9-]+$/;
+      if (!instanceNameRegex.test(instanceName) || instanceName.length > 20) {
+        return res.status(400).json({
+          message: "El nombre de instancia debe contener solo letras minúsculas, números y guiones, máximo 20 caracteres"
+        });
+      }
+
+      // Get API key from environment
       const actualApiKey = process.env.EVOLUTION_API_KEY;
 
-      console.log('🔍 Environment check:', {
-        hasApiKey: !!actualApiKey,
-        nodeEnv: process.env.NODE_ENV,
-        allEnvKeys: Object.keys(process.env).filter(key => key.includes('EVOLUTION'))
-      });
-
       if (!actualApiKey) {
-        console.log('❌ EVOLUTION_API_KEY not found in environment variables');
-        console.log('Available environment variables:', Object.keys(process.env).sort());
+        console.error('❌ EVOLUTION_API_KEY not found in environment variables');
         return res.status(500).json({ 
-          message: "EVOLUTION_API_KEY no está configurada en las variables de entorno del servidor" 
+          message: "EVOLUTION_API_KEY no está configurada en las variables de entorno del servidor. Contacta al administrador." 
         });
       }
 
-      console.log('🔑 Using Evolution API key:', actualApiKey.substring(0, 8) + '...');
-      console.log(`Creating/updating WhatsApp instance for assistant ${assistantId}:`, {
+      console.log('🚀 Starting optimized WhatsApp instance creation for assistant:', assistantId);
+      console.log('📋 Instance details:', {
         instanceName,
         evolutionApiUrl: evolutionApiUrl.substring(0, 50) + '...',
-        displayName,
-        connectionStatus
+        displayName: displayName || 'Auto-generated',
+        webhookUrl: webhookUrl?.substring(0, 50) + '...'
       });
 
-      // Call Evolution API to create the instance and get QR code
       let actualQrCode = qrCode;
       let actualConnectionStatus = connectionStatus || "connecting";
+      let retryCount = 0;
+      const maxRetries = 3;
       
-      try {
-        // First, verify the API key with Evolution API
-        console.log('🔑 Verifying Evolution API connection and credentials...');
-        const testResponse = await fetch(`${evolutionApiUrl}/instance/fetchInstances`, {
-          method: 'GET',
-          headers: {
-            'apikey': actualApiKey
-          }
-        });
-
-        if (testResponse.ok) {
-          const instances = await testResponse.json();
-          console.log('✅ Evolution API credentials verified, found instances:', instances.length);
-        } else {
-          console.log('❌ Evolution API credentials failed:', testResponse.status, await testResponse.text());
-          return res.status(500).json({
-            message: "Error de autenticación con Evolution API. Verifica la clave de API."
+      // Evolution API integration with retry logic
+      while (retryCount < maxRetries) {
+        try {
+          console.log(`🔄 Attempt ${retryCount + 1}/${maxRetries} - Verifying Evolution API connection...`);
+          
+          // Test Evolution API connection
+          const testResponse = await fetch(`${evolutionApiUrl}/instance/fetchInstances`, {
+            method: 'GET',
+            headers: {
+              'apikey': actualApiKey
+            },
+            timeout: 10000
           });
-        }
 
+          if (!testResponse.ok) {
+            throw new Error(`Evolution API authentication failed: ${testResponse.status}`);
+          }
 
+          const instances = await testResponse.json();
+          console.log('✅ Evolution API connection verified, existing instances:', instances.length);
 
-        // Create instance with proper Evolution API configuration
-        console.log('📞 Creating Evolution API instance:', { instanceName, evolutionApiUrl: evolutionApiUrl.substring(0, 50) + '...' });
-        const createInstanceResponse = await fetch(`${evolutionApiUrl}/instance/create`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': actualApiKey
-          },
-          body: JSON.stringify({
+          // Check if instance already exists in Evolution API
+          const existingEvolutionInstance = instances.find((inst: any) => 
+            inst.instance?.instanceName === instanceName
+          );
+
+          if (existingEvolutionInstance) {
+            console.log('🔍 Found existing Evolution instance, attempting to connect...');
+            
+            // Try to connect to existing instance
+            const connectResponse = await fetch(`${evolutionApiUrl}/instance/connect/${instanceName}`, {
+              method: 'GET',
+              headers: { 'apikey': actualApiKey },
+              timeout: 15000
+            });
+
+            if (connectResponse.ok) {
+              const connectResult = await connectResponse.json();
+              console.log('🔗 Connected to existing instance successfully');
+              
+              // Extract QR code
+              actualQrCode = connectResult.base64 || connectResult.qrcode?.base64 || connectResult.qr;
+              actualConnectionStatus = actualQrCode ? "connecting" : "connected";
+              break;
+            }
+          }
+
+          // Create new instance if not exists or connection failed
+          console.log('📞 Creating new Evolution API instance...');
+          const createInstancePayload = {
             instanceName: instanceName,
             integration: "WHATSAPP-BAILEYS",
             qrcode: true,
+            number: phoneNumber || '',
+            business: {
+              description: displayName || instanceName,
+              category: "BUSINESS",
+              email: `${instanceName}@chatbridge.com`
+            },
             webhook: {
               url: webhookUrl,
-              webhook_by_events: false,
+              webhook_by_events: true,
               webhook_base64: false,
               events: [
                 "QRCODE_UPDATED", 
                 "MESSAGES_UPSERT",
-                "CONNECTION_UPDATE"
+                "CONNECTION_UPDATE",
+                "SEND_MESSAGE"
               ]
+            },
+            settings: {
+              rejectCall: false,
+              msgCall: "Lo siento, no puedo recibir llamadas en este momento.",
+              groupsIgnore: true,
+              alwaysOnline: true,
+              readMessages: false,
+              readStatus: false,
+              syncFullHistory: false
             }
-          })
-        });
+          };
 
-        if (createInstanceResponse.ok) {
+          const createInstanceResponse = await fetch(`${evolutionApiUrl}/instance/create`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': actualApiKey
+            },
+            body: JSON.stringify(createInstancePayload),
+            timeout: 15000
+          });
+
+          if (!createInstanceResponse.ok) {
+            const errorText = await createInstanceResponse.text();
+            throw new Error(`Failed to create instance: ${createInstanceResponse.status} - ${errorText}`);
+          }
+
           const instanceResult = await createInstanceResponse.json();
-          console.log('✅ Evolution API instance created:', instanceResult.instance?.instanceName || 'Instance created');
+          console.log('✅ Evolution API instance created:', instanceResult.instance?.instanceName || 'Success');
 
-          // Wait for instance to initialize
-          await new Promise(resolve => setTimeout(resolve, 2000));
+          // Wait for instance initialization
+          console.log('⏳ Waiting for instance initialization...');
+          await new Promise(resolve => setTimeout(resolve, 3000));
 
-          // Now connect to get QR code
-          console.log('🔗 Connecting instance to get QR code...');
+          // Get connection state and QR code
+          console.log('🔗 Getting connection state and QR code...');
           const connectResponse = await fetch(`${evolutionApiUrl}/instance/connect/${instanceName}`, {
             method: 'GET',
-            headers: {
-              'apikey': actualApiKey
-            }
+            headers: { 'apikey': actualApiKey },
+            timeout: 15000
           });
 
           if (connectResponse.ok) {
             const connectResult = await connectResponse.json();
-            console.log('📱 Evolution API connect response:', typeof connectResult);
+            console.log('📱 Connect response received');
             
-            // Extract QR code from response
-            if (connectResult.base64) {
-              actualQrCode = connectResult.base64;
-              console.log('✅ QR Code obtained from base64 field');
-            } else if (connectResult.qrcode?.base64) {
-              actualQrCode = connectResult.qrcode.base64;
-              console.log('✅ QR Code obtained from qrcode.base64 field');
-            } else if (connectResult.qr) {
-              actualQrCode = connectResult.qr;
-              console.log('✅ QR Code obtained from qr field');
-            } else {
-              console.log('⚠️ No QR code found in connect response, will retry...');
-              actualConnectionStatus = "connecting";
-            }
+            // Extract QR code from various possible fields
+            actualQrCode = connectResult.base64 || 
+                          connectResult.qrcode?.base64 || 
+                          connectResult.qr ||
+                          connectResult.instance?.qrcode?.base64;
             
             if (actualQrCode) {
               actualConnectionStatus = "connecting";
+              console.log('✅ QR Code obtained successfully');
+              break;
+            } else {
+              console.log('⚠️ No QR code in response, will retry connection...');
+              actualConnectionStatus = "connecting";
             }
           } else {
-            const errorText = await connectResponse.text();
-            console.log('❌ Evolution API connect failed:', connectResponse.status, errorText);
-            actualConnectionStatus = "error";
+            throw new Error(`Failed to connect instance: ${connectResponse.status}`);
           }
-        } else {
-          const errorText = await createInstanceResponse.text();
-          console.log('❌ Evolution API create instance failed:', createInstanceResponse.status, errorText);
-          actualConnectionStatus = "error";
-          throw new Error(`Error al crear instancia en Evolution API: ${createInstanceResponse.status}`);
+
+          break; // Success, exit retry loop
+
+        } catch (evolutionError) {
+          retryCount++;
+          console.error(`❌ Evolution API attempt ${retryCount} failed:`, evolutionError);
+          
+          if (retryCount >= maxRetries) {
+            console.error('❌ All Evolution API attempts failed');
+            actualConnectionStatus = "error";
+            break;
+          }
+          
+          // Wait before retry
+          await new Promise(resolve => setTimeout(resolve, 2000 * retryCount));
         }
-      } catch (evolutionError) {
-        console.error('Evolution API error:', evolutionError);
-        actualConnectionStatus = "error";
       }
 
-      // Check if instance already exists in database
+      // Database operations
       const existingInstance = await storage.getEvolutionWhatsappInstance(assistantId);
       
+      const instanceData = {
+        instanceName,
+        instanceId: instanceId || instanceName,
+        apiKey: actualApiKey,
+        evolutionApiUrl,
+        phoneNumber,
+        displayName: displayName || instanceName,
+        qrCode: actualQrCode,
+        connectionStatus: actualConnectionStatus,
+        webhookUrl,
+        webhookToken: webhookToken || crypto.randomUUID(),
+        lastConnectionAt: new Date()
+      };
+
       let instance;
       if (existingInstance) {
-        // Update existing instance
-        instance = await storage.updateEvolutionWhatsappInstance(existingInstance.id, {
-          instanceName,
-          instanceId,
-          apiKey: actualApiKey,
-          evolutionApiUrl,
-          phoneNumber,
-          displayName,
-          qrCode: actualQrCode,
-          connectionStatus: actualConnectionStatus,
-          webhookUrl,
-          webhookToken,
-          lastConnectionAt: new Date()
-        });
+        console.log('🔄 Updating existing database instance...');
+        instance = await storage.updateEvolutionWhatsappInstance(existingInstance.id, instanceData);
       } else {
-        // Create new instance
+        console.log('➕ Creating new database instance...');
         instance = await storage.createEvolutionWhatsappInstance({
           assistantId,
-          instanceName,
-          instanceId,
-          apiKey: actualApiKey,
-          evolutionApiUrl,
-          phoneNumber,
-          displayName,
-          qrCode: actualQrCode,
-          connectionStatus: actualConnectionStatus,
-          webhookUrl,
-          webhookToken,
-          lastConnectionAt: new Date()
+          ...instanceData
         });
       }
 
-      console.log('WhatsApp instance created/updated successfully:', instance?.id);
-
-      // Don't expose sensitive API keys
       if (!instance) {
-        throw new Error('Failed to create/update WhatsApp instance');
+        throw new Error('Failed to create/update WhatsApp instance in database');
       }
+
+      console.log('✅ WhatsApp instance operation completed successfully:', {
+        id: instance.id,
+        status: instance.connectionStatus,
+        hasQR: !!instance.qrCode
+      });
+
+      // Return response without sensitive data
       const { apiKey: _, ...publicInstance } = instance;
-      res.json(publicInstance);
+      
+      res.json({
+        ...publicInstance,
+        message: actualConnectionStatus === "error" 
+          ? "Instancia creada pero con errores de conexión. Intenta refrescar el código QR."
+          : "Instancia configurada exitosamente"
+      });
+
     } catch (error) {
-      console.error("Error creating/updating WhatsApp instance:", error);
-      res.status(500).json({ message: "Error creating/updating WhatsApp instance", error: error instanceof Error ? error.message : String(error) });
+      console.error("❌ Critical error in WhatsApp instance creation:", error);
+      res.status(500).json({ 
+        message: "Error al configurar la instancia de WhatsApp", 
+        details: error instanceof Error ? error.message : String(error),
+        suggestion: "Verifica que Evolution API esté funcionando correctamente y que la clave de API sea válida"
+      });
     }
   });
 
@@ -2817,117 +3041,215 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Refresh QR Code for Evolution WhatsApp Instance
+  // Refresh QR Code for Evolution WhatsApp Instance - Optimized
   app.post("/api/assistants/:assistantId/whatsapp/qr", async (req, res) => {
     try {
       const assistantId = parseInt(req.params.assistantId);
       const instance = await storage.getEvolutionWhatsappInstance(assistantId);
       
       if (!instance) {
-        return res.status(404).json({ message: "WhatsApp instance not found" });
+        return res.status(404).json({ 
+          message: "Instancia de WhatsApp no encontrada",
+          code: "INSTANCE_NOT_FOUND"
+        });
       }
 
-      // Call Evolution API to get fresh QR code
+      // Rate limiting check - no more than 1 refresh every 10 seconds per instance
+      const lastUpdate = instance.lastConnectionAt ? new Date(instance.lastConnectionAt) : null;
+      const timeSinceLastUpdate = lastUpdate ? Date.now() - lastUpdate.getTime() : 0;
+      
+      if (timeSinceLastUpdate < 10000) {
+        const waitTime = Math.ceil((10000 - timeSinceLastUpdate) / 1000);
+        return res.status(429).json({ 
+          message: `Por favor espera ${waitTime} segundos antes de refrescar nuevamente`,
+          code: "RATE_LIMITED",
+          waitTime
+        });
+      }
+
+      console.log('🔄 Starting optimized QR refresh for instance:', instance.instanceName);
+      
       let newQRCode = null;
       let newConnectionStatus = 'connecting';
+      let errorDetails = null;
       
       try {
-        console.log('🔄 Refreshing QR code for instance:', instance.instanceName);
-        
-        // First try to get existing QR
+        // Step 1: Check current instance status
+        console.log('🔍 Checking current instance status...');
+        const statusResponse = await fetch(`${instance.evolutionApiUrl}/instance/connectionState/${instance.instanceName}`, {
+          method: 'GET',
+          headers: { 'apikey': instance.apiKey || '' },
+          timeout: 10000
+        });
+
+        if (statusResponse.ok) {
+          const statusResult = await statusResponse.json();
+          console.log('📊 Current status:', statusResult.state);
+          
+          // If already connected, no need for QR
+          if (statusResult.state === 'open') {
+            const updatedInstance = await storage.updateEvolutionWhatsappInstance(instance.id, {
+              connectionStatus: 'connected',
+              lastConnectionAt: new Date()
+            });
+            
+            const { apiKey: _, ...publicInstance } = updatedInstance!;
+            return res.json({
+              ...publicInstance,
+              message: "WhatsApp ya está conectado",
+              code: "ALREADY_CONNECTED"
+            });
+          }
+        }
+
+        // Step 2: Try to get fresh QR code
+        console.log('📱 Requesting fresh QR code...');
         const connectResponse = await fetch(`${instance.evolutionApiUrl}/instance/connect/${instance.instanceName}`, {
           method: 'GET',
-          headers: {
-            'apikey': instance.apiKey || ''
-          }
+          headers: { 'apikey': instance.apiKey || '' },
+          timeout: 15000
         });
 
         if (connectResponse.ok) {
           const connectResult = await connectResponse.json();
-          console.log('📱 Evolution API fresh QR response:', typeof connectResult, connectResult ? 'Has data' : 'No data');
+          console.log('✅ Connect response received');
           
-          // Extract QR code from response
-          if (connectResult.base64) {
-            newQRCode = connectResult.base64;
-            console.log('✅ Fresh QR Code obtained from base64 field');
-          } else if (connectResult.qrcode?.base64) {
-            newQRCode = connectResult.qrcode.base64;
-            console.log('✅ Fresh QR Code obtained from qrcode.base64 field');
-          } else if (connectResult.qr) {
-            newQRCode = connectResult.qr;
-            console.log('✅ Fresh QR Code obtained from qr field');
+          // Try multiple QR code fields
+          newQRCode = connectResult.base64 || 
+                     connectResult.qrcode?.base64 || 
+                     connectResult.qr ||
+                     connectResult.instance?.qrcode?.base64;
+          
+          if (newQRCode) {
+            console.log('✅ QR Code obtained successfully');
+            newConnectionStatus = 'connecting';
           } else {
-            console.log('⚠️ No QR code in response, trying to restart instance...');
+            console.log('⚠️ No QR code in response, attempting instance restart...');
             
-            // Try to logout and reconnect the instance to force QR generation
-            const logoutResponse = await fetch(`${instance.evolutionApiUrl}/instance/logout/${instance.instanceName}`, {
-              method: 'DELETE',
-              headers: {
-                'apikey': instance.apiKey || ''
-              }
-            });
-            
-            if (logoutResponse.ok) {
-              console.log('🔄 Instance logged out, waiting for reconnection and QR...');
-              await new Promise(resolve => setTimeout(resolve, 3000));
+            // Step 3: Force QR generation by restarting instance
+            try {
+              console.log('🔄 Restarting instance to force QR generation...');
               
-              // Try again after restart
-              const retryConnectResponse = await fetch(`${instance.evolutionApiUrl}/instance/connect/${instance.instanceName}`, {
-                method: 'GET',
-                headers: {
-                  'apikey': instance.apiKey || ''
-                }
+              // Logout first
+              const logoutResponse = await fetch(`${instance.evolutionApiUrl}/instance/logout/${instance.instanceName}`, {
+                method: 'DELETE',
+                headers: { 'apikey': instance.apiKey || '' },
+                timeout: 10000
               });
               
-              if (retryConnectResponse.ok) {
-                const retryResult = await retryConnectResponse.json();
-                if (retryResult.base64) {
-                  newQRCode = retryResult.base64;
-                  console.log('✅ QR Code obtained after logout/reconnect');
-                } else if (retryResult.qrcode?.base64) {
-                  newQRCode = retryResult.qrcode.base64;
-                  console.log('✅ QR Code obtained after logout/reconnect from qrcode field');
+              if (logoutResponse.ok) {
+                console.log('✅ Instance logged out successfully');
+                
+                // Wait for logout to complete
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                
+                // Reconnect
+                const reconnectResponse = await fetch(`${instance.evolutionApiUrl}/instance/connect/${instance.instanceName}`, {
+                  method: 'GET',
+                  headers: { 'apikey': instance.apiKey || '' },
+                  timeout: 15000
+                });
+                
+                if (reconnectResponse.ok) {
+                  const reconnectResult = await reconnectResponse.json();
+                  newQRCode = reconnectResult.base64 || 
+                             reconnectResult.qrcode?.base64 || 
+                             reconnectResult.qr;
+                  
+                  if (newQRCode) {
+                    console.log('✅ QR Code obtained after instance restart');
+                    newConnectionStatus = 'connecting';
+                  }
                 }
               }
+            } catch (restartError) {
+              console.log('⚠️ Instance restart failed:', restartError);
+              errorDetails = 'Failed to restart instance for QR generation';
             }
           }
         } else {
           const errorText = await connectResponse.text();
           console.log('❌ Evolution API connect failed:', connectResponse.status, errorText);
           
-          // If instance doesn't exist (404), delete from database
+          // Handle specific error cases
           if (connectResponse.status === 404) {
-            console.log('🗑️ Instance not found in Evolution API, deleting from database...');
+            console.log('🗑️ Instance not found in Evolution API, cleaning up...');
             await storage.deleteEvolutionWhatsappInstance(instance.id);
             return res.status(404).json({ 
               message: "La instancia no existe en Evolution API. La configuración ha sido eliminada.",
+              code: "INSTANCE_DELETED",
               deleted: true
             });
+          } else if (connectResponse.status === 401) {
+            newConnectionStatus = 'error';
+            errorDetails = 'API key inválida o expirada';
+          } else if (connectResponse.status >= 500) {
+            newConnectionStatus = 'error';
+            errorDetails = 'Error del servidor Evolution API';
+          } else {
+            newConnectionStatus = 'error';
+            errorDetails = `Error de conexión: ${connectResponse.status}`;
           }
-          
-          newConnectionStatus = 'error';
         }
+
       } catch (evolutionError) {
-        console.error('❌ Evolution API error getting fresh QR:', evolutionError);
+        console.error('❌ Evolution API error during QR refresh:', evolutionError);
         newConnectionStatus = 'error';
+        errorDetails = evolutionError instanceof Error ? evolutionError.message : 'Error desconocido';
       }
-      
-      // Update instance with new QR code and status
-      const updatedInstance = await storage.updateEvolutionWhatsappInstance(instance.id, {
-        qrCode: newQRCode,
+
+      // Update instance in database
+      const updateData: any = {
         connectionStatus: newConnectionStatus,
         lastConnectionAt: new Date()
-      });
+      };
 
-      // Don't expose sensitive API keys
+      if (newQRCode) {
+        updateData.qrCode = newQRCode;
+      }
+
+      const updatedInstance = await storage.updateEvolutionWhatsappInstance(instance.id, updateData);
+
       if (!updatedInstance) {
         throw new Error('Failed to update WhatsApp instance');
       }
+
+      // Prepare response
       const { apiKey: _, ...publicInstance } = updatedInstance;
-      res.json(publicInstance);
+      
+      const response: any = {
+        ...publicInstance,
+        refreshedAt: new Date().toISOString()
+      };
+
+      if (newQRCode) {
+        response.message = "Código QR actualizado exitosamente";
+        response.code = "QR_REFRESHED";
+      } else if (newConnectionStatus === 'error') {
+        response.message = errorDetails || "Error al generar código QR";
+        response.code = "QR_REFRESH_FAILED";
+        response.suggestion = "Verifica la configuración de Evolution API o intenta nuevamente en unos minutos";
+      } else {
+        response.message = "QR en proceso de generación";
+        response.code = "QR_GENERATING";
+        response.suggestion = "El código QR aparecerá automáticamente cuando esté listo";
+      }
+
+      console.log('✅ QR refresh operation completed:', {
+        status: newConnectionStatus,
+        hasQR: !!newQRCode,
+        error: errorDetails
+      });
+
+      res.json(response);
+
     } catch (error) {
-      console.error("Error refreshing QR code:", error);
-      res.status(500).json({ message: "Error refreshing QR code" });
+      console.error("❌ Critical error during QR refresh:", error);
+      res.status(500).json({ 
+        message: "Error interno al refrescar código QR",
+        code: "INTERNAL_ERROR",
+        details: error instanceof Error ? error.message : String(error)
+      });
     }
   });
 
