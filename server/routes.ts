@@ -2846,12 +2846,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             instanceName: instanceName,
             integration: "WHATSAPP-BAILEYS",
             qrcode: true,
-            number: phoneNumber || '',
-            business: {
-              description: displayName || instanceName,
-              category: "BUSINESS",
-              email: `${instanceName}@chatbridge.com`
-            },
             webhook: {
               url: webhookUrl,
               webhook_by_events: true,
@@ -2873,6 +2867,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
               syncFullHistory: false
             }
           };
+
+          // Only add number and business info if phoneNumber is provided and valid
+          if (phoneNumber && phoneNumber.match(/^\d+[\.\@\w-]+/)) {
+            createInstancePayload.number = phoneNumber;
+            createInstancePayload.business = {
+              description: displayName || instanceName,
+              category: "BUSINESS",
+              email: `${instanceName}@chatbridge.com`
+            };
+          }
 
           const createInstanceResponse = await fetch(`${evolutionApiUrl}/instance/create`, {
             method: 'POST',

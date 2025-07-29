@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -108,22 +107,22 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
     },
     refetchInterval: (query) => {
       const data = query.state.data as EvolutionWhatsAppInstance;
-      
+
       // Si está conectando y estamos esperando QR, verificar cada 3 segundos
       if (data && data.connectionStatus === 'connecting' && pollingQR) {
         return 3000;
       }
-      
+
       // Si está conectado, verificar cada 30 segundos
       if (data && data.connectionStatus === 'connected') {
         return 30000;
       }
-      
+
       // Si hay error, verificar cada 10 segundos por máximo 5 intentos
       if (data && data.connectionStatus === 'error' && connectionAttempts < 5) {
         return 10000;
       }
-      
+
       return false;
     }
   });
@@ -191,7 +190,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
       setPollingQR(true);
       setConnectionAttempts(0);
       setLastQRRefresh(new Date());
-      
+
       toast({
         title: "✅ WhatsApp configurado exitosamente",
         description: data.qrCode && !data.qrCode.startsWith('initial-qr') 
@@ -310,10 +309,11 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
 
     // Validar formato del nombre de instancia
     const instanceNameRegex = /^[a-z0-9-]+$/;
-    if (!instanceNameRegex.test(formData.instanceName.trim())) {
+    const trimmedName = formData.instanceName.trim();
+    if (!instanceNameRegex.test(trimmedName) || trimmedName.length < 3) {
       toast({
         title: "Formato inválido",
-        description: "El nombre de instancia solo puede contener letras minúsculas, números y guiones.",
+        description: "El nombre de instancia debe tener al menos 3 caracteres y solo puede contener letras minúsculas, números y guiones.",
         variant: "destructive"
       });
       return;
@@ -487,7 +487,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                     Refrescar
                   </Button>
                 </div>
-                
+
                 <div className="flex justify-center mb-3">
                   {instance.qrCode && instance.qrCode.startsWith('data:image') ? (
                     <img 
@@ -509,7 +509,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                     </div>
                   )}
                 </div>
-                
+
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                   <p className="text-xs text-blue-800 font-medium mb-1">📱 Instrucciones:</p>
                   <ol className="text-xs text-blue-700 space-y-1">
@@ -519,7 +519,7 @@ const EvolutionWhatsAppIntegration: React.FC<EvolutionWhatsAppIntegrationProps> 
                     <li>4. Escanea este código QR</li>
                   </ol>
                 </div>
-                
+
                 {pollingQR && (
                   <div className="flex items-center justify-center gap-2 mt-3 text-xs text-green-600 bg-green-50 py-2 rounded">
                     <Loader2 className="h-3 w-3 animate-spin" />
