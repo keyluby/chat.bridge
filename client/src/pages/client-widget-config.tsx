@@ -22,7 +22,6 @@ import { insertWidgetSchema } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
 import ClientSidebar from "@/components/ClientSidebar";
 import EvolutionWhatsAppIntegration from "@/components/EvolutionWhatsAppIntegration";
-import { WhatsAppCoexistenceIntegration } from "@/components/WhatsAppCoexistenceIntegration";
 import FacebookMessengerIntegration from "@/components/FacebookMessengerIntegration";
 import InstagramDirectIntegration from "@/components/InstagramDirectIntegration";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
@@ -356,7 +355,7 @@ export default function ClientWidgetConfig() {
     retry: false
   });
 
-  
+
 
   // Save widget mutation
   const saveWidget = useMutation({
@@ -1838,57 +1837,6 @@ export default function ClientWidgetConfig() {
                             </Card>
 
                             {/* WhatsApp Business API Coexistence */}
-                            <Card className="border-blue-200">
-                              <CardHeader className="pb-3">
-                                <CardTitle className="flex items-center gap-2 text-sm">
-                                  <MessageCircle className="h-4 w-4 text-blue-600" />
-                                  WhatsApp Business API (Coexistence)
-                                </CardTitle>
-                              </CardHeader>
-                              <CardContent className="space-y-4">
-                                <div className="space-y-4">
-                                  <div className="space-y-1">
-                                    <p className="text-sm text-gray-700">Conecta tu número de WhatsApp Business existente usando Meta Business API oficial</p>
-                                    <p className="text-xs text-gray-500">Integración oficial de META que permite usar tanto la app de WhatsApp Business como esta plataforma simultáneamente</p>
-                                  </div>
-
-                                  {/* WhatsApp Coexistence Integration Component */}
-                                  <WhatsAppCoexistenceIntegration assistantId={selectedAssistant?.id || 0} />
-
-                                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                                    <div className="flex items-start gap-2">
-                                      <CheckCircle className="h-4 w-4 text-blue-600 mt-0.5" />
-                                      <div className="text-xs text-blue-800">
-                                        <p className="font-medium mb-2">Ventajas de Coexistence:</p>
-                                        <ul className="space-y-1 text-blue-700">
-                                          <li>• Usa tanto WhatsApp Business app como esta plataforma</li>
-                                          <li>• Conversaciones sincronizadas automáticamente</li>
-                                          <li>• API oficial de META (más estable y confiable)</li>
-                                          <li>• Conserva todo tu historial de conversaciones</li>
-                                          <li>• Sin necesidad de cambiar números</li>
-                                          <li>• Soporte completo de multimedia y funciones avanzadas</li>
-                                        </ul>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                                    <div className="flex items-start gap-2">
-                                      <Info className="h-4 w-4 text-amber-600 mt-0.5" />
-                                      <div className="text-xs text-amber-800">
-                                        <p className="font-medium mb-1">Requisitos para configurar:</p>
-                                        <ul className="space-y-1 text-amber-700">
-                                          <li>• Meta Business Manager verificada</li>
-                                          <li>• App en Meta for Developers</li>
-                                          <li>• WhatsApp Business app versión 2.24.17+</li>
-                                          <li>• Empresa registrada en país compatible</li>
-                                        </ul>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </CardContent>
-                            </Card>
 
                             {/* WhatsApp Integration with Evolution API */}
                             <Card className="border-green-200">
