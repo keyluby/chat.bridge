@@ -206,11 +206,12 @@ Reglas importantes:
 2. Cada mensaje debe ser una oración o pensamiento completo
 3. Mantén el orden lógico y flujo natural
 4. Los mensajes deben sonar como una conversación humana real
-5. Si la respuesta es corta (1-2 oraciones), devuelve solo 1 mensaje
+5. SIEMPRE divide en al menos 2-3 mensajes para crear conversación natural
 6. Conserva todo el contenido original, no omitas información
 7. IMPORTANTE: Si hay contenido <iframe>, manténlo completo e intacto en uno de los mensajes
 8. NO modifiques ni dividas el contenido de los tags <iframe>
 9. Preserva todo el HTML tal como está
+10. Divide incluso respuestas cortas en 2-3 mensajes para simular conversación humana
 
 Responde SOLO con un JSON en este formato:
 {
