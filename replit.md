@@ -10,6 +10,17 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### UI Enhancement for Channel Management (July 30, 2025)
+- **Assistant Channel Configuration Page**: Created dedicated assistant-channels.tsx page for comprehensive channel management
+- **Button Replacement**: Changed "Analítica" button to "Canales" in client assistant cards with MessageSquare icon for better UX
+- **Channel-Specific Configuration**: Implemented tabbed interface for WhatsApp, Facebook, and Instagram channel-specific settings
+- **Advanced Feature Controls**: Added granular feature switches for each channel including humanized responses, message buffering, multimedia processing
+- **Real-time Channel Status**: Shows connection status badges for each social media platform integration
+- **Message Origin Identification**: Prepared framework for identifying message types (text, audio, image, document) and origins before webhook processing
+- **Navigation Enhancement**: Updated routing to use /assistant/:id/channels for better organization
+- **Platform-Specific Features**: Different feature sets per platform (e.g., WhatsApp supports audio transcription, Facebook/Instagram do not)
+- **Alert System**: Added informational alerts when channels are not configured with quick setup links
+
 ### Complete Social Media Integration Implementation (July 24, 2025)
 - **Facebook Messenger Integration**: Fully implemented Meta Graph API integration with real webhook endpoints and frontend components
 - **Instagram Direct Integration**: Complete Instagram Direct Messages integration using Meta Graph API with authentication and webhook handling

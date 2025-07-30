@@ -2,7 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useSessionStorage } from "@/hooks/useSessionStorage";
 import { useEffect } from "react";
 import { useLocation, useParams } from "wouter";
-import { Bot, Settings, BarChart3, ExternalLink, CheckCircle, XCircle } from "lucide-react";
+import { Bot, Settings, MessageSquare, ExternalLink, CheckCircle, XCircle } from "lucide-react";
 import ClientSidebar from "@/components/ClientSidebar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,9 +72,8 @@ export default function ClientAssistants() {
     }
   };
 
-  const handleViewAnalytics = (assistantId: number) => {
-    const baseUrl = isAgencyView ? `/client/${clientId}` : "";
-    setLocation(`${baseUrl}/client-conversations?assistant=${assistantId}`);
+  const handleViewChannels = (assistantId: number) => {
+    setLocation(`/assistant/${assistantId}/channels`);
   };
 
   return (
@@ -172,10 +171,10 @@ export default function ClientAssistants() {
                           variant="outline"
                           size="sm"
                           className="flex-1"
-                          onClick={() => handleViewAnalytics(assistant.id)}
+                          onClick={() => handleViewChannels(assistant.id)}
                         >
-                          <BarChart3 className="w-4 h-4 mr-2" />
-                          Analítica
+                          <MessageSquare className="w-4 h-4 mr-2" />
+                          Canales
                         </Button>
                       </div>
 

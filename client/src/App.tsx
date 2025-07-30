@@ -18,6 +18,7 @@ import ClientWidgets from "@/pages/client-widgets";
 import ClientConversations from "@/pages/client-conversations";
 import ClientAssistants from "@/pages/client-assistants";
 import ClientWidgetConfig from "@/pages/client-widget-config";
+import AssistantChannels from "@/pages/assistant-channels";
 import TestFacebookIntegration from "@/pages/test-facebook-integration";
 import FacebookMetaConfig from "@/pages/facebook-meta-config";
 import FacebookDiagnostics from "@/pages/facebook-diagnostics";
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/client/:id" component={ClientConfig} />
           <Route path="/client/:id/settings" component={ClientConfig} />
           <Route path="/assistant/:id/configure" component={AssistantConfig} />
+          <Route path="/assistant/:id/channels" component={AssistantChannels} />
           {/* <Route path="/widget-builder/:assistantId?" component={WidgetBuilder} /> */}
           <Route path="/widget/:assistantId" component={WidgetConfig} />
           <Route path="/widget/:id/configure" component={WidgetConfig} />
