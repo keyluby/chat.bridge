@@ -19,7 +19,8 @@ import {
   Globe,
   Settings,
   Zap,
-  Link as LinkIcon
+  LinkIcon,
+  MessageCircle
 } from "lucide-react";
 
 export default function ConfigureAssistant() {
@@ -138,7 +139,7 @@ export default function ConfigureAssistant() {
   return (
     <div className="flex h-screen bg-gray-50">
       <Sidebar />
-      
+
       <div className="flex-1 overflow-auto">
         <div className="max-w-4xl mx-auto px-6 py-8">
           {/* Header */}
@@ -324,6 +325,14 @@ export default function ConfigureAssistant() {
                   >
                     <Bot className="h-4 w-4 mr-2" />
                     Ver Conversaciones
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={() => setLocation(`/assistant/${assistantId}/channels`)}
+                  >
+                    <MessageCircle className="h-4 w-4 mr-2" />
+                    Canales
                   </Button>
                 </CardContent>
               </Card>

@@ -2017,20 +2017,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         messageType: Object.keys(message)[0]
       });
 
-      // Enhanced message content extraction with AI processing
+      // Enhanced message content extraction with AI processing and better labeling
       let messageContent = '';
       let messageType = 'text';
       let mediaInfo = null;
       let processedContent = '';
+      let channelInfo = {
+        platform: 'whatsapp',
+        source: 'evolution-api',
+        phoneNumber: from,
+        pushName: pushName || 'Usuario WhatsApp',
+        messageId: key?.id,
+        timestamp: messageTimestamp ? messageTimestamp * 1000 : Date.now()
+      };
 
       if (message.conversation) {
-        messageContent = message.conversation;
+        messageContent = `[WhatsApp] ${message.conversation}`;
         messageType = 'text';
       } else if (message.extendedTextMessage?.text) {
-        messageContent = message.extendedTextMessage.text;
+        messageContent = `[WhatsApp] ${message.extendedTextMessage.text}`;
         messageType = 'text';
       } else if (message.imageMessage) {
-        messageContent = message.imageMessage.caption || 'Imagen enviada';
+        messageContent = `[WhatsApp - Imagen] ${message.imageMessage.caption || 'Imagen enviada sin descripción'}`;
         messageType = 'image';
         mediaInfo = {
           mimetype: message.imageMessage.mimetype,
@@ -2067,7 +2075,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           duration: message.audioMessage.seconds,
           mimetype: message.audioMessage.mimetype,
           ptt: message.audioMessage.ptt,
-          url: message.audioMessage.url
+          url: message.audioMessage.url,
+          platform: 'whatsapp'
         };
 
         // Procesar audio con IA si tiene URL
@@ -2178,7 +2187,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // Create user message with enhanced metadata
+      // Create user message with enhanced metadata and channel information
       const messageMetadata = {
         whatsapp: true,
         from,
@@ -2187,7 +2196,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: messageTimestamp ? messageTimestamp * 1000 : Date.now(),
         messageType,
         platform: 'whatsapp',
-        evolutionApi: true
+        evolutionApi: true,
+        channelInfo,
+        messageSource: 'whatsapp-evolution',
+        processedByAI: !!processedContent
       };
 
       if (mediaInfo) {
