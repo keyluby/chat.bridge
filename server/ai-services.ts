@@ -87,8 +87,30 @@ export async function transcribeAudio(audioBuffer: Buffer, originalName: string)
       fs.mkdirSync(tempDir, { recursive: true });
     }
 
-    const tempFilePath = path.join(tempDir, `audio_${Date.now()}_${originalName}`);
+    // Determine file extension based on WhatsApp audio format
+    // WhatsApp typically sends .opus files, but we need to save as .ogg for OpenAI
+    let fileExtension = '.ogg';
+    if (originalName.includes('.')) {
+      const ext = path.extname(originalName).toLowerCase();
+      // Map unsupported formats to supported ones
+      if (['.opus'].includes(ext)) {
+        fileExtension = '.ogg';
+      } else if (['.m4a', '.mp3', '.mp4', '.mpeg', '.mpga', '.oga', '.ogg', '.wav', '.webm', '.flac'].includes(ext)) {
+        fileExtension = ext;
+      } else {
+        fileExtension = '.ogg'; // Default fallback
+      }
+    }
+
+    const tempFilePath = path.join(tempDir, `audio_${Date.now()}${fileExtension}`);
     fs.writeFileSync(tempFilePath, audioBuffer);
+
+    console.log('🎤 Audio file created for transcription:', {
+      originalName,
+      tempPath: tempFilePath,
+      size: audioBuffer.length,
+      extension: fileExtension
+    });
 
     const audioReadStream = fs.createReadStream(tempFilePath);
 
@@ -102,13 +124,15 @@ export async function transcribeAudio(audioBuffer: Buffer, originalName: string)
     // Clean up temporary file
     fs.unlinkSync(tempFilePath);
 
+    console.log('✅ Audio transcription successful:', transcription.text.substring(0, 100) + '...');
+
     return {
       text: transcription.text,
       duration: 0, // Duration not available in current API response
       language: 'auto-detected', // Language detection automatic
     };
   } catch (error) {
-    console.error('Error transcribing audio:', error);
+    console.error('❌ Error transcribing audio:', error);
     throw new Error('Failed to transcribe audio');
   }
 }

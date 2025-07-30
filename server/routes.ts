@@ -2226,7 +2226,89 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // Process with AI assistant
+      // Implement message buffer system
+      const widget = await storage.getWidgetByAssistant(assistantId);
+      const enableMessageBuffer = widget?.enableMessageBuffer || false;
+      const bufferDelaySeconds = widget?.bufferDelaySeconds || 5;
+
+      if (enableMessageBuffer) {
+        console.log(`📦 Message buffer enabled, waiting ${bufferDelaySeconds} seconds for more messages...`);
+        
+        // Set a timeout to process buffered messages
+        const bufferKey = `conversation_${conversation.id}`;
+        
+        // Clear any existing timeout for this conversation
+        if (global.messageBuffers && global.messageBuffers[bufferKey]) {
+          clearTimeout(global.messageBuffers[bufferKey].timeoutId);
+        }
+        
+        // Initialize global buffer storage if not exists
+        if (!global.messageBuffers) {
+          global.messageBuffers = {};
+        }
+        
+        // Add message to buffer
+        if (!global.messageBuffers[bufferKey]) {
+          global.messageBuffers[bufferKey] = {
+            messages: [],
+            timeoutId: null
+          };
+        }
+        
+        global.messageBuffers[bufferKey].messages.push({
+          content: messageContent,
+          timestamp: Date.now(),
+          messageType,
+          metadata: messageMetadata
+        });
+        
+        // Set new timeout
+        global.messageBuffers[bufferKey].timeoutId = setTimeout(async () => {
+          try {
+            const bufferedMessages = global.messageBuffers[bufferKey].messages;
+            console.log(`📦 Processing ${bufferedMessages.length} buffered messages for conversation ${conversation.id}`);
+            
+            // Combine all buffered messages
+            const combinedContent = bufferedMessages
+              .map(msg => msg.content)
+              .join('\n\n');
+            
+            // Clear the buffer
+            delete global.messageBuffers[bufferKey];
+            
+            // Process combined message with AI
+            await processWithAI(conversation, combinedContent, assistantId);
+            
+          } catch (error) {
+            console.error('❌ Error processing buffered messages:', error);
+            delete global.messageBuffers[bufferKey];
+          }
+        }, bufferDelaySeconds * 1000);
+        
+        console.log(`📦 Message added to buffer (${global.messageBuffers[bufferKey].messages.length} total), processing in ${bufferDelaySeconds}s`);
+        return; // Don't process immediately
+      }
+
+      // Process with AI assistant (non-buffered)
+      await processWithAI(conversation, messageContent, assistantId);
+
+    } catch (error) {
+      console.error('❌ Critical error in WhatsApp webhook:', error);
+      
+      // If response wasn't sent yet, send error response
+      if (!res.headersSent) {
+        res.status(200).json({ 
+          success: true, 
+          message: 'Webhook processed with errors',
+          error: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
+      }
+    }
+  });
+
+  // Función auxiliar para procesar mensajes con IA
+  async function processWithAI(conversation: any, messageContent: string, assistantId: number) {
+    try {
       const assistant = await storage.getAssistant(assistantId);
       if (assistant && assistant.n8nWebhookUrl) {
         try {
@@ -2293,7 +2375,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 responseLength: aiResponseContent.length
               });
 
-              if (enableHumanizedResponses && aiResponseContent.length > 500) {
+              // Aumentar el umbral a 800 caracteres para evitar división innecesaria
+              if (enableHumanizedResponses && aiResponseContent.length > 800) {
                 console.log('📝 Dividiendo respuesta en mensajes humanizados para WhatsApp...');
                 
                 try {
@@ -2473,23 +2556,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         console.log('⚠️ No AI assistant configured for this WhatsApp instance');
       }
-
-      const processingTime = Date.now() - startTime;
-      console.log(`✅ WhatsApp message processed successfully in ${processingTime}ms`);
-
     } catch (error) {
-      console.error('❌ Critical error in WhatsApp webhook:', error);
-      
-      // If response wasn't sent yet, send error response
-      if (!res.headersSent) {
-        res.status(200).json({ 
-          success: true, 
-          message: 'Webhook processed with errors',
-          error: process.env.NODE_ENV === 'development' ? error.message : undefined
-        });
-      }
+      console.error('❌ Error in processWithAI:', error);
     }
-  });
+  }
 
   // WhatsApp Business API Coexistence Routes
   app.post('/api/assistants/:id/whatsapp/coexistence/setup', async (req, res) => {
