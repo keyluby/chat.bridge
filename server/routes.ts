@@ -2017,10 +2017,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         messageType: Object.keys(message)[0]
       });
 
-      // Enhanced message content extraction
+      // Enhanced message content extraction with AI processing
       let messageContent = '';
       let messageType = 'text';
       let mediaInfo = null;
+      let processedContent = '';
 
       if (message.conversation) {
         messageContent = message.conversation;
@@ -2036,29 +2037,93 @@ export async function registerRoutes(app: Express): Promise<Server> {
           url: message.imageMessage.url,
           caption: message.imageMessage.caption
         };
+
+        // Procesar imagen con IA si tiene URL
+        if (message.imageMessage.url) {
+          try {
+            console.log('🖼️ Procesando imagen con IA...');
+            const imageResponse = await fetch(message.imageMessage.url);
+            if (imageResponse.ok) {
+              const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
+              const analysis = await analyzeImage(imageBuffer, message.imageMessage.mimetype || 'image/jpeg');
+              processedContent = `Imagen analizada: ${analysis.description}`;
+              if (analysis.text) {
+                processedContent += `\nTexto en la imagen: ${analysis.text}`;
+              }
+              if (message.imageMessage.caption) {
+                processedContent += `\nComentario: ${message.imageMessage.caption}`;
+              }
+              messageContent = processedContent;
+              console.log('✅ Imagen procesada exitosamente');
+            }
+          } catch (error) {
+            console.error('❌ Error procesando imagen:', error);
+            messageContent = message.imageMessage.caption || 'Imagen enviada (no se pudo procesar)';
+          }
+        }
       } else if (message.audioMessage) {
-        messageContent = '[Audio] Mensaje de voz';
         messageType = 'audio';
         mediaInfo = {
           duration: message.audioMessage.seconds,
           mimetype: message.audioMessage.mimetype,
-          ptt: message.audioMessage.ptt
+          ptt: message.audioMessage.ptt,
+          url: message.audioMessage.url
         };
+
+        // Procesar audio con IA si tiene URL
+        if (message.audioMessage.url) {
+          try {
+            console.log('🎤 Procesando audio con IA...');
+            const audioResponse = await fetch(message.audioMessage.url);
+            if (audioResponse.ok) {
+              const audioBuffer = Buffer.from(await audioResponse.arrayBuffer());
+              const transcription = await transcribeAudio(audioBuffer, `whatsapp_audio_${Date.now()}.ogg`);
+              processedContent = `Mensaje de voz transcrito: "${transcription.text}"`;
+              messageContent = processedContent;
+              console.log('✅ Audio transcrito exitosamente:', transcription.text);
+            }
+          } catch (error) {
+            console.error('❌ Error transcribiendo audio:', error);
+            messageContent = '[Audio] Mensaje de voz (no se pudo transcribir)';
+          }
+        } else {
+          messageContent = '[Audio] Mensaje de voz';
+        }
       } else if (message.documentMessage) {
-        messageContent = `[Documento] ${message.documentMessage.fileName || 'Archivo'}`;
         messageType = 'document';
+        messageContent = `[Documento] ${message.documentMessage.fileName || 'Archivo'}`;
         mediaInfo = {
           fileName: message.documentMessage.fileName,
           mimetype: message.documentMessage.mimetype,
-          fileLength: message.documentMessage.fileLength
+          fileLength: message.documentMessage.fileLength,
+          url: message.documentMessage.url
         };
+
+        // Procesar documento si es de texto plano
+        if (message.documentMessage.url && message.documentMessage.mimetype === 'text/plain') {
+          try {
+            console.log('📄 Procesando documento de texto...');
+            const docResponse = await fetch(message.documentMessage.url);
+            if (docResponse.ok) {
+              const docContent = await docResponse.text();
+              const analysis = await analyzeDocument(docContent, message.documentMessage.fileName || 'documento.txt');
+              processedContent = `Documento analizado: ${analysis}`;
+              messageContent = processedContent;
+              console.log('✅ Documento procesado exitosamente');
+            }
+          } catch (error) {
+            console.error('❌ Error procesando documento:', error);
+            messageContent = `[Documento] ${message.documentMessage.fileName || 'Archivo'} (no se pudo procesar)`;
+          }
+        }
       } else if (message.videoMessage) {
         messageContent = message.videoMessage.caption || '[Video] Video enviado';
         messageType = 'video';
         mediaInfo = {
           duration: message.videoMessage.seconds,
           mimetype: message.videoMessage.mimetype,
-          caption: message.videoMessage.caption
+          caption: message.videoMessage.caption,
+          url: message.videoMessage.url
         };
       } else if (message.stickerMessage) {
         messageContent = '[Sticker] Sticker enviado';
@@ -2185,6 +2250,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             aiPayload.media = mediaInfo;
           }
 
+          // Agregar información de contenido procesado por IA
+          if (processedContent) {
+            aiPayload.processedContent = processedContent;
+            aiPayload.aiProcessed = true;
+          }
+
           const aiResponse = await fetch(assistant.n8nWebhookUrl, {
             method: 'POST',
             headers: {
@@ -2209,59 +2280,187 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (aiResponseContent && aiResponseContent.trim()) {
               console.log('✅ AI response received, length:', aiResponseContent.length);
               
-              // Create AI message
-              const aiMessage = await storage.createMessage({
-                conversationId: conversation.id,
-                content: aiResponseContent,
-                sender: 'ai',
-                messageType: 'text',
-                metadata: { 
-                  whatsapp: true,
-                  platform: 'whatsapp',
-                  aiGenerated: true,
-                  processingTime: Date.now() - startTime
-                }
+              // Get widget configuration to check for humanized responses
+              const widget = await storage.getWidgetByAssistant(assistantId);
+              const enableHumanizedResponses = widget?.enableHumanizedResponses || false;
+              const responseDelaySeconds = widget?.responseDelaySeconds || 2;
+              const maxResponseMessages = widget?.maxResponseMessages || 4;
+
+              console.log(`🤖 WhatsApp Response Processing:`, {
+                enableHumanizedResponses,
+                responseDelaySeconds,
+                maxResponseMessages,
+                responseLength: aiResponseContent.length
               });
 
-              // Broadcast AI response
-              broadcastToConversation(conversation.id, {
-                type: 'new_message',
-                conversationId: conversation.id,
-                sessionId: conversation.sessionId,
-                message: {
-                  id: aiMessage.id,
-                  content: aiResponseContent,
-                  sender: 'ai',
-                  timestamp: aiMessage.timestamp,
-                  platform: 'whatsapp'
-                }
-              });
-
-              // Send response back to WhatsApp
-              const whatsappInstance = await storage.getEvolutionWhatsappInstance(assistantId);
-              if (whatsappInstance && whatsappInstance.apiKey) {
+              if (enableHumanizedResponses && aiResponseContent.length > 500) {
+                console.log('📝 Dividiendo respuesta en mensajes humanizados para WhatsApp...');
+                
                 try {
-                  const sendMessageResponse = await fetch(`${whatsappInstance.evolutionApiUrl}/message/sendText/${whatsappInstance.instanceName}`, {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'apikey': whatsappInstance.apiKey
-                    },
-                    body: JSON.stringify({
-                      number: from,
-                      text: aiResponseContent,
-                      delay: 1000 // Add slight delay for natural feel
-                    }),
-                    timeout: 10000
+                  const humanizedResponse = await splitResponseIntoHumanMessages(aiResponseContent, maxResponseMessages);
+                  console.log(`✅ Respuesta dividida en ${humanizedResponse.messages.length} mensajes`);
+
+                  // Send each message with humanized timing
+                  const whatsappInstance = await storage.getEvolutionWhatsappInstance(assistantId);
+                  if (whatsappInstance && whatsappInstance.apiKey) {
+                    for (let i = 0; i < humanizedResponse.messages.length; i++) {
+                      const messageText = humanizedResponse.messages[i];
+                      
+                      // Calculate delay for this message
+                      const messageDelay = i === 0 ? 1000 : (responseDelaySeconds * 1000);
+                      
+                      // Wait before sending (except for first message)
+                      if (i > 0) {
+                        await new Promise(resolve => setTimeout(resolve, messageDelay));
+                      }
+
+                      // Create message in database
+                      const aiMessage = await storage.createMessage({
+                        conversationId: conversation.id,
+                        content: messageText,
+                        sender: 'ai',
+                        messageType: 'text',
+                        metadata: { 
+                          whatsapp: true,
+                          platform: 'whatsapp',
+                          aiGenerated: true,
+                          humanized: true,
+                          messageIndex: i + 1,
+                          totalMessages: humanizedResponse.messages.length,
+                          processingTime: Date.now() - startTime
+                        }
+                      });
+
+                      // Broadcast to dashboard
+                      broadcastToConversation(conversation.id, {
+                        type: 'new_message',
+                        conversationId: conversation.id,
+                        sessionId: conversation.sessionId,
+                        message: {
+                          id: aiMessage.id,
+                          content: messageText,
+                          sender: 'ai',
+                          timestamp: aiMessage.timestamp,
+                          platform: 'whatsapp'
+                        }
+                      });
+
+                      // Send to WhatsApp
+                      try {
+                        const sendMessageResponse = await fetch(`${whatsappInstance.evolutionApiUrl}/message/sendText/${whatsappInstance.instanceName}`, {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': whatsappInstance.apiKey
+                          },
+                          body: JSON.stringify({
+                            number: from,
+                            text: messageText,
+                            delay: messageDelay
+                          }),
+                          timeout: 10000
+                        });
+
+                        if (sendMessageResponse.ok) {
+                          console.log(`✅ Mensaje humanizado ${i + 1}/${humanizedResponse.messages.length} enviado a WhatsApp`);
+                        } else {
+                          console.error(`❌ Error enviando mensaje ${i + 1} a WhatsApp:`, sendMessageResponse.status);
+                        }
+                      } catch (sendError) {
+                        console.error(`❌ Error enviando mensaje ${i + 1} a WhatsApp:`, sendError);
+                      }
+                    }
+                  }
+                } catch (splitError) {
+                  console.error('❌ Error dividiendo respuesta:', splitError);
+                  // Fallback to single message
+                  const aiMessage = await storage.createMessage({
+                    conversationId: conversation.id,
+                    content: aiResponseContent,
+                    sender: 'ai',
+                    messageType: 'text',
+                    metadata: { 
+                      whatsapp: true,
+                      platform: 'whatsapp',
+                      aiGenerated: true,
+                      processingTime: Date.now() - startTime
+                    }
                   });
 
-                  if (sendMessageResponse.ok) {
-                    console.log('✅ AI response sent to WhatsApp successfully');
-                  } else {
-                    console.error('❌ Failed to send AI response to WhatsApp:', sendMessageResponse.status);
+                  // Send single message to WhatsApp
+                  const whatsappInstance = await storage.getEvolutionWhatsappInstance(assistantId);
+                  if (whatsappInstance && whatsappInstance.apiKey) {
+                    await fetch(`${whatsappInstance.evolutionApiUrl}/message/sendText/${whatsappInstance.instanceName}`, {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': whatsappInstance.apiKey
+                      },
+                      body: JSON.stringify({
+                        number: from,
+                        text: aiResponseContent,
+                        delay: 1000
+                      })
+                    });
                   }
-                } catch (sendError) {
-                  console.error('❌ Error sending AI response to WhatsApp:', sendError);
+                }
+              } else {
+                // Single message response
+                console.log('📤 Enviando respuesta única a WhatsApp');
+                
+                const aiMessage = await storage.createMessage({
+                  conversationId: conversation.id,
+                  content: aiResponseContent,
+                  sender: 'ai',
+                  messageType: 'text',
+                  metadata: { 
+                    whatsapp: true,
+                    platform: 'whatsapp',
+                    aiGenerated: true,
+                    processingTime: Date.now() - startTime
+                  }
+                });
+
+                // Broadcast AI response
+                broadcastToConversation(conversation.id, {
+                  type: 'new_message',
+                  conversationId: conversation.id,
+                  sessionId: conversation.sessionId,
+                  message: {
+                    id: aiMessage.id,
+                    content: aiResponseContent,
+                    sender: 'ai',
+                    timestamp: aiMessage.timestamp,
+                    platform: 'whatsapp'
+                  }
+                });
+
+                // Send response back to WhatsApp
+                const whatsappInstance = await storage.getEvolutionWhatsappInstance(assistantId);
+                if (whatsappInstance && whatsappInstance.apiKey) {
+                  try {
+                    const sendMessageResponse = await fetch(`${whatsappInstance.evolutionApiUrl}/message/sendText/${whatsappInstance.instanceName}`, {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': whatsappInstance.apiKey
+                      },
+                      body: JSON.stringify({
+                        number: from,
+                        text: aiResponseContent,
+                        delay: responseDelaySeconds * 1000 // Apply widget delay setting
+                      }),
+                      timeout: 10000
+                    });
+
+                    if (sendMessageResponse.ok) {
+                      console.log('✅ AI response sent to WhatsApp successfully');
+                    } else {
+                      console.error('❌ Failed to send AI response to WhatsApp:', sendMessageResponse.status);
+                    }
+                  } catch (sendError) {
+                    console.error('❌ Error sending AI response to WhatsApp:', sendError);
+                  }
                 }
               }
             }
