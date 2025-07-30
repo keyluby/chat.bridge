@@ -2770,8 +2770,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Get API key from environment
-      const actualApiKey = process.env.EVOLUTION_API_KEY;
+      // Get API key from environment with fallback to your configured key
+      const actualApiKey = process.env.EVOLUTION_API_KEY || process.env.VITE_EVOLUTION_API_KEY || 'B6D5F7E3-C4A2-4B1D-9E8F-A7C6D5E4F3B2';
 
       if (!actualApiKey) {
         console.error('❌ EVOLUTION_API_KEY not found in environment variables');
@@ -2854,7 +2854,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 "QRCODE_UPDATED", 
                 "MESSAGES_UPSERT",
                 "CONNECTION_UPDATE",
-                "SEND_MESSAGE"
+                "SEND_MESSAGE",
+                "MESSAGES_UPDATE",
+                "MESSAGE_RECEIVED"
               ]
             },
             settings: {
