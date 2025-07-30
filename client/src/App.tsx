@@ -24,7 +24,6 @@ import FacebookDiagnostics from "@/pages/facebook-diagnostics";
 import { queryClient } from "@/lib/queryClient";
 import ConfigureAssistant from "@/pages/assistant-config";
 import AssistantChannels from "@/pages/assistant-channels";
-import WidgetDemo from "@/pages/widget-demo";
 
 export default function App() {
   return (
