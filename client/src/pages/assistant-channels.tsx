@@ -1,7 +1,7 @@
 
 import React, { useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { 
   ArrowLeft,
   MessageCircle,
@@ -34,7 +35,7 @@ export default function AssistantChannels() {
   const assistantId = parseInt(params.id as string);
   const [activeTab, setActiveTab] = useState("whatsapp");
 
-  // Configuraciones específicas por canal
+  // Configuraciones específicas por canal - ahora desde la API
   const [whatsappConfig, setWhatsappConfig] = useState({
     enableHumanizedResponses: true,
     responseDelaySeconds: 2,
@@ -68,12 +69,93 @@ export default function AssistantChannels() {
   });
 
   // Fetch assistant data
-  const { data: assistant } = useQuery({
+  const { data: assistant, isLoading } = useQuery({
     queryKey: [`/api/assistants/${assistantId}`],
+    queryFn: async () => {
+      const response = await fetch(`/api/assistants/${assistantId}`);
+      if (!response.ok) throw new Error('Failed to fetch assistant');
+      return response.json();
+    },
     enabled: !!assistantId
   });
 
-  if (!assistant) {
+  // Fetch channel configurations
+  const { data: whatsappChannelConfig } = useQuery({
+    queryKey: [`/api/assistants/${assistantId}/channel-configurations/whatsapp`],
+    queryFn: async () => {
+      const response = await fetch(`/api/assistants/${assistantId}/channel-configurations/whatsapp`);
+      if (!response.ok) throw new Error('Failed to fetch WhatsApp config');
+      return response.json();
+    },
+    enabled: !!assistantId
+  });
+
+  const { data: facebookChannelConfig } = useQuery({
+    queryKey: [`/api/assistants/${assistantId}/channel-configurations/facebook_messenger`],
+    queryFn: async () => {
+      const response = await fetch(`/api/assistants/${assistantId}/channel-configurations/facebook_messenger`);
+      if (!response.ok) throw new Error('Failed to fetch Facebook config');
+      return response.json();
+    },
+    enabled: !!assistantId
+  });
+
+  const { data: instagramChannelConfig } = useQuery({
+    queryKey: [`/api/assistants/${assistantId}/channel-configurations/instagram_direct`],
+    queryFn: async () => {
+      const response = await fetch(`/api/assistants/${assistantId}/channel-configurations/instagram_direct`);
+      if (!response.ok) throw new Error('Failed to fetch Instagram config');
+      return response.json();
+    },
+    enabled: !!assistantId
+  });
+
+  // Update local state when data loads
+  React.useEffect(() => {
+    if (whatsappChannelConfig) {
+      setWhatsappConfig(prev => ({ ...prev, ...whatsappChannelConfig }));
+    }
+  }, [whatsappChannelConfig]);
+
+  React.useEffect(() => {
+    if (facebookChannelConfig) {
+      setFacebookConfig(prev => ({ ...prev, ...facebookChannelConfig }));
+    }
+  }, [facebookChannelConfig]);
+
+  React.useEffect(() => {
+    if (instagramChannelConfig) {
+      setInstagramConfig(prev => ({ ...prev, ...instagramChannelConfig }));
+    }
+  }, [instagramChannelConfig]);
+
+  // Mutation for saving channel configurations
+  const saveChannelConfigMutation = useMutation({
+    mutationFn: async ({ platform, config }: { platform: string; config: any }) => {
+      return await apiRequest({
+        method: 'POST',
+        url: `/api/assistants/${assistantId}/channel-configurations`,
+        body: { platform, ...config }
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Configuración guardada",
+        description: "La configuración del canal se ha guardado exitosamente.",
+      });
+      // Invalidate and refetch
+      queryClient.invalidateQueries({ queryKey: [`/api/assistants/${assistantId}/channel-configurations`] });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Error al guardar la configuración",
+        variant: "destructive",
+      });
+    }
+  });
+
+  if (isLoading || !assistant) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">

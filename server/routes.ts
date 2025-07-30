@@ -5,9 +5,9 @@ import { storage } from "./storage";
 import { n8nService, N8NService } from "./n8nService";
 import { db } from "./db";
 import { 
-  agencies, clients, assistants, widgets, conversations, messages, evolutionWhatsappInstances, socialMediaIntegrations,
+  agencies, clients, assistants, widgets, conversations, messages, evolutionWhatsappInstances, socialMediaIntegrations, channelConfigurations,
   type Agency, type Client, type Assistant, type Widget, type Conversation, type Message,
-  type EvolutionWhatsappInstance, type SocialMediaIntegration
+  type EvolutionWhatsappInstance, type SocialMediaIntegration, type ChannelConfiguration
 } from "@shared/schema";
 import { eq, desc, and, count, isNull, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -360,6 +360,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error deleting Facebook Messenger integration:', error);
       res.status(500).json({ message: "Error deleting integration" });
+    }
+  });
+
+  // Channel Configuration APIs - Configuraciones específicas por canal
+  app.get('/api/assistants/:assistantId/channel-configurations', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const configurations = await storage.getChannelConfigurations(assistantId);
+      res.json(configurations);
+    } catch (error) {
+      console.error('Error fetching channel configurations:', error);
+      res.status(500).json({ message: "Error fetching channel configurations" });
+    }
+  });
+
+  app.get('/api/assistants/:assistantId/channel-configurations/:platform', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const platform = req.params.platform;
+      const configuration = await storage.getChannelConfiguration(assistantId, platform);
+      
+      if (!configuration) {
+        // Return default configuration for the platform
+        const defaultConfig = {
+          assistantId,
+          platform,
+          enableHumanizedResponses: platform === 'whatsapp' ? true : false,
+          responseDelaySeconds: platform === 'whatsapp' ? 2 : 1,
+          maxResponseMessages: platform === 'whatsapp' ? 4 : 2,
+          enableMessageBuffer: platform === 'whatsapp' ? true : false,
+          bufferDelaySeconds: 5,
+          enableAudioTranscription: platform === 'whatsapp' || platform === 'web_widget',
+          enableImageAnalysis: true,
+          enableDocumentProcessing: platform === 'whatsapp' || platform === 'web_widget',
+          enableLocationHandling: platform === 'whatsapp',
+          isActive: true
+        };
+        return res.json(defaultConfig);
+      }
+      
+      res.json(configuration);
+    } catch (error) {
+      console.error('Error fetching channel configuration:', error);
+      res.status(500).json({ message: "Error fetching channel configuration" });
+    }
+  });
+
+  app.post('/api/assistants/:assistantId/channel-configurations', async (req, res) => {
+    try {
+      const assistantId = parseInt(req.params.assistantId);
+      const configData = { ...req.body, assistantId };
+      
+      // Check if configuration already exists for this platform
+      const existingConfig = await storage.getChannelConfiguration(assistantId, configData.platform);
+      
+      if (existingConfig) {
+        // Update existing configuration
+        const updatedConfig = await storage.updateChannelConfiguration(existingConfig.id, configData);
+        res.json(updatedConfig);
+      } else {
+        // Create new configuration
+        const newConfig = await storage.createChannelConfiguration(configData);
+        res.json(newConfig);
+      }
+    } catch (error) {
+      console.error('Error saving channel configuration:', error);
+      res.status(500).json({ message: "Error saving channel configuration" });
+    }
+  });
+
+  app.put('/api/assistants/:assistantId/channel-configurations/:id', async (req, res) => {
+    try {
+      const configId = parseInt(req.params.id);
+      const updatedConfig = await storage.updateChannelConfiguration(configId, req.body);
+      res.json(updatedConfig);
+    } catch (error) {
+      console.error('Error updating channel configuration:', error);
+      res.status(500).json({ message: "Error updating channel configuration" });
+    }
+  });
+
+  app.delete('/api/assistants/:assistantId/channel-configurations/:id', async (req, res) => {
+    try {
+      const configId = parseInt(req.params.id);
+      await storage.deleteChannelConfiguration(configId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting channel configuration:', error);
+      res.status(500).json({ message: "Error deleting channel configuration" });
     }
   });
 
