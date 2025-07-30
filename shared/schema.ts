@@ -152,35 +152,6 @@ export const socialMediaIntegrations = pgTable("social_media_integrations", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-// Configuraciones específicas por canal
-export const channelConfigurations = pgTable("channel_configurations", {
-  id: serial("id").primaryKey(),
-  assistantId: integer("assistant_id").references(() => assistants.id).notNull(),
-  platform: varchar("platform", { length: 50 }).notNull(), // 'whatsapp', 'facebook_messenger', 'instagram_direct', 'web_widget'
-  
-  // Configuraciones de respuestas humanizadas
-  enableHumanizedResponses: boolean("enable_humanized_responses").default(false).notNull(),
-  responseDelaySeconds: integer("response_delay_seconds").default(2).notNull(),
-  maxResponseMessages: integer("max_response_messages").default(4).notNull(),
-  
-  // Configuraciones de buffer de mensajes
-  enableMessageBuffer: boolean("enable_message_buffer").default(false).notNull(),
-  bufferDelaySeconds: integer("buffer_delay_seconds").default(5).notNull(),
-  
-  // Configuraciones de procesamiento multimedia
-  enableAudioTranscription: boolean("enable_audio_transcription").default(true).notNull(),
-  enableImageAnalysis: boolean("enable_image_analysis").default(true).notNull(),
-  enableDocumentProcessing: boolean("enable_document_processing").default(true).notNull(),
-  enableLocationHandling: boolean("enable_location_handling").default(false).notNull(),
-  
-  // Configuraciones específicas por plataforma
-  platformSpecificConfig: json("platform_specific_config"), // Configuraciones únicas por plataforma
-  
-  isActive: boolean("is_active").default(true).notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
-
 // Relations
 export const agenciesRelations = relations(agencies, ({ many }) => ({
   clients: many(clients),
@@ -204,7 +175,6 @@ export const assistantsRelations = relations(assistants, ({ one, many }) => ({
   conversations: many(conversations),
   evolutionWhatsappInstances: many(evolutionWhatsappInstances),
   socialMediaIntegrations: many(socialMediaIntegrations),
-  channelConfigurations: many(channelConfigurations),
 }));
 
 export const widgetsRelations = relations(widgets, ({ one }) => ({
@@ -243,13 +213,6 @@ export const evolutionWhatsappInstancesRelations = relations(evolutionWhatsappIn
 export const socialMediaIntegrationsRelations = relations(socialMediaIntegrations, ({ one }) => ({
   assistant: one(assistants, {
     fields: [socialMediaIntegrations.assistantId],
-    references: [assistants.id],
-  }),
-}));
-
-export const channelConfigurationsRelations = relations(channelConfigurations, ({ one }) => ({
-  assistant: one(assistants, {
-    fields: [channelConfigurations.assistantId],
     references: [assistants.id],
   }),
 }));
@@ -309,12 +272,6 @@ export const insertEvolutionWhatsappInstanceSchema = createInsertSchema(evolutio
   updatedAt: true,
 });
 
-export const insertChannelConfigurationSchema = createInsertSchema(channelConfigurations).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
 export const insertSocialMediaIntegrationSchema = createInsertSchema(socialMediaIntegrations).omit({
   id: true,
   createdAt: true,
@@ -330,7 +287,6 @@ export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type EvolutionWhatsappInstance = typeof evolutionWhatsappInstances.$inferSelect;
 export type SocialMediaIntegration = typeof socialMediaIntegrations.$inferSelect;
-export type ChannelConfiguration = typeof channelConfigurations.$inferSelect;
 
 export type InsertAgency = z.infer<typeof insertAgencySchema>;
 export type InsertClient = z.infer<typeof insertClientSchema>;
@@ -340,7 +296,6 @@ export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type InsertEvolutionWhatsappInstance = z.infer<typeof insertEvolutionWhatsappInstanceSchema>;
 export type InsertSocialMediaIntegration = z.infer<typeof insertSocialMediaIntegrationSchema>;
-export type InsertChannelConfiguration = z.infer<typeof insertChannelConfigurationSchema>;
 
 // Additional schemas for API endpoints
 export const webhookMessageSchema = z.object({

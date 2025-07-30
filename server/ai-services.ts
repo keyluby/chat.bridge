@@ -87,30 +87,8 @@ export async function transcribeAudio(audioBuffer: Buffer, originalName: string)
       fs.mkdirSync(tempDir, { recursive: true });
     }
 
-    // Determine file extension based on WhatsApp audio format
-    // WhatsApp typically sends .opus files, but we need to save as .ogg for OpenAI
-    let fileExtension = '.ogg';
-    if (originalName.includes('.')) {
-      const ext = path.extname(originalName).toLowerCase();
-      // Map unsupported formats to supported ones
-      if (['.opus'].includes(ext)) {
-        fileExtension = '.ogg';
-      } else if (['.m4a', '.mp3', '.mp4', '.mpeg', '.mpga', '.oga', '.ogg', '.wav', '.webm', '.flac'].includes(ext)) {
-        fileExtension = ext;
-      } else {
-        fileExtension = '.ogg'; // Default fallback
-      }
-    }
-
-    const tempFilePath = path.join(tempDir, `audio_${Date.now()}${fileExtension}`);
+    const tempFilePath = path.join(tempDir, `audio_${Date.now()}_${originalName}`);
     fs.writeFileSync(tempFilePath, audioBuffer);
-
-    console.log('🎤 Audio file created for transcription:', {
-      originalName,
-      tempPath: tempFilePath,
-      size: audioBuffer.length,
-      extension: fileExtension
-    });
 
     const audioReadStream = fs.createReadStream(tempFilePath);
 
@@ -124,15 +102,13 @@ export async function transcribeAudio(audioBuffer: Buffer, originalName: string)
     // Clean up temporary file
     fs.unlinkSync(tempFilePath);
 
-    console.log('✅ Audio transcription successful:', transcription.text.substring(0, 100) + '...');
-
     return {
       text: transcription.text,
       duration: 0, // Duration not available in current API response
       language: 'auto-detected', // Language detection automatic
     };
   } catch (error) {
-    console.error('❌ Error transcribing audio:', error);
+    console.error('Error transcribing audio:', error);
     throw new Error('Failed to transcribe audio');
   }
 }
@@ -206,12 +182,11 @@ Reglas importantes:
 2. Cada mensaje debe ser una oración o pensamiento completo
 3. Mantén el orden lógico y flujo natural
 4. Los mensajes deben sonar como una conversación humana real
-5. SIEMPRE divide en al menos 2-3 mensajes para crear conversación natural
+5. Si la respuesta es corta (1-2 oraciones), devuelve solo 1 mensaje
 6. Conserva todo el contenido original, no omitas información
 7. IMPORTANTE: Si hay contenido <iframe>, manténlo completo e intacto en uno de los mensajes
 8. NO modifiques ni dividas el contenido de los tags <iframe>
 9. Preserva todo el HTML tal como está
-10. Divide incluso respuestas cortas en 2-3 mensajes para simular conversación humana
 
 Responde SOLO con un JSON en este formato:
 {

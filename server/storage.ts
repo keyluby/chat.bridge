@@ -1,9 +1,9 @@
 import { 
-  agencies, clients, assistants, widgets, conversations, messages, evolutionWhatsappInstances, socialMediaIntegrations, channelConfigurations,
+  agencies, clients, assistants, widgets, conversations, messages, evolutionWhatsappInstances, socialMediaIntegrations,
   type Agency, type Client, type Assistant, type Widget, type Conversation, type Message, 
-  type EvolutionWhatsappInstance, type SocialMediaIntegration, type ChannelConfiguration,
+  type EvolutionWhatsappInstance, type SocialMediaIntegration,
   type InsertAgency, type InsertClient, type InsertAssistant, type InsertWidget, 
-  type InsertConversation, type InsertMessage, type InsertEvolutionWhatsappInstance, type InsertSocialMediaIntegration, type InsertChannelConfiguration
+  type InsertConversation, type InsertMessage, type InsertEvolutionWhatsappInstance, type InsertSocialMediaIntegration
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, count, or, inArray, isNull, sql, asc } from "drizzle-orm";
@@ -70,13 +70,6 @@ interface IStorage {
   getSocialMediaIntegration(platform: string, assistantId: number): Promise<SocialMediaIntegration | undefined>;
   updateSocialMediaIntegration(id: number, updates: Partial<SocialMediaIntegration>): Promise<SocialMediaIntegration>;
   deleteSocialMediaIntegration(id: number): Promise<void>;
-
-  // Channel Configuration methods
-  createChannelConfiguration(config: InsertChannelConfiguration): Promise<ChannelConfiguration>;
-  getChannelConfiguration(assistantId: number, platform: string): Promise<ChannelConfiguration | undefined>;
-  getChannelConfigurations(assistantId: number): Promise<ChannelConfiguration[]>;
-  updateChannelConfiguration(id: number, updates: Partial<ChannelConfiguration>): Promise<ChannelConfiguration>;
-  deleteChannelConfiguration(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -778,49 +771,6 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(socialMediaIntegrations)
       .where(eq(socialMediaIntegrations.id, id));
-  }
-
-  // Channel Configuration methods
-  async createChannelConfiguration(config: InsertChannelConfiguration): Promise<ChannelConfiguration> {
-    const [newConfig] = await db
-      .insert(channelConfigurations)
-      .values(config)
-      .returning();
-    return newConfig;
-  }
-
-  async getChannelConfiguration(assistantId: number, platform: string): Promise<ChannelConfiguration | undefined> {
-    const [config] = await db
-      .select()
-      .from(channelConfigurations)
-      .where(and(
-        eq(channelConfigurations.assistantId, assistantId),
-        eq(channelConfigurations.platform, platform)
-      ));
-    return config || undefined;
-  }
-
-  async getChannelConfigurations(assistantId: number): Promise<ChannelConfiguration[]> {
-    return await db
-      .select()
-      .from(channelConfigurations)
-      .where(eq(channelConfigurations.assistantId, assistantId))
-      .orderBy(asc(channelConfigurations.platform));
-  }
-
-  async updateChannelConfiguration(id: number, updates: Partial<ChannelConfiguration>): Promise<ChannelConfiguration> {
-    const [updatedConfig] = await db
-      .update(channelConfigurations)
-      .set({ ...updates, updatedAt: new Date() })
-      .where(eq(channelConfigurations.id, id))
-      .returning();
-    return updatedConfig;
-  }
-
-  async deleteChannelConfiguration(id: number): Promise<void> {
-    await db
-      .delete(channelConfigurations)
-      .where(eq(channelConfigurations.id, id));
   }
 }
 

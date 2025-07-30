@@ -243,9 +243,9 @@ export default function AssistantsPage() {
 
                     {/* Actions */}
                     <div className="flex gap-2 pt-2">
-                      <Link href={`/assistant/${assistant.id}/channels`} className="flex-1">
+                      <Link href={`/assistant/${assistant.id}`} className="flex-1">
                         <Button variant="outline" className="w-full bg-white bg-opacity-80 hover:bg-opacity-100">
-                          Canales
+                          Ver Dashboard
                         </Button>
                       </Link>
                       <Link href={`/assistant/${assistant.id}/configure`} className="flex-1">

@@ -22,8 +22,6 @@ import TestFacebookIntegration from "@/pages/test-facebook-integration";
 import FacebookMetaConfig from "@/pages/facebook-meta-config";
 import FacebookDiagnostics from "@/pages/facebook-diagnostics";
 import { queryClient } from "@/lib/queryClient";
-import ConfigureAssistant from "@/pages/assistant-config";
-import AssistantChannels from "@/pages/assistant-channels";
 
 export default function App() {
   return (
@@ -48,9 +46,9 @@ export default function App() {
           <Route path="/add-client" component={ClientConfig} />
           <Route path="/client/:id" component={ClientConfig} />
           <Route path="/client/:id/settings" component={ClientConfig} />
-          <Route path="/assistant/:id/configure" component={ConfigureAssistant} />
-          <Route path="/assistant/:id/channels" component={AssistantChannels} />
+          <Route path="/assistant/:id/configure" component={AssistantConfig} />
           {/* <Route path="/widget-builder/:assistantId?" component={WidgetBuilder} /> */}
+          <Route path="/widget/:assistantId" component={WidgetConfig} />
           <Route path="/widget/:id/configure" component={WidgetConfig} />
           <Route path="/client-widget/:assistantId" component={ClientWidgetConfig} />
           <Route path="/client-widget/:id/configure" component={ClientWidgetConfig} />

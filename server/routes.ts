@@ -5,9 +5,9 @@ import { storage } from "./storage";
 import { n8nService, N8NService } from "./n8nService";
 import { db } from "./db";
 import { 
-  agencies, clients, assistants, widgets, conversations, messages, evolutionWhatsappInstances, socialMediaIntegrations, channelConfigurations,
+  agencies, clients, assistants, widgets, conversations, messages, evolutionWhatsappInstances, socialMediaIntegrations,
   type Agency, type Client, type Assistant, type Widget, type Conversation, type Message,
-  type EvolutionWhatsappInstance, type SocialMediaIntegration, type ChannelConfiguration
+  type EvolutionWhatsappInstance, type SocialMediaIntegration
 } from "@shared/schema";
 import { eq, desc, and, count, isNull, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -360,95 +360,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error deleting Facebook Messenger integration:', error);
       res.status(500).json({ message: "Error deleting integration" });
-    }
-  });
-
-  // Channel Configuration APIs - Configuraciones específicas por canal
-  app.get('/api/assistants/:assistantId/channel-configurations', async (req, res) => {
-    try {
-      const assistantId = parseInt(req.params.assistantId);
-      const configurations = await storage.getChannelConfigurations(assistantId);
-      res.json(configurations);
-    } catch (error) {
-      console.error('Error fetching channel configurations:', error);
-      res.status(500).json({ message: "Error fetching channel configurations" });
-    }
-  });
-
-  app.get('/api/assistants/:assistantId/channel-configurations/:platform', async (req, res) => {
-    try {
-      const assistantId = parseInt(req.params.assistantId);
-      const platform = req.params.platform;
-      const configuration = await storage.getChannelConfiguration(assistantId, platform);
-      
-      if (!configuration) {
-        // Return default configuration for the platform
-        const defaultConfig = {
-          assistantId,
-          platform,
-          enableHumanizedResponses: platform === 'whatsapp' ? true : false,
-          responseDelaySeconds: platform === 'whatsapp' ? 2 : 1,
-          maxResponseMessages: platform === 'whatsapp' ? 4 : 2,
-          enableMessageBuffer: platform === 'whatsapp' ? true : false,
-          bufferDelaySeconds: 5,
-          enableAudioTranscription: platform === 'whatsapp' || platform === 'web_widget',
-          enableImageAnalysis: true,
-          enableDocumentProcessing: platform === 'whatsapp' || platform === 'web_widget',
-          enableLocationHandling: platform === 'whatsapp',
-          isActive: true
-        };
-        return res.json(defaultConfig);
-      }
-      
-      res.json(configuration);
-    } catch (error) {
-      console.error('Error fetching channel configuration:', error);
-      res.status(500).json({ message: "Error fetching channel configuration" });
-    }
-  });
-
-  app.post('/api/assistants/:assistantId/channel-configurations', async (req, res) => {
-    try {
-      const assistantId = parseInt(req.params.assistantId);
-      const configData = { ...req.body, assistantId };
-      
-      // Check if configuration already exists for this platform
-      const existingConfig = await storage.getChannelConfiguration(assistantId, configData.platform);
-      
-      if (existingConfig) {
-        // Update existing configuration
-        const updatedConfig = await storage.updateChannelConfiguration(existingConfig.id, configData);
-        res.json(updatedConfig);
-      } else {
-        // Create new configuration
-        const newConfig = await storage.createChannelConfiguration(configData);
-        res.json(newConfig);
-      }
-    } catch (error) {
-      console.error('Error saving channel configuration:', error);
-      res.status(500).json({ message: "Error saving channel configuration" });
-    }
-  });
-
-  app.put('/api/assistants/:assistantId/channel-configurations/:id', async (req, res) => {
-    try {
-      const configId = parseInt(req.params.id);
-      const updatedConfig = await storage.updateChannelConfiguration(configId, req.body);
-      res.json(updatedConfig);
-    } catch (error) {
-      console.error('Error updating channel configuration:', error);
-      res.status(500).json({ message: "Error updating channel configuration" });
-    }
-  });
-
-  app.delete('/api/assistants/:assistantId/channel-configurations/:id', async (req, res) => {
-    try {
-      const configId = parseInt(req.params.id);
-      await storage.deleteChannelConfiguration(configId);
-      res.json({ success: true });
-    } catch (error) {
-      console.error('Error deleting channel configuration:', error);
-      res.status(500).json({ message: "Error deleting channel configuration" });
     }
   });
 
@@ -2106,28 +2017,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         messageType: Object.keys(message)[0]
       });
 
-      // Enhanced message content extraction with AI processing and better labeling
+      // Enhanced message content extraction with AI processing
       let messageContent = '';
       let messageType = 'text';
       let mediaInfo = null;
       let processedContent = '';
-      let channelInfo = {
-        platform: 'whatsapp',
-        source: 'evolution-api',
-        phoneNumber: from,
-        pushName: pushName || 'Usuario WhatsApp',
-        messageId: key?.id,
-        timestamp: messageTimestamp ? messageTimestamp * 1000 : Date.now()
-      };
 
       if (message.conversation) {
-        messageContent = `[WhatsApp] ${message.conversation}`;
+        messageContent = message.conversation;
         messageType = 'text';
       } else if (message.extendedTextMessage?.text) {
-        messageContent = `[WhatsApp] ${message.extendedTextMessage.text}`;
+        messageContent = message.extendedTextMessage.text;
         messageType = 'text';
       } else if (message.imageMessage) {
-        messageContent = `[WhatsApp - Imagen] ${message.imageMessage.caption || 'Imagen enviada sin descripción'}`;
+        messageContent = message.imageMessage.caption || 'Imagen enviada';
         messageType = 'image';
         mediaInfo = {
           mimetype: message.imageMessage.mimetype,
@@ -2164,8 +2067,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           duration: message.audioMessage.seconds,
           mimetype: message.audioMessage.mimetype,
           ptt: message.audioMessage.ptt,
-          url: message.audioMessage.url,
-          platform: 'whatsapp'
+          url: message.audioMessage.url
         };
 
         // Procesar audio con IA si tiene URL
@@ -2276,7 +2178,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // Create user message with enhanced metadata and channel information
+      // Create user message with enhanced metadata
       const messageMetadata = {
         whatsapp: true,
         from,
@@ -2285,10 +2187,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: messageTimestamp ? messageTimestamp * 1000 : Date.now(),
         messageType,
         platform: 'whatsapp',
-        evolutionApi: true,
-        channelInfo,
-        messageSource: 'whatsapp-evolution',
-        processedByAI: !!processedContent
+        evolutionApi: true
       };
 
       if (mediaInfo) {
@@ -2327,89 +2226,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // Implement message buffer system
-      const widget = await storage.getWidgetByAssistant(assistantId);
-      const enableMessageBuffer = widget?.enableMessageBuffer || false;
-      const bufferDelaySeconds = widget?.bufferDelaySeconds || 5;
-
-      if (enableMessageBuffer) {
-        console.log(`📦 Message buffer enabled, waiting ${bufferDelaySeconds} seconds for more messages...`);
-        
-        // Set a timeout to process buffered messages
-        const bufferKey = `conversation_${conversation.id}`;
-        
-        // Clear any existing timeout for this conversation
-        if (global.messageBuffers && global.messageBuffers[bufferKey]) {
-          clearTimeout(global.messageBuffers[bufferKey].timeoutId);
-        }
-        
-        // Initialize global buffer storage if not exists
-        if (!global.messageBuffers) {
-          global.messageBuffers = {};
-        }
-        
-        // Add message to buffer
-        if (!global.messageBuffers[bufferKey]) {
-          global.messageBuffers[bufferKey] = {
-            messages: [],
-            timeoutId: null
-          };
-        }
-        
-        global.messageBuffers[bufferKey].messages.push({
-          content: messageContent,
-          timestamp: Date.now(),
-          messageType,
-          metadata: messageMetadata
-        });
-        
-        // Set new timeout
-        global.messageBuffers[bufferKey].timeoutId = setTimeout(async () => {
-          try {
-            const bufferedMessages = global.messageBuffers[bufferKey].messages;
-            console.log(`📦 Processing ${bufferedMessages.length} buffered messages for conversation ${conversation.id}`);
-            
-            // Combine all buffered messages
-            const combinedContent = bufferedMessages
-              .map(msg => msg.content)
-              .join('\n\n');
-            
-            // Clear the buffer
-            delete global.messageBuffers[bufferKey];
-            
-            // Process combined message with AI
-            await processWithAI(conversation, combinedContent, assistantId);
-            
-          } catch (error) {
-            console.error('❌ Error processing buffered messages:', error);
-            delete global.messageBuffers[bufferKey];
-          }
-        }, bufferDelaySeconds * 1000);
-        
-        console.log(`📦 Message added to buffer (${global.messageBuffers[bufferKey].messages.length} total), processing in ${bufferDelaySeconds}s`);
-        return; // Don't process immediately
-      }
-
-      // Process with AI assistant (non-buffered)
-      await processWithAI(conversation, messageContent, assistantId);
-
-    } catch (error) {
-      console.error('❌ Critical error in WhatsApp webhook:', error);
-      
-      // If response wasn't sent yet, send error response
-      if (!res.headersSent) {
-        res.status(200).json({ 
-          success: true, 
-          message: 'Webhook processed with errors',
-          error: process.env.NODE_ENV === 'development' ? error.message : undefined
-        });
-      }
-    }
-  });
-
-  // Función auxiliar para procesar mensajes con IA
-  async function processWithAI(conversation: any, messageContent: string, assistantId: number) {
-    try {
+      // Process with AI assistant
       const assistant = await storage.getAssistant(assistantId);
       if (assistant && assistant.n8nWebhookUrl) {
         try {
@@ -2476,8 +2293,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 responseLength: aiResponseContent.length
               });
 
-              // Aumentar el umbral a 800 caracteres para evitar división innecesaria
-              if (enableHumanizedResponses && aiResponseContent.length > 800) {
+              if (enableHumanizedResponses && aiResponseContent.length > 500) {
                 console.log('📝 Dividiendo respuesta en mensajes humanizados para WhatsApp...');
                 
                 try {
@@ -2657,10 +2473,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         console.log('⚠️ No AI assistant configured for this WhatsApp instance');
       }
+
+      const processingTime = Date.now() - startTime;
+      console.log(`✅ WhatsApp message processed successfully in ${processingTime}ms`);
+
     } catch (error) {
-      console.error('❌ Error in processWithAI:', error);
+      console.error('❌ Critical error in WhatsApp webhook:', error);
+      
+      // If response wasn't sent yet, send error response
+      if (!res.headersSent) {
+        res.status(200).json({ 
+          success: true, 
+          message: 'Webhook processed with errors',
+          error: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
+      }
     }
-  }
+  });
 
   // WhatsApp Business API Coexistence Routes
   app.post('/api/assistants/:id/whatsapp/coexistence/setup', async (req, res) => {
