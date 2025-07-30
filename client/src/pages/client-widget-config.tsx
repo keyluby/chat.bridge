@@ -21,11 +21,9 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertWidgetSchema } from "@shared/schema";
 import ChatWidget from "@/components/ChatWidget";
 import ClientSidebar from "@/components/ClientSidebar";
-import EvolutionWhatsAppIntegration from "@/components/EvolutionWhatsAppIntegration";
-import FacebookMessengerIntegration from "@/components/FacebookMessengerIntegration";
-import InstagramDirectIntegration from "@/components/InstagramDirectIntegration";
+
 import { useSessionStorage } from "@/hooks/useSessionStorage";
-import { MessageCircle, Share2, Facebook, Instagram } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { 
   Bot, 
   Save, 
@@ -779,12 +777,11 @@ export default function ClientWidgetConfig() {
                 <Form {...form}>
                   <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
                     <Tabs value={activeTab} onValueChange={setActiveTab}>
-                      <TabsList className={`grid w-full ${isAgencyView ? 'grid-cols-5' : 'grid-cols-5'}`}>
+                      <TabsList className={`grid w-full ${isAgencyView ? 'grid-cols-4' : 'grid-cols-4'}`}>
                         <TabsTrigger value="general">General</TabsTrigger>
                         <TabsTrigger value="tema">Tema</TabsTrigger>
                         <TabsTrigger value="ajustes">Ajustes</TabsTrigger>
                         {isAgencyView && <TabsTrigger value="cliente">Cliente</TabsTrigger>}
-                        {!isAgencyView && <TabsTrigger value="canales">Canales</TabsTrigger>}
                         <TabsTrigger value="codigo">Código</TabsTrigger>
                       </TabsList>
 
@@ -1720,190 +1717,7 @@ export default function ClientWidgetConfig() {
                         </TabsContent>
                       )}
 
-                      {/* Canales Tab - Solo visible para Clientes */}
-                      {!isAgencyView && (
-                        <TabsContent value="canales" className="space-y-4">
-                        <div className="space-y-6">
-                          <div className="flex items-center gap-2">
-                            <Share2 className="h-4 w-4 text-gray-600" />
-                            <h3 className="text-sm font-medium text-gray-900">Integración con Redes Sociales</h3>
-                          </div>
 
-                          <div className="space-y-4">
-                            {/* Facebook/Meta Integration */}
-                            <Card className="border-blue-200">
-                              <CardHeader className="pb-3">
-                                <CardTitle className="flex items-center gap-2 text-sm">
-                                  <Facebook className="h-4 w-4 text-blue-600" />
-                                  Facebook Messenger
-                                </CardTitle>
-                              </CardHeader>
-                              <CardContent className="space-y-4">
-                                <div className="space-y-4">
-                                  <div className="space-y-1">
-                                    <p className="text-sm text-gray-700">Conecta tu asistente con Facebook Messenger usando Meta Graph API</p>
-                                    <p className="text-xs text-gray-500">Responde automáticamente a mensajes en tu página de Facebook con integración oficial de META</p>
-                                  </div>
-
-                                  {/* Facebook Messenger Integration Component */}
-                                  <FacebookMessengerIntegration assistantId={selectedAssistant?.id || 0} />
-
-                                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                                    <div className="flex items-start gap-2">
-                                      <CheckCircle className="h-4 w-4 text-blue-600 mt-0.5" />
-                                      <div className="text-xs text-blue-800">
-                                        <p className="font-medium mb-2">Funcionalidades incluidas:</p>
-                                        <ul className="space-y-1 text-blue-700">
-                                          <li>• Respuestas automáticas con IA</li>
-                                          <li>• Procesamiento de imágenes y audio</li>
-                                          <li>• Integración con N8N webhooks</li>
-                                          <li>• Control humano en tiempo real</li>
-                                          <li>• Historial de conversaciones</li>
-                                          <li>• API oficial de META Graph API</li>
-                                        </ul>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                                    <div className="flex items-start gap-2">
-                                      <Info className="h-4 w-4 text-amber-600 mt-0.5" />
-                                      <div className="text-xs text-amber-800">
-                                        <p className="font-medium mb-1">Requisitos para configurar:</p>
-                                        <ul className="space-y-1 text-amber-700">
-                                          <li>• Página de Facebook Business verificada</li>
-                                          <li>• Meta for Developers app configurada</li>
-                                          <li>• Permisos pages_messaging aprobados</li>
-                                          <li>• Webhook verificado por Meta</li>
-                                        </ul>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </CardContent>
-                            </Card>
-
-                            {/* Instagram Integration */}
-                            <Card className="border-pink-200">
-                              <CardHeader className="pb-3">
-                                <CardTitle className="flex items-center gap-2 text-sm">
-                                  <Instagram className="h-4 w-4 text-pink-600" />
-                                  Instagram Direct
-                                </CardTitle>
-                              </CardHeader>
-                              <CardContent className="space-y-4">
-                                <div className="space-y-4">
-                                  <div className="space-y-1">
-                                    <p className="text-sm text-gray-700">Conecta tu asistente con Instagram Direct Messages usando Meta Graph API</p>
-                                    <p className="text-xs text-gray-500">Responde automáticamente a mensajes directos en Instagram con integración oficial de META</p>
-                                  </div>
-
-                                  {/* Instagram Direct Integration Component */}
-                                  <InstagramDirectIntegration assistantId={selectedAssistant?.id || 0} />
-
-                                  <div className="bg-pink-50 border border-pink-200 rounded-lg p-4">
-                                    <div className="flex items-start gap-2">
-                                      <CheckCircle className="h-4 w-4 text-pink-600 mt-0.5" />
-                                      <div className="text-xs text-pink-800">
-                                        <p className="font-medium mb-2">Funcionalidades incluidas:</p>
-                                        <ul className="space-y-1 text-pink-700">
-                                          <li>• Respuestas automáticas con IA</li>
-                                          <li>• Procesamiento de imágenes y multimedia</li>
-                                          <li>• Integración con N8N webhooks</li>
-                                          <li>• Control humano en tiempo real</li>
-                                          <li>• Historial de conversaciones</li>
-                                          <li>• API oficial de Instagram Graph API</li>
-                                        </ul>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                                    <div className="flex items-start gap-2">
-                                      <Info className="h-4 w-4 text-amber-600 mt-0.5" />
-                                      <div className="text-xs text-amber-800">
-                                        <p className="font-medium mb-1">Requisitos para configurar:</p>
-                                        <ul className="space-y-1 text-amber-700">
-                                          <li>• Instagram Business Account</li>
-                                          <li>• Meta for Developers app configurada</li>
-                                          <li>• Permisos instagram_basic aprobados</li>
-                                          <li>• Webhook verificado por Meta</li>
-                                        </ul>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </CardContent>
-                            </Card>
-
-                            {/* WhatsApp Business API Coexistence */}
-
-                            {/* WhatsApp Integration with Evolution API */}
-                            <Card className="border-green-200">
-                              <CardHeader className="pb-3">
-                                <CardTitle className="flex items-center gap-2 text-sm">
-                                  <MessageCircle className="h-4 w-4 text-green-600" />
-                                  WhatsApp con Evolution API
-                                </CardTitle>
-                              </CardHeader>
-                              <CardContent className="space-y-4">
-                                <div className="space-y-4">
-                                  <div className="space-y-1">
-                                    <p className="text-sm text-gray-700">Conecta tu asistente con WhatsApp usando Evolution API</p>
-                                    <p className="text-xs text-gray-500">Integración open source y fácil de configurar con todas las funcionalidades avanzadas (buffer de mensajes, respuestas humanizadas, etc.)</p>
-                                  </div>
-
-                                  {/* WhatsApp Status Check */}
-                                  <EvolutionWhatsAppIntegration assistantId={selectedAssistant?.id} isClientView={!isAgencyView} />
-
-                                  <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                                    <div className="flex items-start gap-2">
-                                      <CheckCircle className="h-4 w-4 text-green-600 mt-0.5" />
-                                      <div className="text-xs text-green-800">
-                                        <p className="font-medium mb-2">Funcionalidades incluidas automáticamente:</p>
-                                        <ul className="space-y-1 text-green-700">
-                                          <li>• Buffer de mensajes inteligente (configurado en Ajustes)</li>
-                                          <li>• Respuestas humanizadas (timing natural entre mensajes)</li>
-                                          <li>• Transcripción de audio con OpenAI Whisper</li>
-                                          <li>• Análisis de imágenes con GPT-4o Vision</li>
-                                          <li>• Integración completa con N8N webhooks</li>
-                                          <li>• Control humano en tiempo real desde dashboard</li>
-                                        </ul>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                                    <div className="flex items-start gap-2">
-                                      <Info className="h-4 w-4 text-blue-600 mt-0.5" />
-                                      <div className="text-xs text-blue-800">
-                                        <p className="font-medium mb-1">Proceso de configuración:</p>
-                                        <ol className="space-y-1 text-blue-700 list-decimal list-inside">
-                                          <li>Haz clic en "Configurar WhatsApp con Evolution API"</li>
-                                          <li>Ingresa la URL de tu servidor Evolution API</li>
-                                          <li>Proporciona tu API Key de Evolution</li>
-                                          <li>Escanea el código QR con WhatsApp</li>
-                                          <li>¡Listo! Tu asistente estará disponible en WhatsApp</li>
-                                        </ol>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </CardContent>
-                            </Card>
-                          </div>
-
-                          <Alert>
-                            <Info className="h-4 w-4" />
-                            <AlertDescription className="text-sm">
-                              Las integraciones con redes sociales están en desarrollo. Una vez configuradas, 
-                              tu asistente podrá responder automáticamente en múltiples plataformas usando la misma 
-                              configuración de N8N.
-                            </AlertDescription>
-                          </Alert>
-                        </div>
-                        </TabsContent>
-                      )}
 
                       {/* Code Tab */}
                       <TabsContent value="codigo" className="space-y-4">
